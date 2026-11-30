@@ -286,6 +286,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
             initialCenter: iniziale.centro,
             initialZoom: iniziale.zoom,
             maxZoom: zoomMassimo,
+            backgroundColor: coloreAttesaTessere,
             onMapEvent: _inquadraturaCambiata,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,

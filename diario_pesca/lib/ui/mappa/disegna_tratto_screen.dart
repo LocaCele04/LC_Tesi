@@ -178,6 +178,7 @@ class _DisegnaTrattoScreenState extends ConsumerState<DisegnaTrattoScreen> {
                 initialCenter: _iniziale?.centro ?? widget.centro ?? centroPredefinito,
                 initialZoom: _iniziale?.zoom ?? widget.zoom ?? zoomPredefinito,
                 maxZoom: zoomMassimo,
+                backgroundColor: coloreAttesaTessere,
                 interactionOptions: InteractionOptions(
                   flags: _trascinato != null
                       ? InteractiveFlag.none

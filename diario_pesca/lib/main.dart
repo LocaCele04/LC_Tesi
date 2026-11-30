@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'ui/mappa/strati_mappa.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/state/memoria_ui.dart';
 
@@ -19,6 +20,8 @@ Future<void> main() async {
 
   // Sezione aperta e vista della mappa dell'ultimo utilizzo.
   final memoria = await MemoriaUiSulTelefono.carica();
+  // Prima di qualsiasi mappa: le tessere salvate durano 30 giorni.
+  configuraCacheTessere();
 
   runApp(
     ProviderScope(
