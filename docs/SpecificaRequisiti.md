@@ -139,7 +139,7 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
   * L'import nell'app dei dati raccolti prima del suo utilizzo (storico personale) è uno strumento di migrazione dei dati per lo sviluppatore: legge un file JSON preparato a partire dallo storico (formato `diario-pesca-import`), lo controlla e ne importa spot, divieti e pescate solo in un diario vuoto. La voce *Importa dati* compare solo nell'app avviata in modalità debug (`flutter run`) e non nella versione distribuita: gli altri utenti non hanno uno storico in quel formato e trasferiscono i dati con il backup ([REQ-FUN-14], [REQ-FUN-15]). Resta come rete di sicurezza finché il backup non è stato usato a lungo; il file dello storico contiene dati personali e non entra nel repository.
 
 * **[REQ-FUN-04]** - *Should have*
-  * **Descrizione**: Il sistema dovrebbe permettere all'utente di creare, rinominare ed eliminare categorie, che funzionano come cartelle per gli spot (es. le valli minori come *Val Stabina*, oppure zone come *Basso Brembo*).
+  * **Descrizione**: Il sistema dovrebbe permettere all'utente di creare, rinominare ed eliminare categorie, che funzionano come cartelle per gli spot (es. una valle laterale, oppure un tratto di fiume come *basso corso*).
   * **Elaborazione**: Una categoria che contiene spot non può essere eliminata: l'utente deve prima spostarne gli spot in un'altra categoria.
   * **Output**: Possibilità di assegnare uno o più spot a una categoria e di spostarli da una categoria all'altra.
 

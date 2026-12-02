@@ -33,7 +33,7 @@ void main() {
       await tester.pumpWidget(_app(
         [
           Pescata(id: 3, data: DateTime(2026, 11, 14), fasciaOraria: FasciaOraria.alba, spotNome: 'Valbrina'),
-          Pescata(id: 2, data: DateTime(2026, 11, 7), fasciaOraria: FasciaOraria.sera, spotNome: 'Piazza3'),
+          Pescata(id: 2, data: DateTime(2026, 11, 7), fasciaOraria: FasciaOraria.sera, spotNome: 'Riva Bassa'),
           Pescata(id: 1, data: DateTime(2026, 10, 4), fasciaOraria: FasciaOraria.mattina),
         ],
         totali: {3: 7, 1: 1},

@@ -27,7 +27,7 @@ void main() {
   late MeteoRepository meteoRepo;
   late StatisticheService statistiche;
 
-  const cellaFiume = CellaMeteo(latitudine: 45.75, longitudine: 9.625, elevazione: 820);
+  const cellaFiume = CellaMeteo(latitudine: 44.25, longitudine: 8.125, elevazione: 820);
 
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
@@ -103,7 +103,7 @@ void main() {
     });
 
     test('una pescata è da scaricare solo se lo spot ha coordinate; si usa il primo punto del tratto', () async {
-      await salvaSpot('Valbrina', [(45.7612, 9.6401), (45.7650, 9.6450)]);
+      await salvaSpot('Valbrina', [(44.2612, 8.1401), (44.2650, 8.1450)]);
       await salvaSpot('Senza punti', []);
       final conPunti = await salvaPescata('Valbrina', DateTime(2026, 3, 15));
       final senzaPunti = await salvaPescata('Senza punti', DateTime(2026, 3, 16));
@@ -111,8 +111,8 @@ void main() {
       final richieste = await meteoRepo.getPescateDaScaricare();
       expect(richieste.single.pescataId, conPunti.id);
       expect(richieste.single.data, DateTime(2026, 3, 15));
-      expect(richieste.single.latitudine, 45.7612);
-      expect(richieste.single.longitudine, 9.6401);
+      expect(richieste.single.latitudine, 44.2612);
+      expect(richieste.single.longitudine, 8.1401);
 
       expect(await meteoRepo.getStatoMeteo(conPunti.id!), StatoMeteo.daScaricare);
       expect(await meteoRepo.getStatoMeteo(senzaPunti.id!), StatoMeteo.nonDisponibile);
@@ -125,7 +125,7 @@ void main() {
 
   group('MeteoRepository - Salvataggio e lettura', () {
     test('salvaDati archivia i dati, collega la pescata e getMeteoPescata li restituisce in ordine', () async {
-      await salvaSpot('Valbrina', [(45.7612, 9.6401), (45.7650, 9.6450)]);
+      await salvaSpot('Valbrina', [(44.2612, 8.1401), (44.2650, 8.1450)]);
       final data = DateTime(2026, 3, 15);
       final pescata = await salvaPescata('Valbrina', data);
       final richieste = await meteoRepo.getPescateDaScaricare();
@@ -156,7 +156,7 @@ void main() {
     });
 
     test('una pescata vicina riusa la cella e l\'archivio: mancano solo i giorni nuovi', () async {
-      await salvaSpot('Valbrina', [(45.7612, 9.6401)]);
+      await salvaSpot('Valbrina', [(44.2612, 8.1401)]);
       final prima = DateTime(2026, 3, 15);
       await salvaPescata('Valbrina', prima);
       final cella = await meteoRepo.salvaDati(
@@ -223,7 +223,7 @@ void main() {
 
   group('MeteoRepository - Stato calcolato', () {
     test('cambio di data o del primo punto: torna da scaricare; rinomina o eliminazione dello spot: resta scaricato', () async {
-      await salvaSpot('Valbrina', [(45.7612, 9.6401), (45.7650, 9.6450)]);
+      await salvaSpot('Valbrina', [(44.2612, 8.1401), (44.2650, 8.1450)]);
       final data = DateTime(2026, 3, 15);
       final pescata = await salvaPescata('Valbrina', data);
       Future<void> scarica() async {
@@ -239,13 +239,13 @@ void main() {
       // Modifica che non tocca data né primo punto (aggiungo un punto in fondo)
       await salvaSpot(
         'Valbrina',
-        [(45.7612, 9.6401), (45.7650, 9.6450), (45.7700, 9.6500)],
+        [(44.2612, 8.1401), (44.2650, 8.1450), (44.2700, 8.1500)],
         nomeOriginale: 'Valbrina',
       );
       expect(await meteoRepo.getStatoMeteo(pescata.id!), StatoMeteo.scaricato);
 
       // Cambio del primo punto del tratto
-      await salvaSpot('Valbrina', [(45.7000, 9.6000)], nomeOriginale: 'Valbrina');
+      await salvaSpot('Valbrina', [(44.2000, 8.1000)], nomeOriginale: 'Valbrina');
       expect(await meteoRepo.getStatoMeteo(pescata.id!), StatoMeteo.daScaricare);
       await scarica();
       expect(await meteoRepo.getStatoMeteo(pescata.id!), StatoMeteo.scaricato);
@@ -279,7 +279,7 @@ void main() {
 
   group('StatisticheService - Pioggia cumulata', () {
     test('getPioggiaCumulata somma la pioggia dei giorni precedenti, escluso il giorno della pescata', () async {
-      await salvaSpot('Valbrina', [(45.7612, 9.6401)]);
+      await salvaSpot('Valbrina', [(44.2612, 8.1401)]);
       final data = DateTime(2026, 3, 15);
       final pescata = await salvaPescata('Valbrina', data);
       expect(await statistiche.getPioggiaCumulata(pescata.id!, giorni: 3), isNull);

@@ -109,8 +109,8 @@ void main() {
         await db.insert('Coordinata', {
           'spot_nome': 'Valbrina',
           'ordine': i,
-          'latitudine': 45.76 + i / 1000,
-          'longitudine': 9.64,
+          'latitudine': 44.26 + i / 1000,
+          'longitudine': 8.14,
         });
       }
       await db.insert('Pescata', {'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});

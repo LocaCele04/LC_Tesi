@@ -67,8 +67,8 @@ http.Response rispostaOpenMeteo(
 
   return http.Response(
     jsonEncode({
-      'latitude': 45.75,
-      'longitude': 9.625,
+      'latitude': 44.25,
+      'longitude': 8.125,
       'elevation': quota?.call(double.parse(p['latitude']!)) ?? 820.0,
       'utc_offset_seconds': scartoSecondi,
       'timezone': 'Europe/Rome',

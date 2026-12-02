@@ -103,9 +103,9 @@ void main() {
       await incolla('ciao');
       expect(find.text('Punto non riconosciuto: incolla due coordinate.'), findsOneWidget);
 
-      await incolla('45.7612, 9.6401');
+      await incolla('44.2612, 8.1401');
       expect(find.text('Punto non riconosciuto: incolla due coordinate.'), findsNothing);
-      expect(find.text('45.76120, 9.64010'), findsOneWidget);
+      expect(find.text('44.26120, 8.14010'), findsOneWidget);
       expect(find.text('Punto per il meteo'), findsOneWidget);
     });
 

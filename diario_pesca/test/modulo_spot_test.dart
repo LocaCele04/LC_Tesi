@@ -33,7 +33,7 @@ void main() {
         nome: 'Valbrina',
         ambiente: 'Torrente',
         categoriaNome: 'Borgo di Cima',
-        coordinate: [Coordinata(ordine: 0, latitudine: 45.7612, longitudine: 9.6401)],
+        coordinate: [Coordinata(ordine: 0, latitudine: 44.2612, longitudine: 8.1401)],
       ),
     );
     // L'elenco si apre dopo aver preparato i dati, che sono stati scritti
@@ -60,10 +60,10 @@ void main() {
         return c == null ? null : (c.latitudine, c.longitudine);
       }
 
-      expect(lettura('45.7612, 9.6401'), (45.7612, 9.6401));
-      expect(lettura('  45.7612 9.6401 '), (45.7612, 9.6401));
-      expect(lettura('45,7612; 9,6401'), (45.7612, 9.6401));
-      expect(lettura('45,7612, 9,6401'), (45.7612, 9.6401));
+      expect(lettura('44.2612, 8.1401'), (44.2612, 8.1401));
+      expect(lettura('  44.2612 8.1401 '), (44.2612, 8.1401));
+      expect(lettura('44,2612; 8,1401'), (44.2612, 8.1401));
+      expect(lettura('44,2612, 8,1401'), (44.2612, 8.1401));
       expect(
         lettura('https://www.google.com/maps/place/x/@44.1231234,8.7651234,732m/data=!3m1!1e3!4m4!3m3!8m2!3d44.123456!4d8.765432'),
         (44.123456, 8.765432),
@@ -74,8 +74,8 @@ void main() {
       expect(gms.longitudine, closeTo(8.76544, 0.00001));
 
       expect(lettura('ciao'), isNull);
-      expect(lettura('45.76'), isNull);
-      expect(lettura('95.1, 9.6'), isNull);
+      expect(lettura('44.26'), isNull);
+      expect(lettura('95.1, 8.1'), isNull);
       expect(lettura('https://maps.app.goo.gl/AbCdEfGh1234567'), isNull);
     });
   });
@@ -114,14 +114,14 @@ void main() {
       final m = apri();
       m.impostaLunghezza('500');
       expect(m.aggiungiPunto('non è un punto'), isFalse);
-      expect(m.aggiungiPunto('45.7612, 9.6401'), isTrue);
-      expect(m.aggiungiPunto('45.7650, 9.6450'), isTrue);
-      expect(m.aggiungiPunto('45.7700, 9.6500'), isTrue);
+      expect(m.aggiungiPunto('44.2612, 8.1401'), isTrue);
+      expect(m.aggiungiPunto('44.2650, 8.1450'), isTrue);
+      expect(m.aggiungiPunto('44.2700, 8.1500'), isTrue);
 
       m.spostaPunto(2, -1);
-      expect(bozza().coordinate.map((c) => c.latitudine), [45.7612, 45.7700, 45.7650]);
+      expect(bozza().coordinate.map((c) => c.latitudine), [44.2612, 44.2700, 44.2650]);
       m.rimuoviPunto(0);
-      expect(bozza().coordinate.map((c) => c.latitudine), [45.7700, 45.7650]);
+      expect(bozza().coordinate.map((c) => c.latitudine), [44.2700, 44.2650]);
 
       // Con due punti conta la lunghezza calcolata, non quella scritta
       expect(bozza().lunghezzaCalcolata, greaterThan(0));
@@ -159,7 +159,7 @@ void main() {
 
       m.impostaPunti([
         ...bozza(spot).coordinate,
-        const Coordinata(ordine: 1, latitudine: 45.7620, longitudine: 9.6410),
+        const Coordinata(ordine: 1, latitudine: 44.2620, longitudine: 8.1410),
       ]);
       expect(m.modificato, isTrue);
       m.rimuoviPunto(bozza(spot).coordinate.length - 1);
@@ -270,7 +270,7 @@ void main() {
       expect(pescate.single.spotNome, 'Valbrina alta');
       final rinominato = await container.read(dettaglioSpotProvider('Valbrina alta').future);
       expect(rinominato!.ambiente, 'Lago');
-      expect(rinominato.coordinate.single.latitudine, 45.7612);
+      expect(rinominato.coordinate.single.latitudine, 44.2612);
       expect(rinominato.battuto, isTrue);
     });
 

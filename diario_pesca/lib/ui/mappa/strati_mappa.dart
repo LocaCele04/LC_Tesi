@@ -12,9 +12,10 @@ import 'colori_mappa.dart';
 /// d'uso di OpenStreetMap.
 const _pacchettoApp = 'com.example.diario_pesca';
 
-/// Centro della mappa quando non c'è ancora nessuno spot (valli bergamasche).
-final centroPredefinito = LatLng(45.85, 9.72);
-const zoomPredefinito = 10.0;
+/// Centro della mappa quando non c'è ancora nessuno spot: una vista
+/// neutra del Nord Italia, da cui l'utente si sposta sulla sua zona.
+final centroPredefinito = LatLng(45.4, 10.0);
+const zoomPredefinito = 7.0;
 const zoomMassimo = 19.0;
 
 LatLng latLng(Coordinata c) => LatLng(c.latitudine, c.longitudine);

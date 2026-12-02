@@ -81,14 +81,14 @@ void main() {
     await db.insert('Coordinata', {
       'spot_nome': 'Ponte Ruga',
       'ordine': 0,
-      'latitudine': 45.6495,
-      'longitudine': 9.6012,
+      'latitudine': 44.1495,
+      'longitudine': 8.1012,
     });
     await db.insert('Coordinata', {
       'spot_nome': 'Ponte Ruga',
       'ordine': 1,
-      'latitudine': 45.6510,
-      'longitudine': 9.6030,
+      'latitudine': 44.1510,
+      'longitudine': 8.1030,
     });
 
     await db.insert('Pianificazione', {
@@ -113,8 +113,8 @@ void main() {
     });
 
     final cellaId = await db.insert('CellaMeteo', {
-      'latitudine': 45.75,
-      'longitudine': 9.625,
+      'latitudine': 44.25,
+      'longitudine': 8.125,
       'elevazione': 820.0,
     });
     await db.insert('MeteoGiornaliero', {
@@ -142,8 +142,8 @@ void main() {
       'pescata_id': pescataId,
       'cella_id': cellaId,
       'data': '2026-11-10',
-      'latitudine': 45.6495,
-      'longitudine': 9.6012,
+      'latitudine': 44.1495,
+      'longitudine': 8.1012,
     });
 
     final esca1Id = await db.insert('Esca', {
@@ -242,8 +242,8 @@ void main() {
     await db.insert('CoordinataDivieto', {
       'divieto_id': divietoId,
       'ordine': 0,
-      'latitudine': 45.80,
-      'longitudine': 9.60,
+      'latitudine': 44.30,
+      'longitudine': 8.10,
     });
 
     await db.insert('DettaglioRiepilogo', {
@@ -459,7 +459,7 @@ void main() {
       final b = await db.insert('Divieto', {'nome': 'Divieto'});
       expect(b, isNot(a));
 
-      Map<String, Object?> punto(int divietoId, int ordine, {double lat = 45.8, double lon = 9.6}) =>
+      Map<String, Object?> punto(int divietoId, int ordine, {double lat = 44.3, double lon = 8.1}) =>
           {'divieto_id': divietoId, 'ordine': ordine, 'latitudine': lat, 'longitudine': lon};
       await db.insert('CoordinataDivieto', punto(a, 0));
       await db.insert('CoordinataDivieto', punto(a, 1));
@@ -831,14 +831,14 @@ void main() {
 
     test('Meteo: vincoli sui dati, una riga per cella e giorno/ora, cascate su pescata e cella', () async {
       final cellaId = await db.insert('CellaMeteo', {
-        'latitudine': 45.75,
-        'longitudine': 9.625,
+        'latitudine': 44.25,
+        'longitudine': 8.125,
         'elevazione': 820.0,
       });
       // Stessa cella alla stessa quota due volte, oppure senza quota
       for (final riga in [
-        {'latitudine': 45.75, 'longitudine': 9.625, 'elevazione': 820.0},
-        {'latitudine': 45.75, 'longitudine': 9.625},
+        {'latitudine': 44.25, 'longitudine': 8.125, 'elevazione': 820.0},
+        {'latitudine': 44.25, 'longitudine': 8.125},
       ]) {
         await expectLater(
           () => db.insert('CellaMeteo', riga),
@@ -847,8 +847,8 @@ void main() {
       }
       // Stessa cella della griglia a un'altra quota: è una cella distinta
       await db.insert('CellaMeteo', {
-        'latitudine': 45.75,
-        'longitudine': 9.625,
+        'latitudine': 44.25,
+        'longitudine': 8.125,
         'elevazione': 1100.0,
       });
 
@@ -890,8 +890,8 @@ void main() {
         'pescata_id': pescataId,
         'cella_id': cellaId,
         'data': '2026-11-10',
-        'latitudine': 45.76,
-        'longitudine': 9.64,
+        'latitudine': 44.26,
+        'longitudine': 8.14,
       });
 
       // Eliminata la pescata sparisce il collegamento, l'archivio resta
