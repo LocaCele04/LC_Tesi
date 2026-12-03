@@ -351,9 +351,10 @@ class _EscheState extends ConsumerState<_Esche> {
     final bozza = ref.watch(moduloPescataProvider(widget.apertura));
     return sezioneAsincrona<List<Esca>>(ref.watch(escheProvider), (catalogo) {
       // Le esche scritte ora (non ancora nel catalogo) compaiono per prime.
+      // Quelle nascoste nei cataloghi restano solo se già selezionate.
       final tutte = [
         ...bozza.esche.where((e) => e.isNuovo),
-        ...catalogo,
+        ...catalogo.where((e) => e.attiva || bozza.contieneEsca(e)),
       ];
       final filtro = _filtro.trim().toLowerCase();
       final visibili = filtro.isEmpty
@@ -507,7 +508,10 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
                       initialSelection: specieNome,
                       dropdownMenuEntries: [
                         for (final n in nuoveSpecie) DropdownMenuEntry(value: n, label: '$n (nuova)'),
-                        for (final s in specie) DropdownMenuEntry(value: s.nome, label: s.nome),
+                        for (final s in specie)
+                          // Una specie nascosta resta solo se è quella della riga.
+                          if (s.attiva || s.nome == specieNome)
+                            DropdownMenuEntry(value: s.nome, label: s.nome),
                       ],
                       onSelected: (nome) {
                         if (nome != null && nome != specieNome) _scegliSpecie(nome);
@@ -540,7 +544,12 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
               onChanged: (testo) => modulo.impostaTotale(chiave, int.tryParse(testo.trim()) ?? 0),
             ),
             if (specieNome != null)
-              sezioneAsincrona(ref.watch(caratteristicheProvider(specieNome)), (caratteristiche) {
+              sezioneAsincrona(ref.watch(caratteristicheProvider(specieNome)), (tutte) {
+                // Le caratteristiche nascoste restano solo se hanno già un conteggio.
+                final caratteristiche = [
+                  for (final c in tutte)
+                    if (c.attiva || (cattura.dettagli[c] ?? 0) != 0) c,
+                ];
                 if (caratteristiche.isEmpty) {
                   return const Padding(
                     padding: EdgeInsets.only(top: 8),

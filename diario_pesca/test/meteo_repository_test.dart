@@ -79,13 +79,14 @@ void main() {
           ventoMax: 12,
           rafficaMax: 25,
           direzioneVento: 180,
+          codiceMeteo: 61,
         ),
     ];
   }
 
   List<MeteoOra> oreFinte(DateTime data) => [
         for (final ora in MeteoRepository.oreRichieste(data))
-          MeteoOra(dataOra: ora, pioggiaMm: 0, temperatura: 6, pressione: 1014),
+          MeteoOra(dataOra: ora, pioggiaMm: 0, temperatura: 6, pressione: 1014, codiceMeteo: 3),
       ];
 
   group('MeteoRepository - Intervalli e pescate da scaricare', () {
@@ -153,6 +154,9 @@ void main() {
       expect(meteo.ore.length, MeteoRepository.oreRichieste(data).length);
       expect(meteo.ore.first.dataOra, DateTime(2026, 3, 14).toUtc());
       expect(meteo.ore.first.dataOra.isUtc, isTrue);
+      // Il codice del tempo si salva e si rilegge
+      expect(meteo.giorni.first.codiceMeteo, 61);
+      expect(meteo.ore.first.codiceMeteo, 3);
     });
 
     test('una pescata vicina riusa la cella e l\'archivio: mancano solo i giorni nuovi', () async {

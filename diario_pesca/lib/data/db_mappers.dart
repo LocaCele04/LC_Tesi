@@ -188,6 +188,7 @@ class DbMappers {
       id: map['id'] as int?,
       nome: map['nome'] as String,
       descrizione: map['descrizione'] as String?,
+      attiva: (map['attiva'] as int? ?? 1) == 1,
       foto: foto,
     );
   }
@@ -197,6 +198,7 @@ class DbMappers {
       if (esca.id != null) 'id': esca.id,
       'nome': esca.nome,
       'descrizione': esca.descrizione,
+      'attiva': esca.attiva ? 1 : 0,
     };
   }
 
@@ -303,11 +305,13 @@ class DbMappers {
   static Specie specieFromMap(Map<String, Object?> map) => Specie(
         nome: map['nome'] as String,
         informazioni: map['informazioni'] as String?,
+        attiva: (map['attiva'] as int? ?? 1) == 1,
       );
 
   static Map<String, Object?> specieToMap(Specie s) => {
         'nome': s.nome,
         'informazioni': s.informazioni,
+        'attiva': s.attiva ? 1 : 0,
       };
 
   static Caratteristica caratteristicaFromMap(Map<String, Object?> map) =>
@@ -316,6 +320,7 @@ class DbMappers {
         specieNome: map['specie_nome'] as String,
         nome: map['nome'] as String,
         descrizione: map['descrizione'] as String?,
+        attiva: (map['attiva'] as int? ?? 1) == 1,
       );
 
   static Map<String, Object?> caratteristicaToMap(Caratteristica c) => {
@@ -323,6 +328,7 @@ class DbMappers {
         'specie_nome': c.specieNome,
         'nome': c.nome,
         'descrizione': c.descrizione,
+        'attiva': c.attiva ? 1 : 0,
       };
 
   static Obiettivo obiettivoFromMap(
@@ -411,6 +417,7 @@ class DbMappers {
         ventoMax: _reale(map['vento_max']),
         rafficaMax: _reale(map['raffica_max']),
         direzioneVento: map['direzione_vento'] as int?,
+        codiceMeteo: map['codice_meteo'] as int?,
       );
 
   static Map<String, Object?> meteoGiornoToMap(MeteoGiorno g, int cellaId) => {
@@ -423,6 +430,7 @@ class DbMappers {
         'vento_max': g.ventoMax,
         'raffica_max': g.rafficaMax,
         'direzione_vento': g.direzioneVento,
+        'codice_meteo': g.codiceMeteo,
       };
 
   static MeteoOra meteoOraFromMap(Map<String, Object?> map) => MeteoOra(
@@ -434,6 +442,7 @@ class DbMappers {
         vento: _reale(map['vento']),
         raffica: _reale(map['raffica']),
         direzioneVento: map['direzione_vento'] as int?,
+        codiceMeteo: map['codice_meteo'] as int?,
       );
 
   static Map<String, Object?> meteoOraToMap(MeteoOra o, int cellaId) => {
@@ -445,5 +454,6 @@ class DbMappers {
         'vento': o.vento,
         'raffica': o.raffica,
         'direzione_vento': o.direzioneVento,
+        'codice_meteo': o.codiceMeteo,
       };
 }

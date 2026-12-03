@@ -12,6 +12,7 @@ import '../state/pescate_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/etichette.dart';
+import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'elenco_pescate_screen.dart';
 import 'registra_pescata_screen.dart';
@@ -135,7 +136,8 @@ class _Contenuto extends ConsumerWidget {
           Text('Totale: $totale', style: testo.bodySmall),
         ],
         if (pescata.valoriCondizioni.isNotEmpty) ...[
-          const _Titolo('Condizioni'),
+          // Annotate dal pescatore, compreso il meteo visto sul posto.
+          const _Titolo('Condizioni osservate'),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -157,7 +159,8 @@ class _Contenuto extends ConsumerWidget {
             children: [for (final e in pescata.esche) Chip(label: Text(e.nome))],
           ),
         ],
-        const _Titolo('Meteo'),
+        // Dati scaricati: distinti dalla condizione "Meteo" scelta dal pescatore.
+        const _Titolo('Meteo da Open-Meteo'),
         _Meteo(pescata: pescata),
         if (pescata.note != null) ...[
           const _Titolo('Note'),
@@ -263,6 +266,7 @@ class _MeteoScaricato extends ConsumerWidget {
       return valore == null ? '–' : '${formattaNumero(valore)} mm';
     }
 
+    final tempo = tempoDaCodice(giorno?.codiceMeteo);
     final righe = <(String, String)>[
       if (giorno?.tempMin != null && giorno?.tempMax != null)
         ('Temperatura', '${formattaNumero(giorno!.tempMin!)} / ${formattaNumero(giorno.tempMax!)} °C'),
@@ -287,6 +291,20 @@ class _MeteoScaricato extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Tempo prevalente della giornata secondo Open-Meteo: può differire
+        // da quello osservato e scelto nelle condizioni della pescata.
+        if (tempo != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Tempo prevalente del giorno')),
+                Icon(tempo.icona, size: 20),
+                const SizedBox(width: 6),
+                Text(tempo.descrizione, style: testo.titleSmall),
+              ],
+            ),
+          ),
         for (final (etichetta, valore) in righe)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),

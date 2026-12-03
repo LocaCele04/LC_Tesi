@@ -137,6 +137,24 @@ void main() {
       await repo.eliminaCategoria('Torrente');
       expect((await repo.getSpots(categoriaNome: 'Fiume')).length, 1);
     });
+
+    test('eliminaCategoria con spostaSpotIn sposta gli spot ed elimina in un colpo solo; conteggi per categoria e ambiente', () async {
+      await repo.inserisciCategoria(const Categoria(nome: 'Torrente'));
+      await repo.inserisciCategoria(const Categoria(nome: 'Fiume'));
+      for (final nome in ['Ponte Ruga', 'Riva Bassa']) {
+        await repo.salvaSpotConCoordinate(
+          Spot(nome: nome, ambiente: 'Torrente', categoriaNome: 'Torrente'),
+        );
+      }
+
+      expect(await repo.spotPerCategoria(), {'Torrente': 2});
+      expect(await repo.spotPerAmbiente(), {'Torrente': 2});
+
+      await repo.eliminaCategoria('Torrente', spostaSpotIn: 'Fiume');
+
+      expect((await repo.getCategorie()).map((c) => c.nome), ['Fiume']);
+      expect(await repo.spotPerCategoria(), {'Fiume': 2});
+    });
   });
 
   group('TerritorioRepository - Spot e Coordinate', () {

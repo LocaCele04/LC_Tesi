@@ -231,9 +231,10 @@ class MeteoService {
 
   static const Map<String, String> _parametriComuni = {
     'daily': 'precipitation_sum,temperature_2m_min,temperature_2m_max,'
-        'wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant',
+        'wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,'
+        'weather_code',
     'hourly': 'precipitation,temperature_2m,pressure_msl,'
-        'wind_speed_10m,wind_gusts_10m,wind_direction_10m',
+        'wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code',
     'timezone': 'Europe/Rome',
     // Istanti in secondi UTC: corretti anche a cavallo del cambio dell'ora
     // legale, che con il formato ISO verrebbe ignorato.
@@ -322,6 +323,7 @@ class MeteoService {
           vento: _valore(orario, 'wind_speed_10m', i),
           raffica: _valore(orario, 'wind_gusts_10m', i),
           direzioneVento: _valore(orario, 'wind_direction_10m', i)?.round(),
+          codiceMeteo: _valore(orario, 'weather_code', i)?.round(),
         );
         if (ora.pressione != null) {
           final locale = istante.add(scarto);
@@ -364,6 +366,7 @@ class MeteoService {
           ventoMax: _valore(giornaliero, 'wind_speed_10m_max', i),
           rafficaMax: _valore(giornaliero, 'wind_gusts_10m_max', i),
           direzioneVento: _valore(giornaliero, 'wind_direction_10m_dominant', i)?.round(),
+          codiceMeteo: _valore(giornaliero, 'weather_code', i)?.round(),
         );
         if (_haValori([giorno.pioggiaMm, giorno.tempMin, giorno.tempMax])) {
           giorni.add(giorno);

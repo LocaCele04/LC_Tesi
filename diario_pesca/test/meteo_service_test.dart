@@ -96,6 +96,8 @@ void main() {
       expect(url.queryParameters['timeformat'], 'unixtime');
       expect(url.queryParameters['daily'], contains('precipitation_sum'));
       expect(url.queryParameters['hourly'], contains('pressure_msl'));
+      expect(url.queryParameters['daily'], contains('weather_code'));
+      expect(url.queryParameters['hourly'], contains('weather_code'));
 
       final meteo = await meteoRepo.getMeteoPescata(pescata.id!);
       expect(meteo.stato, StatoMeteo.scaricato);
@@ -107,6 +109,8 @@ void main() {
       expect(meteo.giorni.first.pioggiaMm, 1);
       expect(meteo.giorni.first.pressioneMedia, 1015);
       expect(meteo.giorni.first.direzioneVento, 180);
+      expect(meteo.giorni.first.codiceMeteo, 61);
+      expect(meteo.ore.first.codiceMeteo, 3);
       expect(meteo.ore.length, MeteoRepository.oreRichieste(data).length);
       // Nell'archivio orario si salvano solo le ore che servono
       expect(await db.query('MeteoOrario'), hasLength(meteo.ore.length));

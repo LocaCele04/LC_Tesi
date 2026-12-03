@@ -80,6 +80,7 @@ http.Response rispostaOpenMeteo(
         'wind_speed_10m_max': [for (final _ in giorni) 12.0],
         'wind_gusts_10m_max': [for (final _ in giorni) 25.0],
         'wind_direction_10m_dominant': [for (final _ in giorni) 180],
+        'weather_code': [for (final _ in giorni) 61],
       },
       'hourly': {
         'time': ore,
@@ -89,6 +90,7 @@ http.Response rispostaOpenMeteo(
         'wind_speed_10m': [for (final _ in ore) 6.0],
         'wind_gusts_10m': [for (final _ in ore) 11.0],
         'wind_direction_10m': [for (final _ in ore) 170],
+        'weather_code': [for (final _ in ore) 3],
       },
     }),
     200,

@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 2;
+  static const int versioneSchema = 5;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -370,6 +370,7 @@ class DatabaseHelper {
         vento_max REAL,
         raffica_max REAL,
         direzione_vento INTEGER,
+        codice_meteo INTEGER,
         PRIMARY KEY (cella_id, data),
         FOREIGN KEY (cella_id) REFERENCES CellaMeteo (id) ON DELETE CASCADE,
         CHECK (data GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(data, '+0 days') IS data),
@@ -389,6 +390,7 @@ class DatabaseHelper {
         vento REAL,
         raffica REAL,
         direzione_vento INTEGER,
+        codice_meteo INTEGER,
         PRIMARY KEY (cella_id, data_ora),
         FOREIGN KEY (cella_id) REFERENCES CellaMeteo (id) ON DELETE CASCADE,
         CHECK (data_ora GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-2][0-9]:00'),
@@ -419,6 +421,7 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nome TEXT NOT NULL,
         descrizione TEXT,
+        attiva INTEGER NOT NULL DEFAULT 1 CHECK (attiva IN (0, 1)),
         CHECK (length(trim(nome)) > 0)
       );
     ''');
@@ -439,6 +442,7 @@ class DatabaseHelper {
       CREATE TABLE Specie (
         nome TEXT NOT NULL PRIMARY KEY,
         informazioni TEXT,
+        attiva INTEGER NOT NULL DEFAULT 1 CHECK (attiva IN (0, 1)),
         CHECK (length(trim(nome)) > 0)
       );
     ''');
@@ -507,6 +511,7 @@ class DatabaseHelper {
         specie_nome TEXT NOT NULL,
         nome TEXT NOT NULL,
         descrizione TEXT,
+        attiva INTEGER NOT NULL DEFAULT 1 CHECK (attiva IN (0, 1)),
         FOREIGN KEY (specie_nome) REFERENCES Specie (nome) ON DELETE CASCADE ON UPDATE CASCADE,
         UNIQUE (specie_nome, nome),
         UNIQUE (id, specie_nome),

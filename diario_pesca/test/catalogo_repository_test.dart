@@ -8,6 +8,7 @@ import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/foto.dart';
 import 'package:diario_pesca/models/obiettivi/obiettivo.dart';
 import 'package:diario_pesca/models/pescate/pescata.dart';
+import 'package:diario_pesca/models/pescate/riepilogo_caratteristica.dart';
 import 'package:diario_pesca/models/pescate/riepilogo_specie.dart';
 import 'package:diario_pesca/repositories/catalogo_repository.dart';
 import 'package:diario_pesca/repositories/eccezioni.dart';
@@ -99,10 +100,10 @@ void main() {
         ),
       );
 
-      // 1. Eliminazione bloccata finché esiste un riepilogo catture (ON DELETE RESTRICT)
+      // 1. Eliminazione bloccata finché esiste un riepilogo catture
       await expectLater(
         () => catalogoRepo.eliminaSpecie('Trota'),
-        throwsA(isA<DatabaseException>()),
+        throwsA(isA<ElementoInUsoException>().having((e) => e.pescate, 'pescate', 1)),
       );
 
       // 2. Rinomina con propagazione automatica su tutte le tabelle (ON UPDATE CASCADE)
@@ -496,7 +497,7 @@ void main() {
       // Eliminazione: bloccata per una condizione usata, ammessa per una mai usata
       await expectLater(
         () => catalogoRepo.eliminaCondizione(livello.id!),
-        throwsA(isA<DatabaseException>()),
+        throwsA(isA<ElementoInUsoException>()),
       );
       await catalogoRepo.eliminaCondizione(fondo.id!);
       expect(
@@ -566,6 +567,132 @@ void main() {
       expect(
         formEsistente.firstWhere((c) => c.nome == 'Meteo').valori.map((v) => v.nome),
         contains('Sereno'),
+      );
+    });
+  });
+
+  group('CatalogoRepository - Elementi nascosti e utilizzo', () {
+    /// Pescata con l'esca [esca] e due trote, una con la caratteristica [car].
+    Future<Pescata> pescataCon(Esca esca, Caratteristica car, {String spot = 'Ponte Ruga'}) async {
+      await inserisciSpotDiProva(spot);
+      return pescateRepo.salvaPescata(
+        Pescata(
+          data: DateTime(2026, 11, 10),
+          fasciaOraria: FasciaOraria.alba,
+          spotNome: spot,
+          esche: [esca],
+          riepiloghiSpecie: [
+            RiepilogoSpecie(
+              specieNome: 'Trota',
+              quantita: 2,
+              dettagli: [RiepilogoCaratteristica(caratteristica: car, quantita: 1)],
+            ),
+          ],
+        ),
+      );
+    }
+
+    test('un elemento nascosto sparisce dagli elenchi "solo attivi" ma resta nella pescata', () async {
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Cavedano'));
+      final minnow = await catalogoRepo.salvaEsca(const Esca(nome: 'Minnow 7cm'));
+      await catalogoRepo.salvaEsca(const Esca(nome: 'Cucchiaino #2'));
+      final over = await catalogoRepo.salvaCaratteristica(
+        const Caratteristica(specieNome: 'Trota', nome: 'Over 30'),
+      );
+      await catalogoRepo.salvaCaratteristica(
+        const Caratteristica(specieNome: 'Trota', nome: 'Marmorata'),
+      );
+      final pescata = await pescataCon(minnow, over);
+
+      await catalogoRepo.impostaEscaAttiva(minnow.id!, false);
+      await catalogoRepo.impostaSpecieAttiva('Cavedano', false);
+      await catalogoRepo.impostaCaratteristicaAttiva(over.id!, false);
+
+      expect((await catalogoRepo.getEsche(soloAttive: true)).map((e) => e.nome), ['Cucchiaino #2']);
+      expect((await catalogoRepo.getEsche()).firstWhere((e) => e.id == minnow.id).attiva, isFalse);
+      expect((await catalogoRepo.getSpecie(soloAttive: true)).map((s) => s.nome), ['Trota']);
+      expect(
+        (await catalogoRepo.getCaratteristiche(specieNome: 'Trota', soloAttive: true)).map((c) => c.nome),
+        ['Marmorata'],
+      );
+
+      final completa = await pescateRepo.getPescataCompleta(pescata.id!);
+      expect(completa!.esche.single.nome, 'Minnow 7cm');
+      expect(completa.esche.single.attiva, isFalse);
+      final dettaglio = completa.riepiloghiSpecie.single.dettagli.single;
+      expect(dettaglio.caratteristica.nome, 'Over 30');
+      expect(dettaglio.caratteristica.attiva, isFalse);
+
+      // Si può mostrare di nuovo
+      await catalogoRepo.impostaEscaAttiva(minnow.id!, true);
+      expect((await catalogoRepo.getEsche(soloAttive: true)), hasLength(2));
+    });
+
+    test('conta le pescate di ogni elemento e blocca l\'eliminazione di quelli usati', () async {
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Cavedano'));
+      final minnow = await catalogoRepo.salvaEsca(const Esca(nome: 'Minnow 7cm'));
+      final cucchiaino = await catalogoRepo.salvaEsca(const Esca(nome: 'Cucchiaino #2'));
+      final over = await catalogoRepo.salvaCaratteristica(
+        const Caratteristica(specieNome: 'Trota', nome: 'Over 30'),
+      );
+      final marmorata = await catalogoRepo.salvaCaratteristica(
+        const Caratteristica(specieNome: 'Trota', nome: 'Marmorata'),
+      );
+      await obiettiviRepo.salvaObiettivo(
+        Obiettivo(specieNome: 'Trota', anno: 2026, quantita: 5, caratteristica: marmorata),
+      );
+      await pescataCon(minnow, over);
+      await pescataCon(minnow, over, spot: 'Riva Bassa');
+
+      expect(await catalogoRepo.pescatePerEsca(), {minnow.id: 2});
+      expect(await catalogoRepo.pescatePerSpecie(), {'Trota': 2});
+      expect(await catalogoRepo.pescatePerCaratteristica(), {over.id: 2});
+      expect(await catalogoRepo.obiettiviPerSpecie(), {'Trota': 1});
+      expect(await catalogoRepo.obiettiviPerCaratteristica(), {marmorata.id: 1});
+
+      await expectLater(
+        () => catalogoRepo.eliminaEsca(minnow.id!),
+        throwsA(isA<ElementoInUsoException>().having((e) => e.pescate, 'pescate', 2)),
+      );
+      await expectLater(
+        () => catalogoRepo.eliminaCaratteristica(over.id!),
+        throwsA(isA<ElementoInUsoException>().having((e) => e.nome, 'nome', 'Over 30')),
+      );
+      await expectLater(() => catalogoRepo.eliminaSpecie('Trota'), throwsA(isA<ElementoInUsoException>()));
+      // Nulla è stato tolto dalle pescate
+      expect(await catalogoRepo.pescatePerEsca(), {minnow.id: 2});
+
+      // Gli elementi mai usati si eliminano (con i loro obiettivi)
+      await catalogoRepo.eliminaEsca(cucchiaino.id!);
+      await catalogoRepo.eliminaCaratteristica(marmorata.id!);
+      await catalogoRepo.eliminaSpecie('Cavedano');
+      expect((await catalogoRepo.getEsche()).map((e) => e.nome), ['Minnow 7cm']);
+      expect((await catalogoRepo.getCaratteristiche()).map((c) => c.nome), ['Over 30']);
+      expect(await obiettiviRepo.getObiettivi(), isEmpty);
+    });
+
+    test('le condizioni si riordinano', () async {
+      final condizioni = await catalogoRepo.getCondizioni();
+      final meteo = condizioni.firstWhere((c) => c.nome == 'Meteo');
+
+      await catalogoRepo.riordinaCondizioni([meteo.id!]);
+      final riordinate = await catalogoRepo.getCondizioni();
+      expect(riordinate.first.nome, 'Meteo');
+      expect(riordinate.length, condizioni.length);
+    });
+
+    test('ambienti per condizione si leggono e si impostano', () async {
+      final livello = (await catalogoRepo.getCondizioni()).firstWhere((c) => c.nome == 'Livello');
+      await db.insert('Ambiente', {'nome': 'Laterale'});
+
+      await catalogoRepo.impostaAmbientiCondizione(livello.id!, ['Laterale', 'Torrente']);
+
+      expect((await catalogoRepo.getAmbientiPerCondizione())[livello.id], ['Laterale', 'Torrente']);
+      expect(
+        (await catalogoRepo.getCondizioni(ambienteNome: 'Laterale')).map((c) => c.nome),
+        ['Livello'],
       );
     });
   });

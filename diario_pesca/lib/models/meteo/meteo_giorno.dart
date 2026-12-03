@@ -11,6 +11,11 @@ class MeteoGiorno {
   final double? rafficaMax;
   final int? direzioneVento;
 
+  /// Codice WMO del tempo (`weather_code` di Open-Meteo): 0 sereno,
+  /// 1–3 nuvoloso, 45–48 nebbia, 51–67 pioggia, 71–77 neve, 80–82 rovesci,
+  /// 95–99 temporale. Vedi `tempoDaCodice` per descrizione e icona.
+  final int? codiceMeteo;
+
   const MeteoGiorno({
     this.cellaId,
     required this.data,
@@ -21,6 +26,7 @@ class MeteoGiorno {
     this.ventoMax,
     this.rafficaMax,
     this.direzioneVento,
+    this.codiceMeteo,
   });
 
   MeteoGiorno copyWith({
@@ -33,6 +39,7 @@ class MeteoGiorno {
     double? ventoMax,
     double? rafficaMax,
     int? direzioneVento,
+    int? codiceMeteo,
   }) {
     return MeteoGiorno(
       cellaId: cellaId ?? this.cellaId,
@@ -44,6 +51,7 @@ class MeteoGiorno {
       ventoMax: ventoMax ?? this.ventoMax,
       rafficaMax: rafficaMax ?? this.rafficaMax,
       direzioneVento: direzioneVento ?? this.direzioneVento,
+      codiceMeteo: codiceMeteo ?? this.codiceMeteo,
     );
   }
 
@@ -63,7 +71,8 @@ class MeteoGiorno {
           other.pressioneMedia == pressioneMedia &&
           other.ventoMax == ventoMax &&
           other.rafficaMax == rafficaMax &&
-          other.direzioneVento == direzioneVento;
+          other.direzioneVento == direzioneVento &&
+          other.codiceMeteo == codiceMeteo;
 
   @override
   int get hashCode => Object.hash(
@@ -76,5 +85,6 @@ class MeteoGiorno {
         ventoMax,
         rafficaMax,
         direzioneVento,
+        codiceMeteo,
       );
 }

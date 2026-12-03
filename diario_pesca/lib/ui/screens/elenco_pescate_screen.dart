@@ -8,6 +8,7 @@ import '../state/pescate_state.dart';
 import '../widgets/etichette.dart';
 import '../widgets/vista_asincrona.dart';
 import 'backup_screen.dart';
+import 'cataloghi/cataloghi_screen.dart';
 import 'importa_screen.dart';
 import 'registra_pescata_screen.dart';
 import 'scheda_pescata_screen.dart';
@@ -57,10 +58,15 @@ class ElencoPescateScreen extends ConsumerWidget {
           PopupMenuButton<String>(
             onSelected: (voce) => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => voce == 'importa' ? const ImportaScreen() : const BackupScreen(),
+                builder: (_) => switch (voce) {
+                  'cataloghi' => const CataloghiScreen(),
+                  'importa' => const ImportaScreen(),
+                  _ => const BackupScreen(),
+                },
               ),
             ),
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'cataloghi', child: Text('Cataloghi')),
               PopupMenuItem(value: 'backup', child: Text('Backup e ripristino')),
               // Import dello storico: solo con `flutter run`, non nell'app
               // distribuita (vedi REQ-FUN-19).
