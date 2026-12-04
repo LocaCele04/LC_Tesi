@@ -11,6 +11,15 @@ import '../models/catalogo/valore_condizione.dart';
 import '../models/foto.dart';
 import 'eccezioni.dart';
 
+/// Nome della condizione *Meteo*: c'è in ogni database (la crea l'app alla
+/// prima apertura) e non si può rinominare né eliminare. È l'unica
+/// condizione i cui valori hanno un'icona.
+const nomeCondizioneMeteo = 'Meteo';
+
+/// `true` se [nome] è quello della condizione Meteo (senza distinguere
+/// maiuscole e spazi, come il vincolo UNIQUE NOCASE del database).
+bool eMeteo(String? nome) => nome?.trim().toLowerCase() == nomeCondizioneMeteo.toLowerCase();
+
 /// Anagrafiche personali del pescatore: specie, caratteristiche, esche e
 /// condizioni registrabili nelle pescate (con i loro valori e i collegamenti
 /// agli ambienti).
@@ -439,7 +448,20 @@ class CatalogoRepository {
   Future<Condizione> salvaCondizione(Condizione condizione) async {
     final db = await _dbHelper.database;
 
+    // Solo i valori del Meteo hanno un'icona.
+    if (!eMeteo(condizione.nome)) {
+      condizione = condizione.copyWith(valori: [
+        for (final v in condizione.valori) v.copyWith(togliIcona: true),
+      ]);
+    }
+
     return await db.transaction((txn) async {
+      if (!condizione.isNuovo) {
+        final attuale = await _nomeCondizione(txn, condizione.id!);
+        if (eMeteo(attuale) && !eMeteo(condizione.nome)) {
+          throw StateError('La condizione $nomeCondizioneMeteo non si può rinominare.');
+        }
+      }
       final int condizioneId;
       if (condizione.isNuovo) {
         condizioneId = await txn.insert(
@@ -530,6 +552,9 @@ class CatalogoRepository {
   Future<void> eliminaCondizione(int id) async {
     final db = await _dbHelper.database;
     await db.transaction((txn) async {
+      if (eMeteo(await _nomeCondizione(txn, id))) {
+        throw StateError('La condizione $nomeCondizioneMeteo non si può eliminare.');
+      }
       final pescate = Sqflite.firstIntValue(await txn.rawQuery(
             'SELECT COUNT(DISTINCT pescata_id) FROM Pescata_Condizione WHERE condizione_id = ?',
             [id],
@@ -859,6 +884,11 @@ class CatalogoRepository {
   // ===========================================================================
   // HELPER PRIVATI
   // ===========================================================================
+
+  Future<String?> _nomeCondizione(DatabaseExecutor txn, int id) async {
+    final righe = await txn.query('Condizione', columns: ['nome'], where: 'id = ?', whereArgs: [id]);
+    return righe.isEmpty ? null : righe.first['nome'] as String;
+  }
 
   /// Clausola `where` per un filtro sul nome e/o i soli elementi attivi.
   (String?, List<Object?>?) _filtri({String? filtroNome, bool soloAttive = false}) {

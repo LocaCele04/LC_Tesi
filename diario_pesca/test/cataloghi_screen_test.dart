@@ -188,7 +188,7 @@ void main() {
   });
 
   group('ModuloCondizioneScreen', () {
-    testWidgets('un valore usato si può solo disattivare; si aggiunge un valore con la sua icona e si salva', (tester) async {
+    testWidgets('un valore usato si può solo disattivare; si aggiunge un valore e si salva', (tester) async {
       await apri(tester, ModuloCondizioneScreen(condizione: _CatalogoFinto().livello));
 
       // "Magra" mai usata: si toglie; "Piena" usata: ha l'interruttore.
@@ -196,14 +196,12 @@ void main() {
       // Un interruttore per "Attiva" e uno per "Piena".
       expect(find.byType(Switch), findsNWidgets(2));
       expect(find.text('Usato in 1 pescata'), findsOneWidget);
+      // Solo il Meteo ha le icone.
+      expect(find.byTooltip('Icona'), findsNothing);
 
       await tester.tap(find.text('Aggiungi valore'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).last, 'Morbida');
-      await tester.tap(find.byTooltip('Icona').last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('onde'));
-      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilterChip, 'Lago'));
       await tester.pumpAndSettle();
 
@@ -212,11 +210,36 @@ void main() {
 
       final salvata = catalogo.salvata!;
       expect(salvata.valori.map((v) => v.nome), ['Magra', 'Piena', 'Morbida']);
-      expect(salvata.valori.last.icona, 'onde');
       expect(salvata.valori.last.isNuovo, isTrue);
       expect(catalogo.ambientiSalvati, unorderedEquals(['Torrente', 'Lago']));
       // Il modulo si è chiuso.
       expect(find.text('Apri'), findsOneWidget);
+    });
+
+    testWidgets('il Meteo non si rinomina né si elimina; i suoi valori hanno l\'icona', (tester) async {
+      const meteo = Condizione(
+        id: 20,
+        nome: 'Meteo',
+        valori: [ValoreCondizione(id: 200, condizioneId: 20, nome: 'Sereno', icona: 'sole')],
+      );
+      await apri(tester, const ModuloCondizioneScreen(condizione: meteo));
+
+      expect(find.text('Il Meteo non si può rinominare né eliminare.'), findsOneWidget);
+      final nome = tester.widget<TextField>(find.widgetWithText(TextField, 'Nome'));
+      expect(nome.readOnly, isTrue);
+      expect(find.byTooltip('Elimina la condizione'), findsNothing);
+
+      // Sereno ha il sole; si cambia con la nuvola.
+      expect(find.byIcon(Icons.wb_sunny_outlined), findsOneWidget);
+      await tester.tap(find.byTooltip('Icona'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('coperto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salva'));
+      await tester.pumpAndSettle();
+
+      expect(catalogo.salvata!.nome, 'Meteo');
+      expect(catalogo.salvata!.valori.single.icona, 'coperto');
     });
 
     testWidgets('un valore senza nome blocca il salvataggio', (tester) async {

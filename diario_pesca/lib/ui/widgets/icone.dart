@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Icone che l'utente può dare ai valori delle condizioni (es. "Sereno" →
-/// sole). Nel database si salva il **nome** dell'icona (la chiave), non il
+/// Icone che l'utente può dare ai valori della condizione Meteo (es.
+/// "Sereno" → sole): solo simboli del tempo, gli unici che si riconoscono
+/// a colpo d'occhio. Nel database si salva il **nome** dell'icona (la chiave), non il
 /// codice del carattere: così un aggiornamento di Flutter che cambia i
 /// codici non rovina i dati, e un nome sconosciuto viene ignorato.
 ///
 /// L'ordine è quello della griglia in cui si sceglie l'icona.
 const Map<String, IconData> iconeValori = {
-  // Cielo
   'sole': Icons.wb_sunny_outlined,
   'velato': Icons.wb_cloudy_outlined,
   'variabile': Icons.filter_drama_outlined,
@@ -19,25 +19,6 @@ const Map<String, IconData> iconeValori = {
   'temporale': Icons.thunderstorm_outlined,
   'neve': Icons.ac_unit,
   'vento': Icons.air,
-  'notte': Icons.nightlight_outlined,
-  'caldo': Icons.thermostat,
-  // Acqua
-  'goccia': Icons.water_drop_outlined,
-  'acqua': Icons.water_drop,
-  'onde': Icons.waves,
-  'limpida': Icons.visibility_outlined,
-  'velata': Icons.opacity,
-  'torbida': Icons.visibility_off_outlined,
-  // Andamento e livello
-  'su': Icons.arrow_upward,
-  'giu': Icons.arrow_downward,
-  'stabile': Icons.trending_flat,
-  'in_aumento': Icons.trending_up,
-  'in_calo': Icons.trending_down,
-  // Fondo e rive
-  'sassi': Icons.landscape_outlined,
-  'erba': Icons.grass,
-  'foglie': Icons.eco_outlined,
 };
 
 /// Icona del valore con nome [nome]; `null` se il valore non ha icona o il

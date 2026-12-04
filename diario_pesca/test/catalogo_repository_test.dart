@@ -687,18 +687,37 @@ void main() {
       final cambiata = await catalogoRepo.salvaCondizione(meteo.copyWith(valori: [
         for (final v in meteo.valori)
           v.nome == 'Sereno'
-              ? v.copyWith(icona: 'caldo')
+              ? v.copyWith(icona: 'nuvoloso')
               : v.nome == 'Pioggia'
                   ? v.copyWith(togliIcona: true)
                   : v,
       ]));
-      expect(cambiata.valori.firstWhere((v) => v.nome == 'Sereno').icona, 'caldo');
+      expect(cambiata.valori.firstWhere((v) => v.nome == 'Sereno').icona, 'nuvoloso');
       expect(cambiata.valori.firstWhere((v) => v.nome == 'Pioggia').icona, isNull);
 
       await catalogoRepo.riordinaCondizioni([meteo.id!]);
       final riordinate = await catalogoRepo.getCondizioni();
       expect(riordinate.first.nome, 'Meteo');
       expect(riordinate.length, condizioni.length);
+    });
+
+    test('il Meteo non si rinomina né si elimina; le altre condizioni non hanno icone', () async {
+      final condizioni = await catalogoRepo.getCondizioni();
+      final meteo = condizioni.firstWhere((c) => c.nome == 'Meteo');
+      final livello = condizioni.firstWhere((c) => c.nome == 'Livello');
+
+      await expectLater(
+        () => catalogoRepo.salvaCondizione(meteo.copyWith(nome: 'Tempo')),
+        throwsA(isA<StateError>()),
+      );
+      await expectLater(() => catalogoRepo.eliminaCondizione(meteo.id!), throwsA(isA<StateError>()));
+      // Rinominarlo con le sole maiuscole diverse non è un cambio di nome.
+      await catalogoRepo.salvaCondizione(meteo.copyWith(nome: 'meteo'));
+
+      final salvata = await catalogoRepo.salvaCondizione(livello.copyWith(valori: [
+        for (final v in livello.valori) v.copyWith(icona: 'sole'),
+      ]));
+      expect(salvata.valori.every((v) => v.icona == null), isTrue);
     });
 
     test('ambienti per condizione si leggono e si impostano', () async {

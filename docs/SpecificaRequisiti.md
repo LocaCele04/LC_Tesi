@@ -240,7 +240,7 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
     * nomi di condizioni e valori unici senza distinzione di maiuscole (all'interno della stessa condizione, per i valori);
     * l'ordine dei valori definisce la scala della condizione, usata da filtri e statistiche;
     * un valore usato in almeno una pescata non può essere eliminato ma solo disattivato; una condizione può essere eliminata solo se nessuno dei suoi valori è stato usato, altrimenti si disattiva;
-    * a ogni valore si può dare un'icona scelta da un insieme fisso (sole, nuvola, pioggia, onde, frecce…), che compare accanto al nome nel modulo e nella scheda della pescata;
+    * la condizione *Meteo* c'è sempre: non si può rinominare né eliminare, ed è l'unica i cui valori hanno un'icona, scelta da un insieme di simboli del tempo (sole, nuvola, pioggia, neve…), che compare accanto al nome nel modulo, nella scheda e nell'elenco delle pescate;
     * l'ordine delle condizioni nel modulo della pescata si cambia trascinandole;
     * nel form di una pescata compaiono le condizioni attive collegate all'ambiente dello spot, più quelle che la pescata ha già compilato;
     * prima di cambiare l'ambiente di uno spot, l'app segnala le condizioni usate dalle sue pescate e non previste dal nuovo ambiente, proponendo di collegarle.

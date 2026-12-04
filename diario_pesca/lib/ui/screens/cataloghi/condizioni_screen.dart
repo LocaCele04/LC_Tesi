@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models/catalogo/condizione.dart';
 import '../../../models/catalogo/valore_condizione.dart';
+import '../../../repositories/catalogo_repository.dart';
 import '../../state/cataloghi_state.dart';
 import '../../state/dipendenze.dart';
 import '../../state/spot_state.dart';
@@ -275,6 +276,9 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
       if (caricati != null) _impostaAmbienti(caricati[widget.condizione?.id]);
     }
     final originale = widget.condizione;
+    // Il Meteo c'è sempre: non si rinomina né si elimina, ed è l'unica
+    // condizione con le icone.
+    final meteo = eMeteo(originale?.nome);
     final usata = originale != null && originale.valori.any((v) => (usi[v.id] ?? 0) > 0);
     final testo = Theme.of(context).textTheme;
 
@@ -284,7 +288,7 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
         appBar: AppBar(
           title: Text(originale == null ? 'Nuova condizione' : 'Modifica condizione'),
           actions: [
-            if (originale != null && !usata)
+            if (originale != null && !usata && !meteo)
               IconButton(
                 tooltip: 'Elimina la condizione',
                 onPressed: _elimina,
@@ -303,8 +307,13 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
           children: [
             TextField(
               controller: _nome,
+              readOnly: meteo,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Nome', border: OutlineInputBorder()),
+              decoration: InputDecoration(
+                labelText: 'Nome',
+                border: const OutlineInputBorder(),
+                helperText: meteo ? 'Il Meteo non si può rinominare né eliminare.' : null,
+              ),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -340,7 +349,7 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
                     onAttivo: (attivo) =>
                         setState(() => _valori[i].valore = _valori[i].valore.copyWith(attivo: attivo)),
                     onElimina: () => setState(() => _valori.removeAt(i)),
-                    onIcona: () => _scegliIcona(_valori[i]),
+                    onIcona: meteo ? () => _scegliIcona(_valori[i]) : null,
                   ),
               ],
             ),
@@ -390,7 +399,7 @@ class _RigaValore extends StatelessWidget {
     required this.onNome,
     required this.onAttivo,
     required this.onElimina,
-    required this.onIcona,
+    this.onIcona,
   });
 
   final int indice;
@@ -399,7 +408,9 @@ class _RigaValore extends StatelessWidget {
   final ValueChanged<String> onNome;
   final ValueChanged<bool> onAttivo;
   final VoidCallback onElimina;
-  final VoidCallback onIcona;
+
+  /// `null` se la condizione non ha icone (tutte tranne il Meteo).
+  final VoidCallback? onIcona;
 
   @override
   Widget build(BuildContext context) {
@@ -408,11 +419,14 @@ class _RigaValore extends StatelessWidget {
       child: Row(
         children: [
           ReorderableDragStartListener(index: indice, child: const Icon(Icons.drag_handle)),
-          IconButton(
-            tooltip: 'Icona',
-            onPressed: onIcona,
-            icon: Icon(iconaValore(valore.icona) ?? Icons.add_circle_outline),
-          ),
+          if (onIcona != null)
+            IconButton(
+              tooltip: 'Icona',
+              onPressed: onIcona,
+              icon: Icon(iconaValore(valore.icona) ?? Icons.add_circle_outline),
+            )
+          else
+            const SizedBox(width: 8),
           Expanded(
             child: TextFormField(
               initialValue: valore.nome,

@@ -38,7 +38,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `nome`: TEXT `COLLATE NOCASE` **(NOT NULL)** — non vuoto
 * `ordine`: INTEGER **(NOT NULL)**, default 0 — posizione nella scala della condizione (es. Secca 0 … Piena 4)
 * `attivo`: INTEGER **(NOT NULL)**, default 1 — 0/1; un valore disattivato non è più proposto nelle nuove pescate
-* `icona`: TEXT *(NULL)* — nome dell'icona scelta dall'utente (es. `sole`), da un insieme fisso definito nell'app; si salva il nome e non il codice del carattere, così un nome sconosciuto viene ignorato *(dalla versione 6)*
+* `icona`: TEXT *(NULL)* — nome dell'icona scelta dall'utente (es. `sole`) tra i simboli del tempo definiti nell'app; solo i valori della condizione *Meteo* ne hanno una (lo garantisce il `CatalogoRepository`, che non permette nemmeno di rinominare o eliminare il Meteo). Si salva il nome e non il codice del carattere, così un nome sconosciuto viene ignorato *(dalla versione 6)*
 * **UQ** (`condizione_id`, `nome`) — nomi unici all'interno della stessa condizione
 * **UQ** (`id`, `condizione_id`) — chiave candidata usata dalla FK composta di `Pescata_Condizione`
 

@@ -52,7 +52,7 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 
 * **Riepiloghi Specie e Dettagli:** testa il salvataggio e l'aggiornamento dei riepiloghi con i dettagli per caratteristica attraverso `salvaPescata`, il rifiuto di un dettaglio superiore al totale, di una caratteristica di un'altra specie e della stessa specie ripetuta nella pescata, l'assenza di dati parziali dopo una transazione fallita e la rimozione dei riepiloghi; la creazione, nella stessa transazione, di una specie scritta al momento e il riuso di una esistente scritta con maiuscole e spazi diversi.
 
-## 4. `test/catalogo_repository_test.dart` (14 test)
+## 4. `test/catalogo_repository_test.dart` (15 test)
 
 Questa suite verifica `CatalogoRepository`, che gestisce le anagrafiche personali del pescatore:
 
@@ -66,7 +66,7 @@ Questa suite verifica `CatalogoRepository`, che gestisce le anagrafiche personal
 
 * **Condizioni:** verifica le condizioni di base e i filtri per ambiente e per stato; la creazione di una condizione nuova con i suoi valori e il collegamento a un ambiente; la rinomina, l'aggiunta e l'eliminazione di valori non usati con l'ordine della scala; il rifiuto di eliminare un valore usato (con annullamento della modifica) e la sua disattivazione, che lo toglie dai valori attivi ma non dalla pescata; il blocco dell'eliminazione di una condizione usata (`ElementoInUsoException`); la copia dei collegamenti da un ambiente all'altro; le condizioni proposte nel form, che per una pescata già salvata includono anche condizioni non più previste e valori disattivati.
 
-* **Elementi nascosti e utilizzo:** verifica che esche, specie e caratteristiche nascoste spariscano dagli elenchi *solo attivi* ma restino, con `attiva` falso, nella pescata che le usa, e che si possano mostrare di nuovo; il numero di pescate che usano ogni esca (anche tramite una cattura memorabile), specie e caratteristica e il numero di obiettivi per specie e caratteristica; il rifiuto di eliminare un'esca, una caratteristica o una specie usate, senza togliere nulla alle pescate, e l'eliminazione di quelle mai usate con i loro obiettivi; le icone di base dei valori del Meteo, cambiate e tolte; il nuovo ordine delle condizioni; la lettura e l'impostazione degli ambienti di una condizione.
+* **Elementi nascosti e utilizzo:** verifica che esche, specie e caratteristiche nascoste spariscano dagli elenchi *solo attivi* ma restino, con `attiva` falso, nella pescata che le usa, e che si possano mostrare di nuovo; il numero di pescate che usano ogni esca (anche tramite una cattura memorabile), specie e caratteristica e il numero di obiettivi per specie e caratteristica; il rifiuto di eliminare un'esca, una caratteristica o una specie usate, senza togliere nulla alle pescate, e l'eliminazione di quelle mai usate con i loro obiettivi; le icone di base dei valori del Meteo, cambiate e tolte; il Meteo che non si rinomina (le sole maiuscole sì) né si elimina, e le icone tolte dai valori delle altre condizioni; il nuovo ordine delle condizioni; la lettura e l'impostazione degli ambienti di una condizione.
 
 ## 5. `test/obiettivi_repository_test.dart` (2 test)
 
@@ -214,12 +214,12 @@ Verifica la memoria delle scelte dell'interfaccia (`MemoriaUi`, in RAM): senza s
 
 Verifica le impostazioni delle tessere della mappa: entrambi gli sfondi (OpenStreetMap e OpenTopoMap) tengono in memoria più tessere fuori dallo schermo di quelle predefinite di flutter_map, e le tessere salvate nella cache si usano per 30 giorni.
 
-## 27. `test/cataloghi_screen_test.dart` (6 test)
+## 27. `test/cataloghi_screen_test.dart` (7 test)
 
 Verifica le schermate dei cataloghi con un `CatalogoRepository` finto in memoria e dati di fantasia:
 
 * **Esche:** ogni esca mostra in quante pescate è usata; per un'esca usata il menu propone *Nascondi* e non *Elimina*; un'esca nascosta passa sotto *Nascoste* con la sua nota e torna tra le altre con *Mostra nei moduli*; un'esca mai usata si elimina dopo la conferma; una nuova esca con il nome di una esistente (con maiuscole e spazi diversi) non viene creata e compare l'avviso.
-* **Modulo della condizione:** un valore mai usato si può togliere, uno usato ha solo l'interruttore per disattivarlo e mostra in quante pescate compare; aggiunti un valore con la sua icona e un ambiente, il salvataggio passa al repository i valori nell'ordine, l'icona e gli ambienti, e il modulo si chiude; un valore senza nome blocca il salvataggio con l'elenco dei problemi.
+* **Modulo della condizione:** un valore mai usato si può togliere, uno usato ha solo l'interruttore per disattivarlo e mostra in quante pescate compare; le condizioni diverse dal Meteo non hanno il pulsante dell'icona; aggiunti un valore e un ambiente, il salvataggio passa al repository i valori nell'ordine e gli ambienti, e il modulo si chiude; nel Meteo il nome non si modifica e non c'è il pulsante per eliminarlo, mentre l'icona di un valore si cambia dalla griglia e viene salvata; un valore senza nome blocca il salvataggio con l'elenco dei problemi.
 
 ## 28. `test/vento_test.dart` (14 test)
 
