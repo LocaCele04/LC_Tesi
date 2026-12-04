@@ -189,6 +189,12 @@ void main() {
         isEmpty,
       );
 
+      // Icone per l'elenco: solo i valori che ne hanno una (Meteo), qui
+      // Coperto e Sereno; Livello, Trasparenza e Fondo non hanno icone.
+      final icone = await pescateRepo.getIconeCondizioni();
+      expect(icone[salvata.id], ['coperto']);
+      expect(icone.values.expand((l) => l), unorderedEquals(['coperto', 'sole']));
+
       final ultimeUna = await pescateRepo.getPescate(limit: 1);
       expect(ultimeUna.length, 1);
       expect(ultimeUna.first.data, DateTime(2026, 11, 12));

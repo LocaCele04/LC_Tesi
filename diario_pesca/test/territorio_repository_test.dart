@@ -137,6 +137,24 @@ void main() {
       await repo.eliminaCategoria('Torrente');
       expect((await repo.getSpots(categoriaNome: 'Fiume')).length, 1);
     });
+
+    test('eliminaCategoria con spostaSpotIn sposta gli spot ed elimina in un colpo solo; conteggi per categoria e ambiente', () async {
+      await repo.inserisciCategoria(const Categoria(nome: 'Torrente'));
+      await repo.inserisciCategoria(const Categoria(nome: 'Fiume'));
+      for (final nome in ['Ponte Ruga', 'Riva Bassa']) {
+        await repo.salvaSpotConCoordinate(
+          Spot(nome: nome, ambiente: 'Torrente', categoriaNome: 'Torrente'),
+        );
+      }
+
+      expect(await repo.spotPerCategoria(), {'Torrente': 2});
+      expect(await repo.spotPerAmbiente(), {'Torrente': 2});
+
+      await repo.eliminaCategoria('Torrente', spostaSpotIn: 'Fiume');
+
+      expect((await repo.getCategorie()).map((c) => c.nome), ['Fiume']);
+      expect(await repo.spotPerCategoria(), {'Fiume': 2});
+    });
   });
 
   group('TerritorioRepository - Spot e Coordinate', () {
@@ -153,20 +171,20 @@ void main() {
             Coordinata(
               spotNome: 'Ponte Ruga',
               ordine: 0,
-              latitudine: 45.6495,
-              longitudine: 9.6012,
+              latitudine: 44.1495,
+              longitudine: 8.1012,
             ),
             Coordinata(
               spotNome: 'Ponte Ruga',
               ordine: 1,
-              latitudine: 45.6510,
-              longitudine: 9.6030,
+              latitudine: 44.1510,
+              longitudine: 8.1030,
             ),
             Coordinata(
               spotNome: 'Ponte Ruga',
               ordine: 2,
-              latitudine: 45.6525,
-              longitudine: 9.6045,
+              latitudine: 44.1525,
+              longitudine: 8.1045,
             ),
           ],
           categoriaNome: 'Torrente',
@@ -242,7 +260,7 @@ void main() {
           ambiente: 'Torrente',
           voto: 5,
           coordinate: [
-            Coordinata(spotNome: 'Risorgiva Sud', ordine: 0, latitudine: 45.6, longitudine: 9.6),
+            Coordinata(spotNome: 'Risorgiva Sud', ordine: 0, latitudine: 44.1, longitudine: 8.1),
           ],
           categoriaNome: 'Torrente',
         ),
@@ -254,8 +272,8 @@ void main() {
           voto: 8,
           note: 'Ottimo spot',
           coordinate: const [
-            Coordinata(spotNome: 'Risorgiva Sud', ordine: 0, latitudine: 45.6, longitudine: 9.6),
-            Coordinata(spotNome: 'Risorgiva Sud', ordine: 1, latitudine: 45.602, longitudine: 9.602),
+            Coordinata(spotNome: 'Risorgiva Sud', ordine: 0, latitudine: 44.1, longitudine: 8.1),
+            Coordinata(spotNome: 'Risorgiva Sud', ordine: 1, latitudine: 44.102, longitudine: 8.102),
           ],
         ),
         nomeOriginale: 'Risorgiva Sud',
@@ -340,9 +358,9 @@ void main() {
   });
 
   group('TerritorioRepository - Divieti', () {
-    const p1 = Coordinata(ordine: 7, latitudine: 46.01, longitudine: 9.70);
-    const p2 = Coordinata(ordine: 3, latitudine: 46.02, longitudine: 9.71);
-    const p3 = Coordinata(ordine: 0, latitudine: 46.03, longitudine: 9.72);
+    const p1 = Coordinata(ordine: 7, latitudine: 44.51, longitudine: 8.20);
+    const p2 = Coordinata(ordine: 3, latitudine: 44.52, longitudine: 8.21);
+    const p3 = Coordinata(ordine: 0, latitudine: 44.53, longitudine: 8.22);
 
     test('salvaDivieto assegna l\'id, numera i punti nell\'ordine della lista e pulisce nome e note', () async {
       final salvato = await repo.salvaDivieto(
@@ -355,7 +373,7 @@ void main() {
 
       final letto = await repo.getDivieto(salvato.id!);
       expect(letto, salvato);
-      expect(letto!.coordinate.map((c) => c.latitudine), [46.01, 46.02]);
+      expect(letto!.coordinate.map((c) => c.latitudine), [44.51, 44.52]);
       // Un divieto non è uno spot
       expect(await repo.getSpots(), isEmpty);
       expect(await repo.getTutteLeCoordinate(), isEmpty);
@@ -383,7 +401,7 @@ void main() {
       // Per nome senza distinzione di maiuscole, poi per id
       expect(divieti.map((d) => d.id), [c.id, a.id, b.id]);
       expect(divieti.map((d) => d.coordinate.length), [2, 2, 1]);
-      expect(divieti[1].coordinate.first.latitudine, 46.01);
+      expect(divieti[1].coordinate.first.latitudine, 44.51);
     });
 
     test('un divieto senza punti o inesistente viene rifiutato, eliminarlo toglie anche i punti', () async {

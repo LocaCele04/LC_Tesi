@@ -6,6 +6,7 @@ import '../../models/meteo/meteo_pescata.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import 'catalogo_state.dart';
+import 'cataloghi_state.dart';
 import 'dipendenze.dart';
 import 'spot_state.dart';
 
@@ -47,6 +48,12 @@ class ElencoPescateNotifier extends AsyncNotifier<List<Pescata>> {
     ref.invalidate(dettaglioPescataProvider);
     ref.invalidate(meteoPescataProvider);
     ref.invalidate(pioggiaCumulataProvider);
+    // Quante pescate usano esche, specie, caratteristiche e valori: le
+    // mostrano i cataloghi.
+    ref.invalidate(pescatePerEscaProvider);
+    ref.invalidate(pescatePerSpecieProvider);
+    ref.invalidate(pescatePerCaratteristicaProvider);
+    ref.invalidate(pescatePerValoreProvider);
     ref.invalidateSelf();
   }
 }
@@ -57,6 +64,14 @@ class ElencoPescateNotifier extends AsyncNotifier<List<Pescata>> {
 final totaliCattureProvider = FutureProvider<Map<int, int>>((ref) async {
   await ref.watch(elencoPescateProvider.future);
   return ref.watch(pescateRepositoryProvider).getTotaliCatture();
+});
+
+/// Icone delle condizioni osservate in ogni pescata (id → nomi delle icone),
+/// mostrate nell'elenco. Dipende dall'elenco, che viene ricaricato anche
+/// quando cambia un'icona nel catalogo.
+final iconeCondizioniProvider = FutureProvider<Map<int, List<String>>>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  return ref.watch(pescateRepositoryProvider).getIconeCondizioni();
 });
 
 /// Id delle pescate il cui meteo è ancora da scaricare. Si ricalcola con

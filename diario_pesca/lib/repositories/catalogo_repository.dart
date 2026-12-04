@@ -11,6 +11,15 @@ import '../models/catalogo/valore_condizione.dart';
 import '../models/foto.dart';
 import 'eccezioni.dart';
 
+/// Nome della condizione *Meteo*: c'è in ogni database (la crea l'app alla
+/// prima apertura) e non si può rinominare né eliminare. È l'unica
+/// condizione i cui valori hanno un'icona.
+const nomeCondizioneMeteo = 'Meteo';
+
+/// `true` se [nome] è quello della condizione Meteo (senza distinguere
+/// maiuscole e spazi, come il vincolo UNIQUE NOCASE del database).
+bool eMeteo(String? nome) => nome?.trim().toLowerCase() == nomeCondizioneMeteo.toLowerCase();
+
 /// Anagrafiche personali del pescatore: specie, caratteristiche, esche e
 /// condizioni registrabili nelle pescate (con i loro valori e i collegamenti
 /// agli ambienti).
@@ -37,15 +46,16 @@ class CatalogoRepository {
   // SPECIE
   // ===========================================================================
 
-  /// Elenco specie in ordine alfabetico, con filtro testuale opzionale sul nome.
-  Future<List<Specie>> getSpecie({String? filtroNome}) async {
+  /// Elenco specie in ordine alfabetico, con filtro testuale opzionale sul
+  /// nome. Con [soloAttive] esclude le specie nascoste.
+  Future<List<Specie>> getSpecie({String? filtroNome, bool soloAttive = false}) async {
     final db = await _dbHelper.database;
-    final hasFiltro = filtroNome != null && filtroNome.trim().isNotEmpty;
+    final (where, args) = _filtri(filtroNome: filtroNome, soloAttive: soloAttive);
 
     final righe = await db.query(
       'Specie',
-      where: hasFiltro ? 'LOWER(nome) LIKE LOWER(?)' : null,
-      whereArgs: hasFiltro ? ['%${filtroNome.trim()}%'] : null,
+      where: where,
+      whereArgs: args,
       orderBy: 'nome ASC',
     );
     return righe.map(DbMappers.specieFromMap).toList();
@@ -71,11 +81,25 @@ class CatalogoRepository {
     );
   }
 
-  /// Bloccata (ON DELETE RESTRICT) se la specie è usata in riepiloghi o
-  /// catture memorabili; altrimenti elimina a cascata caratteristiche e obiettivi.
+  /// Nasconde ([attiva] = false) o mostra di nuovo una specie.
+  Future<void> impostaSpecieAttiva(String nome, bool attiva) async {
+    final db = await _dbHelper.database;
+    await db.update('Specie', {'attiva': attiva ? 1 : 0}, where: 'nome = ?', whereArgs: [nome]);
+  }
+
+  /// Elimina una specie mai usata, con le sue caratteristiche e i suoi
+  /// obiettivi (a cascata). Se la specie compare in qualche pescata
+  /// (riepiloghi o catture memorabili) lancia [ElementoInUsoException]: va
+  /// nascosta.
   Future<void> eliminaSpecie(String nome) async {
     final db = await _dbHelper.database;
-    await db.delete('Specie', where: 'nome = ?', whereArgs: [nome]);
+    await db.transaction((txn) async {
+      final pescate = (await _pescatePerSpecie(txn, nome: nome))[nome] ?? 0;
+      if (pescate > 0) {
+        throw ElementoInUsoException(tipo: 'Specie', nome: nome, pescate: pescate);
+      }
+      await txn.delete('Specie', where: 'nome = ?', whereArgs: [nome]);
+    });
   }
 
   // ===========================================================================
@@ -86,6 +110,7 @@ class CatalogoRepository {
   Future<List<Caratteristica>> getCaratteristiche({
     String? specieNome,
     String? filtroNome,
+    bool soloAttive = false,
   }) async {
     final db = await _dbHelper.database;
 
@@ -100,6 +125,7 @@ class CatalogoRepository {
       condizioni.add('LOWER(nome) LIKE LOWER(?)');
       argomenti.add('%${filtroNome.trim()}%');
     }
+    if (soloAttive) condizioni.add('attiva = 1');
 
     final righe = await db.query(
       'Caratteristica',
@@ -171,24 +197,45 @@ class CatalogoRepository {
     return c;
   }
 
+  /// Nasconde ([attiva] = false) o mostra di nuovo una caratteristica.
+  Future<void> impostaCaratteristicaAttiva(int id, bool attiva) async {
+    final db = await _dbHelper.database;
+    await db.update('Caratteristica', {'attiva': attiva ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Elimina una caratteristica mai usata nelle pescate, con gli obiettivi
+  /// che la riguardano (a cascata). Se qualche pescata la usa lancia
+  /// [ElementoInUsoException]: eliminarla cancellerebbe quei conteggi.
   Future<void> eliminaCaratteristica(int id) async {
     final db = await _dbHelper.database;
-    await db.delete('Caratteristica', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      final pescate = (await _pescatePerCaratteristica(txn, id: id))[id] ?? 0;
+      if (pescate > 0) {
+        final nome = await txn.query('Caratteristica', columns: ['nome'], where: 'id = ?', whereArgs: [id]);
+        throw ElementoInUsoException(
+          tipo: 'Caratteristica',
+          nome: nome.isEmpty ? '$id' : nome.first['nome'] as String,
+          pescate: pescate,
+        );
+      }
+      await txn.delete('Caratteristica', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   // ===========================================================================
   // ESCHE
   // ===========================================================================
 
-  /// Elenco esche in ordine alfabetico con relative foto e filtro opzionale sul nome.
-  Future<List<Esca>> getEsche({String? filtroNome}) async {
+  /// Elenco esche in ordine alfabetico con relative foto e filtro opzionale
+  /// sul nome. Con [soloAttive] esclude le esche nascoste.
+  Future<List<Esca>> getEsche({String? filtroNome, bool soloAttive = false}) async {
     final db = await _dbHelper.database;
-    final hasFiltro = filtroNome != null && filtroNome.trim().isNotEmpty;
+    final (where, args) = _filtri(filtroNome: filtroNome, soloAttive: soloAttive);
 
     final righe = await db.query(
       'Esca',
-      where: hasFiltro ? 'LOWER(nome) LIKE LOWER(?)' : null,
-      whereArgs: hasFiltro ? ['%${filtroNome.trim()}%'] : null,
+      where: where,
+      whereArgs: args,
       orderBy: 'nome ASC',
     );
     if (righe.isEmpty) return [];
@@ -273,13 +320,31 @@ class CatalogoRepository {
     return risultato;
   }
 
-  /// Elimina l'esca e le sue foto (anche dal disco). Nelle pescate sparisce
-  /// il legame, nelle catture memorabili il riferimento diventa NULL.
+  /// Nasconde ([attiva] = false) o mostra di nuovo un'esca.
+  Future<void> impostaEscaAttiva(int id, bool attiva) async {
+    final db = await _dbHelper.database;
+    await db.update('Esca', {'attiva': attiva ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Elimina un'esca mai usata e le sue foto (anche dal disco). Se qualche
+  /// pescata la usa (anche solo in una cattura memorabile) lancia
+  /// [ElementoInUsoException]: eliminarla la toglierebbe da quelle pescate,
+  /// quindi va nascosta.
   Future<void> eliminaEsca(int id) async {
     final db = await _dbHelper.database;
     final percorsiFotoDaRimuovere = <String>[];
 
     await db.transaction((txn) async {
+      final pescate = (await _pescatePerEsca(txn, id: id))[id] ?? 0;
+      if (pescate > 0) {
+        final nome = await txn.query('Esca', columns: ['nome'], where: 'id = ?', whereArgs: [id]);
+        throw ElementoInUsoException(
+          tipo: 'Esca',
+          nome: nome.isEmpty ? '$id' : nome.first['nome'] as String,
+          pescate: pescate,
+        );
+      }
+
       final fotoRows = await txn.query(
         'Foto',
         columns: ['percorso', 'percorsoThumbnail'],
@@ -383,7 +448,20 @@ class CatalogoRepository {
   Future<Condizione> salvaCondizione(Condizione condizione) async {
     final db = await _dbHelper.database;
 
+    // Solo i valori del Meteo hanno un'icona.
+    if (!eMeteo(condizione.nome)) {
+      condizione = condizione.copyWith(valori: [
+        for (final v in condizione.valori) v.copyWith(togliIcona: true),
+      ]);
+    }
+
     return await db.transaction((txn) async {
+      if (!condizione.isNuovo) {
+        final attuale = await _nomeCondizione(txn, condizione.id!);
+        if (eMeteo(attuale) && !eMeteo(condizione.nome)) {
+          throw StateError('La condizione $nomeCondizioneMeteo non si può rinominare.');
+        }
+      }
       final int condizioneId;
       if (condizione.isNuovo) {
         condizioneId = await txn.insert(
@@ -468,12 +546,166 @@ class CatalogoRepository {
     });
   }
 
-  /// Elimina una condizione con i suoi valori e collegamenti. Bloccata
-  /// (ON DELETE RESTRICT) se almeno un suo valore è usato in una pescata:
-  /// in quel caso la condizione va disattivata.
+  /// Elimina una condizione con i suoi valori e collegamenti. Se almeno una
+  /// pescata la usa lancia [ElementoInUsoException]: la condizione va
+  /// disattivata.
   Future<void> eliminaCondizione(int id) async {
     final db = await _dbHelper.database;
-    await db.delete('Condizione', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      if (eMeteo(await _nomeCondizione(txn, id))) {
+        throw StateError('La condizione $nomeCondizioneMeteo non si può eliminare.');
+      }
+      final pescate = Sqflite.firstIntValue(await txn.rawQuery(
+            'SELECT COUNT(DISTINCT pescata_id) FROM Pescata_Condizione WHERE condizione_id = ?',
+            [id],
+          )) ??
+          0;
+      if (pescate > 0) {
+        final nome = await txn.query('Condizione', columns: ['nome'], where: 'id = ?', whereArgs: [id]);
+        throw ElementoInUsoException(
+          tipo: 'Condizione',
+          nome: nome.isEmpty ? '$id' : nome.first['nome'] as String,
+          pescate: pescate,
+        );
+      }
+      await txn.delete('Condizione', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  /// Dà alle condizioni l'ordine di [ids] (la prima è la prima del modulo
+  /// della pescata). Le condizioni non elencate restano dopo, nel loro ordine.
+  Future<void> riordinaCondizioni(List<int> ids) async {
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      final tutte = await txn.query('Condizione', columns: ['id'], orderBy: 'ordine ASC, nome ASC');
+      final resto = [
+        for (final r in tutte)
+          if (!ids.contains(r['id'] as int)) r['id'] as int,
+      ];
+      final ordinate = [...ids, ...resto];
+      for (var i = 0; i < ordinate.length; i++) {
+        await txn.update('Condizione', {'ordine': i}, where: 'id = ?', whereArgs: [ordinate[i]]);
+      }
+    });
+  }
+
+  /// Ambienti collegati a ogni condizione (id condizione → nomi degli
+  /// ambienti, in ordine alfabetico).
+  Future<Map<int, List<String>>> getAmbientiPerCondizione() async {
+    final db = await _dbHelper.database;
+    final righe = await db.query(
+      'Ambiente_Condizione',
+      orderBy: 'ambiente_nome COLLATE NOCASE ASC',
+    );
+    final mappa = <int, List<String>>{};
+    for (final r in righe) {
+      mappa.putIfAbsent(r['condizione_id'] as int, () => []).add(r['ambiente_nome'] as String);
+    }
+    return mappa;
+  }
+
+  /// Sostituisce gli ambienti in cui proporre la condizione [condizioneId].
+  Future<void> impostaAmbientiCondizione(int condizioneId, List<String> ambienti) async {
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      await txn.delete('Ambiente_Condizione', where: 'condizione_id = ?', whereArgs: [condizioneId]);
+      for (final a in ambienti.toSet()) {
+        await txn.insert('Ambiente_Condizione', {'ambiente_nome': a, 'condizione_id': condizioneId});
+      }
+    });
+  }
+
+  // ===========================================================================
+  // UTILIZZO NELLE PESCATE
+  // ===========================================================================
+  // Quante pescate usano ogni elemento: le schermate dei cataloghi lo
+  // mostrano e decidono se proporre "Elimina" (mai usato) o "Nascondi".
+
+  /// Numero di pescate per esca (id → pescate), contando anche le catture
+  /// memorabili. Le esche mai usate non compaiono.
+  Future<Map<int, int>> pescatePerEsca() async => _pescatePerEsca(await _dbHelper.database);
+
+  /// Numero di pescate per specie (nome → pescate): riepiloghi e catture
+  /// memorabili.
+  Future<Map<String, int>> pescatePerSpecie() async =>
+      _pescatePerSpecie(await _dbHelper.database);
+
+  /// Numero di pescate per caratteristica (id → pescate): conteggi nei
+  /// riepiloghi e catture memorabili.
+  Future<Map<int, int>> pescatePerCaratteristica() async =>
+      _pescatePerCaratteristica(await _dbHelper.database);
+
+  /// Numero di pescate per valore di condizione (id valore → pescate).
+  Future<Map<int, int>> pescatePerValore() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT valore_id AS chiave, COUNT(DISTINCT pescata_id) AS n
+      FROM Pescata_Condizione GROUP BY valore_id
+    ''');
+    return {for (final r in righe) r['chiave'] as int: r['n'] as int};
+  }
+
+  /// Numero di obiettivi per specie (nome → obiettivi): eliminando la
+  /// specie si eliminano anche loro.
+  Future<Map<String, int>> obiettiviPerSpecie() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery(
+      'SELECT specie_nome AS chiave, COUNT(*) AS n FROM Obiettivo GROUP BY specie_nome',
+    );
+    return {for (final r in righe) r['chiave'] as String: r['n'] as int};
+  }
+
+  /// Numero di obiettivi per caratteristica (id → obiettivi).
+  Future<Map<int, int>> obiettiviPerCaratteristica() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT caratteristica_id AS chiave, COUNT(*) AS n FROM Obiettivo
+      WHERE caratteristica_id IS NOT NULL GROUP BY caratteristica_id
+    ''');
+    return {for (final r in righe) r['chiave'] as int: r['n'] as int};
+  }
+
+  Future<Map<int, int>> _pescatePerEsca(DatabaseExecutor db, {int? id}) async {
+    final filtro = id == null ? '' : 'WHERE esca_id = ?';
+    final righe = await db.rawQuery('''
+      SELECT esca_id AS chiave, COUNT(DISTINCT pescata_id) AS n FROM (
+        SELECT esca_id, pescata_id FROM Pescata_Esca
+        UNION
+        SELECT esca_id, pescata_id FROM CatturaMemorabile WHERE esca_id IS NOT NULL
+      ) $filtro
+      GROUP BY esca_id
+    ''', [?id]);
+    return {for (final r in righe) r['chiave'] as int: r['n'] as int};
+  }
+
+  Future<Map<String, int>> _pescatePerSpecie(DatabaseExecutor db, {String? nome}) async {
+    final filtro = nome == null ? '' : 'WHERE specie_nome = ?';
+    final righe = await db.rawQuery('''
+      SELECT specie_nome AS chiave, COUNT(DISTINCT pescata_id) AS n FROM (
+        SELECT specie_nome, pescata_id FROM RiepilogoSpecie
+        UNION
+        SELECT specie_nome, pescata_id FROM CatturaMemorabile
+      ) $filtro
+      GROUP BY specie_nome
+    ''', [?nome]);
+    return {for (final r in righe) r['chiave'] as String: r['n'] as int};
+  }
+
+  Future<Map<int, int>> _pescatePerCaratteristica(DatabaseExecutor db, {int? id}) async {
+    final filtro = id == null ? '' : 'WHERE caratteristica_id = ?';
+    final righe = await db.rawQuery('''
+      SELECT caratteristica_id AS chiave, COUNT(DISTINCT pescata_id) AS n FROM (
+        SELECT dr.caratteristica_id, rs.pescata_id
+        FROM DettaglioRiepilogo dr
+        INNER JOIN RiepilogoSpecie rs ON rs.id = dr.riepilogo_specie_id
+        UNION
+        SELECT cc.caratteristica_id, cm.pescata_id
+        FROM Cattura_Caratteristica cc
+        INNER JOIN CatturaMemorabile cm ON cm.id = cc.cattura_memorabile_id
+      ) $filtro
+      GROUP BY caratteristica_id
+    ''', [?id]);
+    return {for (final r in righe) r['chiave'] as int: r['n'] as int};
   }
 
   /// Sostituisce l'insieme delle condizioni collegate all'ambiente [ambienteNome].
@@ -652,6 +884,26 @@ class CatalogoRepository {
   // ===========================================================================
   // HELPER PRIVATI
   // ===========================================================================
+
+  Future<String?> _nomeCondizione(DatabaseExecutor txn, int id) async {
+    final righe = await txn.query('Condizione', columns: ['nome'], where: 'id = ?', whereArgs: [id]);
+    return righe.isEmpty ? null : righe.first['nome'] as String;
+  }
+
+  /// Clausola `where` per un filtro sul nome e/o i soli elementi attivi.
+  (String?, List<Object?>?) _filtri({String? filtroNome, bool soloAttive = false}) {
+    final condizioni = <String>[];
+    final argomenti = <Object?>[];
+    if (filtroNome != null && filtroNome.trim().isNotEmpty) {
+      condizioni.add('LOWER(nome) LIKE LOWER(?)');
+      argomenti.add('%${filtroNome.trim()}%');
+    }
+    if (soloAttive) condizioni.add('attiva = 1');
+    return (
+      condizioni.isEmpty ? null : condizioni.join(' AND '),
+      argomenti.isEmpty ? null : argomenti,
+    );
+  }
 
   /// Aggiunge a ogni riga di `Condizione` i suoi valori (in ordine di scala),
   /// tenendo solo quelli per cui [includiValore] restituisce `true`.

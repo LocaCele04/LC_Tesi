@@ -61,7 +61,8 @@ class QueryCondivise {
       final righeDettagli = await db.rawQuery('''
         SELECT dr.riepilogo_specie_id, dr.quantita,
                c.id AS c_id, c.specie_nome AS c_specie_nome,
-               c.nome AS c_nome, c.descrizione AS c_descrizione
+               c.nome AS c_nome, c.descrizione AS c_descrizione,
+               c.attiva AS c_attiva
         FROM DettaglioRiepilogo dr
         INNER JOIN Caratteristica c ON c.id = dr.caratteristica_id
         WHERE dr.riepilogo_specie_id = ?
@@ -74,6 +75,7 @@ class QueryCondivise {
           specieNome: rd['c_specie_nome'] as String,
           nome: rd['c_nome'] as String,
           descrizione: rd['c_descrizione'] as String?,
+          attiva: rd['c_attiva'] == 1,
         );
         return DbMappers.riepilogoCaratteristicaFromMap(
           rd,

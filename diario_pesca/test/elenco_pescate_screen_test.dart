@@ -16,12 +16,18 @@ class _PescateFinte extends ElencoPescateNotifier {
   Future<List<Pescata>> build() async => pescate;
 }
 
-Widget _app(List<Pescata> pescate, {Map<int, int> totali = const {}, Set<int> senzaMeteo = const {}}) =>
+Widget _app(
+  List<Pescata> pescate, {
+  Map<int, int> totali = const {},
+  Set<int> senzaMeteo = const {},
+  Map<int, List<String>> icone = const {},
+}) =>
     ProviderScope(
       overrides: [
         elencoPescateProvider.overrideWith(() => _PescateFinte(pescate)),
         totaliCattureProvider.overrideWith((ref) async => totali),
         pescateSenzaMeteoProvider.overrideWith((ref) async => senzaMeteo),
+        iconeCondizioniProvider.overrideWith((ref) async => icone),
       ],
       retry: (tentativo, errore) => null,
       child: const MaterialApp(home: ElencoPescateScreen()),
@@ -33,24 +39,73 @@ void main() {
       await tester.pumpWidget(_app(
         [
           Pescata(id: 3, data: DateTime(2026, 11, 14), fasciaOraria: FasciaOraria.alba, spotNome: 'Valbrina'),
-          Pescata(id: 2, data: DateTime(2026, 11, 7), fasciaOraria: FasciaOraria.sera, spotNome: 'Piazza3'),
+          Pescata(id: 2, data: DateTime(2026, 11, 7), fasciaOraria: FasciaOraria.sera, spotNome: 'Riva Bassa'),
           Pescata(id: 1, data: DateTime(2026, 10, 4), fasciaOraria: FasciaOraria.mattina),
         ],
         totali: {3: 7, 1: 1},
         senzaMeteo: {3},
+        icone: {
+          3: ['sole', 'nome_sconosciuto'],
+          2: ['pioggia'],
+        },
       ));
       await tester.pumpAndSettle();
 
       expect(find.text('Novembre 2026'), findsOneWidget);
       expect(find.text('Ottobre 2026'), findsOneWidget);
-      expect(find.text('sabato 14/11/2026 · Alba'), findsOneWidget);
+      expect(find.text('Sabato 14/11/2026 · 1 tratto · 7 catture'), findsOneWidget);
+      expect(find.text('Sabato 7/11/2026 · 1 tratto · 0 catture'), findsOneWidget);
       expect(find.text('Valbrina'), findsOneWidget);
+      expect(find.text('Alba'), findsOneWidget);
       expect(find.text('Spot eliminato'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
       expect(find.text('catture'), findsNWidgets(2)); // 7 e 0
       expect(find.text('cattura'), findsOneWidget);
       // Solo la pescata del 14/11 ha il meteo da scaricare
       expect(find.byTooltip('Meteo da scaricare'), findsOneWidget);
+      // Le icone delle condizioni osservate; un nome sconosciuto si ignora.
+      expect(find.byIcon(Icons.wb_sunny_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.umbrella), findsOneWidget);
+    });
+
+    testWidgets('le pescate dello stesso giorno stanno insieme, in ordine di fascia', (tester) async {
+      await tester.pumpWidget(_app(
+        [
+          // Ordine del database: data dalla più recente, poi id.
+          Pescata(id: 7, data: DateTime(2026, 3, 14), fasciaOraria: FasciaOraria.sera, spotNome: 'Valbrina'),
+          Pescata(id: 6, data: DateTime(2026, 3, 14), fasciaOraria: FasciaOraria.alba, spotNome: 'Lunetta'),
+          Pescata(id: 5, data: DateTime(2026, 3, 14), fasciaOraria: FasciaOraria.mattina, spotNome: 'Abetina'),
+          Pescata(id: 4, data: DateTime(2026, 3, 8), fasciaOraria: FasciaOraria.mattina, spotNome: 'Valbrina'),
+        ],
+        totali: {7: 2, 6: 3, 5: 4, 4: 1},
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Marzo 2026'), findsOneWidget);
+      expect(find.text('Sabato 14/3/2026 · 3 tratti · 9 catture'), findsOneWidget);
+      expect(find.text('Domenica 8/3/2026 · 1 tratto · 1 cattura'), findsOneWidget);
+
+      // Nel giorno del 14/3: alba (Lunetta), mattina (Abetina), sera
+      // (Valbrina), poi il giorno dell'8/3.
+      double alto(Finder f) => tester.getTopLeft(f).dy;
+      expect(alto(find.text('Lunetta')), lessThan(alto(find.text('Abetina'))));
+      expect(alto(find.text('Abetina')), lessThan(alto(find.text('Valbrina').first)));
+      expect(
+        alto(find.text('Valbrina').first),
+        lessThan(alto(find.text('Domenica 8/3/2026 · 1 tratto · 1 cattura'))),
+      );
+    });
+
+    test('raggruppa per giorno mantenendo i giorni dal più recente', () {
+      final giornate = GiornataDiPesca.raggruppa([
+        Pescata(id: 3, data: DateTime(2026, 3, 14), fasciaOraria: FasciaOraria.sera),
+        Pescata(id: 2, data: DateTime(2026, 3, 14), fasciaOraria: FasciaOraria.alba),
+        Pescata(id: 1, data: DateTime(2026, 3, 8), fasciaOraria: FasciaOraria.mattina),
+      ]);
+
+      expect(giornate.map((g) => g.data), [DateTime(2026, 3, 14), DateTime(2026, 3, 8)]);
+      expect(giornate.first.pescate.map((p) => p.id), [2, 3]);
+      expect(GiornataDiPesca.raggruppa(const []), isEmpty);
     });
 
     testWidgets('senza pescate invita a registrarne una', (tester) async {

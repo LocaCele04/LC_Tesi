@@ -45,7 +45,7 @@ void main() {
       const Spot(nome: 'Valbrina', ambiente: 'Torrente', categoriaNome: 'Valle'),
     );
     await territorio.salvaSpotConCoordinate(
-      const Spot(nome: 'Piazza3', ambiente: 'Torrente', categoriaNome: 'Valle'),
+      const Spot(nome: 'Riva Bassa', ambiente: 'Torrente', categoriaNome: 'Valle'),
     );
     await territorio.salvaSpotConCoordinate(
       const Spot(nome: 'Lago Smeraldo', ambiente: 'Lago', categoriaNome: 'Valle'),
@@ -128,7 +128,7 @@ void main() {
       expect(bozza().valori, isEmpty);
 
       m.impostaValore(livello, morbida);
-      m.impostaSpot('Piazza3', 'Torrente');
+      m.impostaSpot('Riva Bassa', 'Torrente');
       expect(bozza().valori, hasLength(1));
       m.impostaSpot('Lago Smeraldo', 'Lago');
       expect(bozza().valori, isEmpty);
@@ -226,7 +226,7 @@ void main() {
         ..impostaSpot('Valbrina', 'Torrente')
         ..fissaComeIniziale();
       expect(m.modificato, isFalse);
-      m.impostaSpot('Piazza3', 'Torrente');
+      m.impostaSpot('Riva Bassa', 'Torrente');
       expect(m.modificato, isTrue);
     });
   });

@@ -26,8 +26,8 @@ class _DivietiFinti extends DivietiNotifier {
 }
 
 const _punti = [
-  Coordinata(ordine: 0, latitudine: 45.76, longitudine: 9.64),
-  Coordinata(ordine: 1, latitudine: 45.77, longitudine: 9.65),
+  Coordinata(ordine: 0, latitudine: 44.26, longitudine: 8.14),
+  Coordinata(ordine: 1, latitudine: 44.27, longitudine: 8.15),
 ];
 
 void main() {
@@ -65,7 +65,7 @@ void main() {
       await tester.tap(find.text('Apri'));
       await tester.pumpAndSettle();
       expect(find.text('Nuovo divieto'), findsOneWidget);
-      expect(find.text('2 punti · 1356 m'), findsOneWidget);
+      expect(find.text('2 punti · 1368 m'), findsOneWidget);
       expect(find.text('Modifica sulla mappa'), findsOneWidget);
       // Un divieto nuovo non si può eliminare
       expect(find.text('Elimina divieto'), findsNothing);

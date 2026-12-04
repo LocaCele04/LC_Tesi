@@ -23,8 +23,8 @@ void main() {
   late DatabaseHelper dbHelper;
   late ProviderContainer container;
 
-  const p1 = Coordinata(ordine: 0, latitudine: 45.76, longitudine: 9.64);
-  const p2 = Coordinata(ordine: 1, latitudine: 45.77, longitudine: 9.65);
+  const p1 = Coordinata(ordine: 0, latitudine: 44.26, longitudine: 8.14);
+  const p2 = Coordinata(ordine: 1, latitudine: 44.27, longitudine: 8.15);
 
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
@@ -52,7 +52,7 @@ void main() {
 
       var mappa = await container.read(spotSullaMappaProvider.future);
       expect(mappa.map((s) => s.nome), ['Lunetta', 'Valbrina']);
-      expect(mappa.last.coordinate.map((c) => c.latitudine), [45.76, 45.77]);
+      expect(mappa.last.coordinate.map((c) => c.latitudine), [44.26, 44.27]);
       expect(mappa.first.coordinate, isEmpty);
       expect(mappa.last.battuto, isFalse);
 

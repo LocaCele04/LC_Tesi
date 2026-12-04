@@ -66,7 +66,7 @@ void main() {
         nome: 'Valbrina',
         ambiente: 'Torrente',
         categoriaNome: 'Valle',
-        coordinate: [Coordinata(ordine: 0, latitudine: 45.7612, longitudine: 9.6401)],
+        coordinate: [Coordinata(ordine: 0, latitudine: 44.2612, longitudine: 8.1401)],
       ),
     );
     final catalogo = container.read(catalogoRepositoryProvider);

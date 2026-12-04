@@ -199,11 +199,11 @@ class BozzaSpot {
 }
 
 /// Legge un punto scritto o incollato dall'utente. Accetta:
-/// * due numeri: `45.7612, 9.6401`, `45.7612 9.6401`, `45,7612; 9,6401`
-///   e anche `45,7612, 9,6401` (virgola decimale);
+/// * due numeri: `44.2612, 8.1401`, `44.2612 8.1401`, `44,2612; 8,1401`
+///   e anche `44,2612, 8,1401` (virgola decimale);
 /// * gradi, primi e secondi come li mostra Google Maps:
 ///   `45°40'02.5"N 9°35'18.3"E`;
-/// * un link di Google Maps completo (`...!3d45.66!4d9.58...` o `@45.66,9.58,17z`).
+/// * un link di Google Maps completo (`...!3d44.16!4d8.08...` o `@44.16,8.08,17z`).
 ///
 /// Restituisce `null` se il testo non contiene un punto valido.
 /// I link brevi (`maps.app.goo.gl/...`) non contengono le coordinate: vanno
@@ -247,7 +247,7 @@ Coordinata? leggiCoordinata(String testo) {
     if (soloNumeri && numeri.length == 2) {
       coppia = (double.parse(numeri[0]), double.parse(numeri[1]));
     } else if (soloNumeri && numeri.length == 4 && !t.contains('.')) {
-      // "45,7612, 9,6401": virgola decimale e virgola come separatore
+      // "44,2612, 8,1401": virgola decimale e virgola come separatore
       coppia = (
         double.parse('${numeri[0]}.${numeri[1]}'),
         double.parse('${numeri[2]}.${numeri[3]}'),

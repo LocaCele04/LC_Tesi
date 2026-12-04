@@ -7,6 +7,29 @@
 /// all'utente se usare l'elemento esistente ([idEsistente]) oppure scegliere
 /// un altro nome. Per controllare prima del salvataggio si possono usare
 /// `CatalogoRepository.getEscaPerNome` e `getCaratteristicaPerNome`.
+/// Lanciata quando si prova a eliminare un elemento del catalogo (esca,
+/// specie, caratteristica, valore o condizione) già usato in qualche
+/// pescata. Eliminarlo cancellerebbe o renderebbe incompleti dati già
+/// registrati: l'elemento si **nasconde** invece di eliminarlo.
+class ElementoInUsoException implements Exception {
+  /// Tipo di elemento, es. `'Esca'`.
+  final String tipo;
+  final String nome;
+
+  /// Numero di pescate che usano l'elemento.
+  final int pescate;
+
+  const ElementoInUsoException({
+    required this.tipo,
+    required this.nome,
+    required this.pescate,
+  });
+
+  @override
+  String toString() =>
+      'ElementoInUsoException: $tipo "$nome" è usato in $pescate pescate';
+}
+
 class NomeDuplicatoException implements Exception {
   /// Tipo di elemento: `'Esca'` o `'Caratteristica'`.
   final String tipo;

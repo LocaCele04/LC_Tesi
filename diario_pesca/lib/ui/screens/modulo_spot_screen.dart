@@ -385,7 +385,7 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
               controller: _punto,
               decoration: InputDecoration(
                 labelText: 'Nuovo punto',
-                hintText: '45.7612, 9.6401',
+                hintText: '44.2612, 8.1401',
                 errorText: _errorePunto,
                 errorMaxLines: 2,
                 helperText: _anteprima == null
