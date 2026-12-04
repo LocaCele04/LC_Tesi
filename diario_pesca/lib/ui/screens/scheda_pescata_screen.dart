@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/enums.dart';
 import '../../models/meteo/meteo_giorno.dart';
+import '../../models/meteo/meteo_ora.dart';
 import '../../models/meteo/meteo_pescata.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
+import '../../services/vento.dart';
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/pescate_state.dart';
@@ -13,6 +15,7 @@ import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/etichette.dart';
 import '../widgets/icone.dart';
+import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
 import 'elenco_pescate_screen.dart';
 import 'registra_pescata_screen.dart';
@@ -160,7 +163,19 @@ class _Contenuto extends ConsumerWidget {
           ),
         ],
         // Dati scaricati: distinti dalla condizione "Meteo" scelta dal pescatore.
-        const _Titolo('Meteo da Open-Meteo'),
+        Row(
+          children: [
+            const Expanded(child: _Titolo('Meteo da Open-Meteo')),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: IconButton(
+                tooltip: 'Cosa significano questi dati',
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => mostraSpiegazioneMeteo(context),
+              ),
+            ),
+          ],
+        ),
         _Meteo(pescata: pescata),
         if (pescata.note != null) ...[
           const _Titolo('Note'),
@@ -267,25 +282,57 @@ class _MeteoScaricato extends ConsumerWidget {
     }
 
     final tempo = tempoDaCodice(giorno?.codiceMeteo);
-    final righe = <(String, String)>[
+    final cella = meteo.cella;
+    final inizioGiorno = DateTime(pescata.data.year, pescata.data.month, pescata.data.day);
+    // Ora più ventosa della giornata di pesca: dà la direzione del vento
+    // più forte (il dato giornaliero ha solo la direzione prevalente).
+    final fineGiorno = DateTime(pescata.data.year, pescata.data.month, pescata.data.day + 1);
+    MeteoOra? oraPiuVentosa;
+    for (final o in meteo.ore) {
+      if (o.vento == null || o.dataOra.isBefore(inizioGiorno) || !o.dataOra.isBefore(fineGiorno)) continue;
+      if (oraPiuVentosa == null || o.vento! > oraPiuVentosa.vento!) oraPiuVentosa = o;
+    }
+    final periodo = cella == null
+        ? null
+        : periodoDellaFascia(pescata.fasciaOraria, pescata.data, cella.latitudine, cella.longitudine);
+    final ventoPescata = periodo == null ? null : ventoNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
+
+    String velocita(double kmh) => '${formattaNumero(kmh, decimali: 0)} km/h';
+    String direzione(int? gradi) => gradi == null ? '' : ' da ${puntoCardinale(gradi)} (${nomeVento(gradi)})';
+    String ora(DateTime t) => '${t.hour}:${t.minute.toString().padLeft(2, '0')}';
+
+    // (etichetta, valore, nota sotto l'etichetta)
+    final righe = <(String, String, String?)>[
       if (giorno?.tempMin != null && giorno?.tempMax != null)
-        ('Temperatura', '${formattaNumero(giorno!.tempMin!)} / ${formattaNumero(giorno.tempMax!)} °C'),
-      if (giorno?.pioggiaMm != null) ('Pioggia nel giorno', '${formattaNumero(giorno!.pioggiaMm!)} mm'),
-      ('Pioggia nei 3 giorni prima', pioggia(3)),
-      ('Pioggia nei 7 giorni prima', pioggia(7)),
-      ('Pioggia nei 14 giorni prima', pioggia(14)),
-      // Valori massimi dell'intera giornata (a 10 m dal suolo), non solo
-      // delle ore di pesca.
+        (
+          'Temperatura dell\'aria',
+          '${formattaNumero(giorno!.tempMin!)} / ${formattaNumero(giorno.tempMax!)} °C',
+          'minima / massima del giorno',
+        ),
+      if (giorno?.pioggiaMm != null) ('Pioggia caduta nel giorno', '${formattaNumero(giorno!.pioggiaMm!)} mm', null),
+      ('Pioggia nei 3 giorni prima', pioggia(3), null),
+      ('Pioggia nei 7 giorni prima', pioggia(7), null),
+      ('Pioggia nei 14 giorni prima', pioggia(14), null),
+      if (ventoPescata != null)
+        (
+          'Vento durante la pescata',
+          '${velocita(ventoPescata.velocita)}${direzione(ventoPescata.direzione)}',
+          'media delle ore di ${etichettaFascia(pescata.fasciaOraria).toLowerCase()}, '
+              '${ora(periodo!.inizio)}–${ora(periodo.fine)}',
+        ),
       if (giorno?.ventoMax != null)
         (
-          'Vento, massimo del giorno',
-          '${formattaNumero(giorno!.ventoMax!, decimali: 0)} km/h'
-              '${giorno.direzioneVento == null ? '' : ' da ${puntoCardinale(giorno.direzioneVento!)}'}',
+          'Vento più forte del giorno',
+          '${velocita(giorno!.ventoMax!)}${direzione(oraPiuVentosa?.direzioneVento ?? giorno.direzioneVento)}',
+          'media dell\'ora più ventosa'
+              '${oraPiuVentosa == null ? '' : ', alle ${ora(oraPiuVentosa.dataOra.toLocal())}'}',
         ),
-      if (giorno?.rafficaMax != null)
-        ('Raffiche, massimo del giorno', '${formattaNumero(giorno!.rafficaMax!, decimali: 0)} km/h'),
       if (giorno?.pressioneMedia != null)
-        ('Pressione media', '${formattaNumero(giorno!.pressioneMedia!, decimali: 0)} hPa'),
+        (
+          'Pressione atmosferica',
+          '${formattaNumero(giorno!.pressioneMedia!, decimali: 0)} hPa',
+          'media del giorno; normale intorno a 1013',
+        ),
     ];
 
     return Column(
@@ -305,12 +352,22 @@ class _MeteoScaricato extends ConsumerWidget {
               ],
             ),
           ),
-        for (final (etichetta, valore) in righe)
+        for (final (etichetta, valore, nota) in righe)
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 6),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(etichetta)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(etichetta),
+                      if (nota != null) Text(nota, style: testo.bodySmall),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text(valore, style: testo.titleSmall),
               ],
             ),

@@ -1,6 +1,6 @@
 # Registro dei Test Automatici
 
-La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi.
+La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento.
 
 ## 1. `test/database_integrita_test.dart` (21 test)
 
@@ -220,3 +220,11 @@ Verifica le schermate dei cataloghi con un `CatalogoRepository` finto in memoria
 
 * **Esche:** ogni esca mostra in quante pescate è usata; per un'esca usata il menu propone *Nascondi* e non *Elimina*; un'esca nascosta passa sotto *Nascoste* con la sua nota e torna tra le altre con *Mostra nei moduli*; un'esca mai usata si elimina dopo la conferma; una nuova esca con il nome di una esistente (con maiuscole e spazi diversi) non viene creata e compare l'avviso.
 * **Modulo della condizione:** un valore mai usato si può togliere, uno usato ha solo l'interruttore per disattivarlo e mostra in quante pescate compare; aggiunti un valore e un ambiente, il salvataggio passa al repository i valori nell'ordine e gli ambienti, e il modulo si chiude; un valore senza nome blocca il salvataggio con l'elenco dei problemi.
+
+## 28. `test/vento_test.dart` (8 test)
+
+Verifica i calcoli sul vento, con coordinate di fantasia e orari confrontati in UTC, così i test non dipendono dal fuso del computer:
+
+* **Nomi:** i nomi della rosa dei venti in 8 settori di 45° centrati sulle direzioni (22° è ancora Tramontana, 23° è Grecale, 360° torna Tramontana).
+* **Sole e fasce:** alba e tramonto ai due solstizi entro 5 minuti dai valori attesi; nessun orario vicino al polo in inverno; le fasce seguono il sole (alba da un'ora prima a due ore dopo il sorgere, tramonto da due ore prima a un'ora dopo) e coprono la giornata da mezzanotte a mezzanotte senza buchi né sovrapposizioni.
+* **Media:** sono contate solo le ore del periodo (inizio incluso, fine esclusa); la direzione prevalente è la media dei vettori (350° e 10° danno 0°) e il vento più forte pesa di più; con calma piatta non c'è direzione, senza dati non c'è media.
