@@ -44,7 +44,7 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 
 * **Pianificazioni:** verifica inserimento, aggiornamento, filtro per spot e per intervallo di date ed eliminazione.
 
-* **Pescate:** testa il salvataggio transazionale della pescata insieme ai valori delle condizioni, alle esche associate e alle foto allegate, la rilettura dei valori nell'ordine delle condizioni, l'aggiornamento automatico dello stato `battuto` dello spot, i filtri combinati (fascia oraria, valori di condizione, periodo) con eventuale limite sul numero di risultati, il rifiuto di due valori per la stessa condizione, di valori non salvati e di valori attribuiti alla condizione sbagliata, e la pulizia a cascata dei figli collegati all'eliminazione mantenendo integri spot ed esche.
+* **Pescate:** testa il salvataggio transazionale della pescata insieme ai valori delle condizioni, alle esche associate e alle foto allegate, la rilettura dei valori nell'ordine delle condizioni, l'aggiornamento automatico dello stato `battuto` dello spot, i filtri combinati (fascia oraria, valori di condizione, periodo) con eventuale limite sul numero di risultati, il rifiuto di due valori per la stessa condizione, di valori non salvati e di valori attribuiti alla condizione sbagliata, e la pulizia a cascata dei figli collegati all'eliminazione mantenendo integri spot ed esche; le icone dei valori scelti in ogni pescata, per l'elenco (solo i valori che ne hanno una).
 
 * **Spot obbligatorio:** verifica che una nuova pescata senza spot (o con nome vuoto) venga rifiutata e che non si possa togliere lo spot a una pescata esistente; verifica poi che, eliminando lo spot, la pescata resti nello storico con spot nullo (`ON DELETE SET NULL`) e sia ancora modificabile.
 
@@ -163,7 +163,7 @@ Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo 
 
 Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate, totali e meteo mancante preparati nel test):
 
-* le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia, totale delle catture e l'icona del meteo da scaricare solo dove serve;
+* le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora), totale delle catture e l'icona del meteo da scaricare solo dove serve;
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * senza pescate compare l'invito a registrarne una.
 

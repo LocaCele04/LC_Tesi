@@ -66,6 +66,14 @@ final totaliCattureProvider = FutureProvider<Map<int, int>>((ref) async {
   return ref.watch(pescateRepositoryProvider).getTotaliCatture();
 });
 
+/// Icone delle condizioni osservate in ogni pescata (id → nomi delle icone),
+/// mostrate nell'elenco. Dipende dall'elenco, che viene ricaricato anche
+/// quando cambia un'icona nel catalogo.
+final iconeCondizioniProvider = FutureProvider<Map<int, List<String>>>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  return ref.watch(pescateRepositoryProvider).getIconeCondizioni();
+});
+
 /// Id delle pescate il cui meteo è ancora da scaricare. Si ricalcola con
 /// l'elenco e dopo ogni aggiornamento del meteo.
 final pescateSenzaMeteoProvider = FutureProvider<Set<int>>((ref) async {

@@ -6,6 +6,7 @@ import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import '../state/pescate_state.dart';
 import '../widgets/etichette.dart';
+import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'backup_screen.dart';
 import 'cataloghi/cataloghi_screen.dart';
@@ -168,6 +169,7 @@ class _Elenco extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final totali = ref.watch(totaliCattureProvider).value ?? const {};
     final senzaMeteo = ref.watch(pescateSenzaMeteoProvider).value ?? const {};
+    final icone = ref.watch(iconeCondizioniProvider).value ?? const <int, List<String>>{};
 
     final righe = <Widget>[];
     String? meseCorrente;
@@ -177,7 +179,7 @@ class _Elenco extends ConsumerWidget {
         meseCorrente = mese;
         righe.add(_TitoloMese(mese));
       }
-      righe.add(_Giornata(giornata: giornata, totali: totali, senzaMeteo: senzaMeteo));
+      righe.add(_Giornata(giornata: giornata, totali: totali, senzaMeteo: senzaMeteo, icone: icone));
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -190,11 +192,17 @@ class _Elenco extends ConsumerWidget {
 /// Un giorno di pesca: intestazione con data, numero di tratti e catture
 /// totali, e sotto una riga per ogni tratto pescato.
 class _Giornata extends StatelessWidget {
-  const _Giornata({required this.giornata, required this.totali, required this.senzaMeteo});
+  const _Giornata({
+    required this.giornata,
+    required this.totali,
+    required this.senzaMeteo,
+    required this.icone,
+  });
 
   final GiornataDiPesca giornata;
   final Map<int, int> totali;
   final Set<int> senzaMeteo;
+  final Map<int, List<String>> icone;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +229,7 @@ class _Giornata extends StatelessWidget {
               pescata: p,
               totale: totali[p.id] ?? 0,
               meteoDaScaricare: senzaMeteo.contains(p.id),
+              icone: icone[p.id] ?? const [],
             ),
         ],
       ),
@@ -250,11 +259,15 @@ class _RigaPescata extends StatelessWidget {
     required this.pescata,
     required this.totale,
     required this.meteoDaScaricare,
+    required this.icone,
   });
 
   final Pescata pescata;
   final int totale;
   final bool meteoDaScaricare;
+
+  /// Icone delle condizioni osservate (es. il sole per "Meteo: Sereno").
+  final List<String> icone;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +275,17 @@ class _RigaPescata extends StatelessWidget {
     return ListTile(
       // La data è nell'intestazione della giornata.
       title: Text(pescata.spotNome ?? 'Spot eliminato'),
-      subtitle: Text(etichettaFascia(pescata.fasciaOraria)),
+      subtitle: Row(
+        children: [
+          Text(etichettaFascia(pescata.fasciaOraria)),
+          for (final nome in icone)
+            if (iconaValore(nome) != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(iconaValore(nome), size: 16, color: colori.onSurfaceVariant),
+              ),
+        ],
+      ),
       leading: meteoDaScaricare
           ? Tooltip(
               message: 'Meteo da scaricare',

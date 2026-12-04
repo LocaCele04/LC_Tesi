@@ -16,12 +16,18 @@ class _PescateFinte extends ElencoPescateNotifier {
   Future<List<Pescata>> build() async => pescate;
 }
 
-Widget _app(List<Pescata> pescate, {Map<int, int> totali = const {}, Set<int> senzaMeteo = const {}}) =>
+Widget _app(
+  List<Pescata> pescate, {
+  Map<int, int> totali = const {},
+  Set<int> senzaMeteo = const {},
+  Map<int, List<String>> icone = const {},
+}) =>
     ProviderScope(
       overrides: [
         elencoPescateProvider.overrideWith(() => _PescateFinte(pescate)),
         totaliCattureProvider.overrideWith((ref) async => totali),
         pescateSenzaMeteoProvider.overrideWith((ref) async => senzaMeteo),
+        iconeCondizioniProvider.overrideWith((ref) async => icone),
       ],
       retry: (tentativo, errore) => null,
       child: const MaterialApp(home: ElencoPescateScreen()),
@@ -38,6 +44,10 @@ void main() {
         ],
         totali: {3: 7, 1: 1},
         senzaMeteo: {3},
+        icone: {
+          3: ['sole', 'nome_sconosciuto'],
+          2: ['pioggia'],
+        },
       ));
       await tester.pumpAndSettle();
 
@@ -53,6 +63,9 @@ void main() {
       expect(find.text('cattura'), findsOneWidget);
       // Solo la pescata del 14/11 ha il meteo da scaricare
       expect(find.byTooltip('Meteo da scaricare'), findsOneWidget);
+      // Le icone delle condizioni osservate; un nome sconosciuto si ignora.
+      expect(find.byIcon(Icons.wb_sunny_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.umbrella), findsOneWidget);
     });
 
     testWidgets('le pescate dello stesso giorno stanno insieme, in ordine di fascia', (tester) async {

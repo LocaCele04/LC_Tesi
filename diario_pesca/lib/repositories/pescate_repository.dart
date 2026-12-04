@@ -148,6 +148,26 @@ class PescateRepository {
     };
   }
 
+  /// Icone dei valori delle condizioni scelti in ogni pescata (id → nomi
+  /// delle icone), nell'ordine delle condizioni del modulo; i valori senza
+  /// icona non compaiono, e nemmeno le pescate senza nessuna icona.
+  Future<Map<int, List<String>>> getIconeCondizioni() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT pc.pescata_id, v.icona
+      FROM Pescata_Condizione pc
+      INNER JOIN ValoreCondizione v ON v.id = pc.valore_id
+      INNER JOIN Condizione c ON c.id = pc.condizione_id
+      WHERE v.icona IS NOT NULL
+      ORDER BY pc.pescata_id, c.ordine, c.nome
+    ''');
+    final icone = <int, List<String>>{};
+    for (final r in righe) {
+      icone.putIfAbsent(r['pescata_id'] as int, () => []).add(r['icona'] as String);
+    }
+    return icone;
+  }
+
   /// Elenco catture memorabili filtrabili per pescata, specie o esca, complete
   /// di esca (con relative foto), caratteristiche e foto.
   Future<List<CatturaMemorabile>> getCattureMemorabili({
