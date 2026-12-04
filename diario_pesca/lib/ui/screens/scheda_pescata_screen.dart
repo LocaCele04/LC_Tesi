@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/enums.dart';
 import '../../models/meteo/meteo_giorno.dart';
-import '../../models/meteo/meteo_ora.dart';
 import '../../models/meteo/meteo_pescata.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
@@ -146,7 +145,10 @@ class _Contenuto extends ConsumerWidget {
             runSpacing: 4,
             children: [
               for (final v in pescata.valoriCondizioni)
-                Chip(label: Text('${nomiCondizioni[v.condizioneId] ?? 'Condizione'}: ${v.nome}')),
+                Chip(
+                  avatar: iconaValore(v.icona) == null ? null : Icon(iconaValore(v.icona), size: 18),
+                  label: Text('${nomiCondizioni[v.condizioneId] ?? 'Condizione'}: ${v.nome}'),
+                ),
             ],
           ),
         ],
@@ -281,21 +283,12 @@ class _MeteoScaricato extends ConsumerWidget {
       return valore == null ? '–' : '${formattaNumero(valore)} mm';
     }
 
-    final tempo = tempoDaCodice(giorno?.codiceMeteo);
     final cella = meteo.cella;
-    final inizioGiorno = DateTime(pescata.data.year, pescata.data.month, pescata.data.day);
-    // Ora più ventosa della giornata di pesca: dà la direzione del vento
-    // più forte (il dato giornaliero ha solo la direzione prevalente).
-    final fineGiorno = DateTime(pescata.data.year, pescata.data.month, pescata.data.day + 1);
-    MeteoOra? oraPiuVentosa;
-    for (final o in meteo.ore) {
-      if (o.vento == null || o.dataOra.isBefore(inizioGiorno) || !o.dataOra.isBefore(fineGiorno)) continue;
-      if (oraPiuVentosa == null || o.vento! > oraPiuVentosa.vento!) oraPiuVentosa = o;
-    }
     final periodo = cella == null
         ? null
         : periodoDellaFascia(pescata.fasciaOraria, pescata.data, cella.latitudine, cella.longitudine);
     final ventoPescata = periodo == null ? null : ventoNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
+    final pressione = periodo == null ? null : pressioneNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
 
     String velocita(double kmh) => '${formattaNumero(kmh, decimali: 0)} km/h';
     String direzione(int? gradi) => gradi == null ? '' : ' da ${puntoCardinale(gradi)} (${nomeVento(gradi)})';
@@ -320,38 +313,21 @@ class _MeteoScaricato extends ConsumerWidget {
           'media delle ore di ${etichettaFascia(pescata.fasciaOraria).toLowerCase()}, '
               '${ora(periodo!.inizio)}–${ora(periodo.fine)}',
         ),
-      if (giorno?.ventoMax != null)
+      if (pressione != null)
         (
-          'Vento più forte del giorno',
-          '${velocita(giorno!.ventoMax!)}${direzione(oraPiuVentosa?.direzioneVento ?? giorno.direzioneVento)}',
-          'media dell\'ora più ventosa'
-              '${oraPiuVentosa == null ? '' : ', alle ${ora(oraPiuVentosa.dataOra.toLocal())}'}',
-        ),
-      if (giorno?.pressioneMedia != null)
-        (
-          'Pressione atmosferica',
-          '${formattaNumero(giorno!.pressioneMedia!, decimali: 0)} hPa',
-          'media del giorno; normale intorno a 1013',
+          'Pressione durante la pescata',
+          '${formattaNumero(pressione.valore, decimali: 0)} hPa'
+              '${pressione.variazione == null ? '' : ', ${andamentoPressione(pressione.variazione!)}'}',
+          pressione.variazione == null
+              ? null
+              : '${pressione.variazione! >= 0 ? '+' : '−'}'
+                  '${formattaNumero(pressione.variazione!.abs(), decimali: 0)} hPa rispetto a 24 ore prima',
         ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Tempo prevalente della giornata secondo Open-Meteo: può differire
-        // da quello osservato e scelto nelle condizioni della pescata.
-        if (tempo != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                const Expanded(child: Text('Tempo prevalente del giorno')),
-                Icon(tempo.icona, size: 20),
-                const SizedBox(width: 6),
-                Text(tempo.descrizione, style: testo.titleSmall),
-              ],
-            ),
-          ),
         for (final (etichetta, valore, nota) in righe)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),

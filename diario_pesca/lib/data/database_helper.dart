@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 5;
+  static const int versioneSchema = 6;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -145,10 +145,20 @@ class DatabaseHelper {
       'Velato',
       'Variabile',
       'Coperto',
-      'Plumbeo',
       'Pioggia',
-      'Ventoso',
     ],
+  };
+
+  /// Icone dei valori di base (condizione → valore → nome dell'icona, vedi
+  /// `ui/widgets/icone.dart`). L'utente le può cambiare dal catalogo.
+  static const Map<String, Map<String, String>> iconeDiBase = {
+    'Meteo': {
+      'Sereno': 'sole',
+      'Velato': 'velato',
+      'Variabile': 'variabile',
+      'Coperto': 'coperto',
+      'Pioggia': 'pioggia',
+    },
   };
 
   /// Ambienti a cui sono collegate le condizioni di base.
@@ -210,6 +220,7 @@ class DatabaseHelper {
         nome TEXT NOT NULL COLLATE NOCASE,
         ordine INTEGER NOT NULL DEFAULT 0,
         attivo INTEGER NOT NULL DEFAULT 1,
+        icona TEXT,
         FOREIGN KEY (condizione_id) REFERENCES Condizione (id) ON DELETE CASCADE,
         UNIQUE (condizione_id, nome),
         UNIQUE (id, condizione_id),
@@ -596,6 +607,7 @@ class DatabaseHelper {
           'condizione_id': condizioneId,
           'nome': voce.value[i],
           'ordine': i,
+          'icona': iconeDiBase[voce.key]?[voce.value[i]],
         });
       }
       for (final ambiente in ambientiCondizioniDiBase[voce.key] ?? const <String>[]) {

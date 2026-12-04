@@ -3,7 +3,8 @@ import 'dart:math';
 import '../models/enums.dart';
 import '../models/meteo/meteo_ora.dart';
 
-// Calcoli sul vento della pescata a partire dai dati orari già scaricati:
+// Calcoli sul meteo della pescata (vento, tempo, pressione) a partire dai
+// dati orari già scaricati:
 // nessun dato in più nel database, tutto si ricava al momento.
 
 const _nomiVenti = [
@@ -129,4 +130,59 @@ VentoMedio? ventoNelPeriodo(List<MeteoOra> ore, DateTime inizio, DateTime fine) 
   }
   final direzione = (x == 0 && y == 0) ? null : ((atan2(x, y) * 180 / pi).round() + 360) % 360;
   return (velocita: media, direzione: direzione);
+}
+
+/// Codice del tempo (WMO) più frequente nelle ore di [ore] tra [inizio]
+/// (incluso) e [fine] (escluso); a parità di ore vince il più intenso
+/// (codice più alto). `null` se nessuna ora del periodo ha il codice.
+///
+/// Il codice giornaliero di Open-Meteo è invece il fenomeno più intenso
+/// della giornata: un'ora di temporale basta a farlo diventare "temporale".
+int? codiceNelPeriodo(List<MeteoOra> ore, DateTime inizio, DateTime fine) {
+  final conteggi = <int, int>{};
+  for (final o in ore) {
+    if (o.codiceMeteo == null || o.dataOra.isBefore(inizio) || !o.dataOra.isBefore(fine)) continue;
+    conteggi[o.codiceMeteo!] = (conteggi[o.codiceMeteo!] ?? 0) + 1;
+  }
+  int? scelto;
+  for (final MapEntry(key: codice, value: n) in conteggi.entries) {
+    final attuale = scelto == null ? 0 : conteggi[scelto]!;
+    if (n > attuale || (n == attuale && codice > scelto!)) scelto = codice;
+  }
+  return scelto;
+}
+
+/// Pressione nelle ore di una pescata e come è cambiata.
+typedef PressionePeriodo = ({double valore, double? variazione});
+
+/// Pressione media (hPa) nelle ore tra [inizio] (incluso) e [fine]
+/// (escluso) e la sua [variazione] rispetto alle stesse ore di 24 ore prima
+/// (positiva se è salita); `variazione` è `null` se mancano le ore del
+/// giorno prima. `null` se nel periodo non c'è la pressione.
+///
+/// Ai pescatori interessa soprattutto l'andamento: vedi [andamentoPressione].
+PressionePeriodo? pressioneNelPeriodo(List<MeteoOra> ore, DateTime inizio, DateTime fine) {
+  double? media(DateTime da, DateTime a) {
+    final valori = [
+      for (final o in ore)
+        if (o.pressione != null && !o.dataOra.isBefore(da) && o.dataOra.isBefore(a)) o.pressione!,
+    ];
+    return valori.isEmpty ? null : valori.reduce((x, y) => x + y) / valori.length;
+  }
+
+  final adesso = media(inizio, fine);
+  if (adesso == null) return null;
+  const giorno = Duration(hours: 24);
+  final prima = media(inizio.subtract(giorno), fine.subtract(giorno));
+  return (valore: adesso, variazione: prima == null ? null : adesso - prima);
+}
+
+/// Sotto questa variazione in 24 ore (hPa) la pressione si considera stabile.
+const sogliaPressioneStabile = 3.0;
+
+/// "in calo", "stabile" o "in aumento" dalla variazione in 24 ore (hPa).
+String andamentoPressione(double variazione) {
+  if (variazione <= -sogliaPressioneStabile) return 'in calo';
+  if (variazione >= sogliaPressioneStabile) return 'in aumento';
+  return 'stabile';
 }

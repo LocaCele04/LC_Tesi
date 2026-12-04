@@ -6,6 +6,7 @@ import '../../models/meteo/meteo_pescata.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import 'catalogo_state.dart';
+import 'cataloghi_state.dart';
 import 'dipendenze.dart';
 import 'spot_state.dart';
 
@@ -47,6 +48,12 @@ class ElencoPescateNotifier extends AsyncNotifier<List<Pescata>> {
     ref.invalidate(dettaglioPescataProvider);
     ref.invalidate(meteoPescataProvider);
     ref.invalidate(pioggiaCumulataProvider);
+    // Quante pescate usano esche, specie, caratteristiche e valori: le
+    // mostrano i cataloghi.
+    ref.invalidate(pescatePerEscaProvider);
+    ref.invalidate(pescatePerSpecieProvider);
+    ref.invalidate(pescatePerCaratteristicaProvider);
+    ref.invalidate(pescatePerValoreProvider);
     ref.invalidateSelf();
   }
 }

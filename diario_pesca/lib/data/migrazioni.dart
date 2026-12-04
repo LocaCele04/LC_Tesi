@@ -40,6 +40,7 @@ const Map<int, Migrazione> migrazioni = {
   3: _versione3,
   4: _versione4,
   5: _versione5,
+  6: _versione6,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -148,6 +149,75 @@ Future<void> _versione5(DatabaseExecutor db) async {
     await db.delete('PescataMeteo');
     await db.delete('MeteoOrario');
     await db.delete('MeteoGiornaliero');
+  }
+}
+
+/// Versione 6: le icone dei valori delle condizioni e un Meteo più semplice.
+///
+/// * Ogni valore di una condizione può avere un'**icona**, scelta
+///   dall'utente nel catalogo (`icona`, il nome dell'icona).
+/// * Tra i valori di base del Meteo non ci sono più *Plumbeo* e *Ventoso*:
+///   si tolgono solo se nessuna pescata li usa (altrimenti restano, e
+///   l'utente li può disattivare). I valori rimasti vengono rinumerati
+///   (ordine e, dove il numero è libero, id) come in un database nuovo; le
+///   pescate che li usano seguono il nuovo id, con le chiavi esterne
+///   controllate alla fine della transazione.
+/// * I valori di base del Meteo ricevono la loro icona.
+Future<void> _versione6(DatabaseExecutor db) async {
+  await db.execute('ALTER TABLE ValoreCondizione ADD COLUMN icona TEXT');
+
+  final meteo = await db.query('Condizione', columns: ['id'], where: "nome = 'Meteo'");
+  if (meteo.isEmpty) return;
+  final meteoId = meteo.first['id'] as int;
+
+  for (final nome in ['Plumbeo', 'Ventoso']) {
+    await db.rawDelete(
+      'DELETE FROM ValoreCondizione WHERE condizione_id = ? AND nome = ? '
+      'AND id NOT IN (SELECT valore_id FROM Pescata_Condizione)',
+      [meteoId, nome],
+    );
+  }
+
+  final valori = await db.query(
+    'ValoreCondizione',
+    columns: ['id'],
+    where: 'condizione_id = ?',
+    whereArgs: [meteoId],
+    orderBy: 'ordine ASC, id ASC',
+  );
+  if (valori.isNotEmpty) {
+    await db.execute('PRAGMA defer_foreign_keys = ON');
+    final primo = valori.map((v) => v['id'] as int).reduce((a, b) => a < b ? a : b);
+    for (var i = 0; i < valori.length; i++) {
+      final vecchio = valori[i]['id'] as int;
+      var nuovo = primo + i;
+      if (nuovo != vecchio) {
+        final occupato = await db.query('ValoreCondizione', columns: ['id'], where: 'id = ?', whereArgs: [nuovo]);
+        if (occupato.isNotEmpty) {
+          nuovo = vecchio;
+        } else {
+          await db.update('Pescata_Condizione', {'valore_id': nuovo}, where: 'valore_id = ?', whereArgs: [vecchio]);
+          await db.update('ValoreCondizione', {'id': nuovo}, where: 'id = ?', whereArgs: [vecchio]);
+        }
+      }
+      await db.update('ValoreCondizione', {'ordine': i}, where: 'id = ?', whereArgs: [nuovo]);
+    }
+  }
+
+  const icone = {
+    'Sereno': 'sole',
+    'Velato': 'velato',
+    'Variabile': 'variabile',
+    'Coperto': 'coperto',
+    'Pioggia': 'pioggia',
+  };
+  for (final MapEntry(key: valore, value: icona) in icone.entries) {
+    await db.update(
+      'ValoreCondizione',
+      {'icona': icona},
+      where: 'condizione_id = ? AND nome = ?',
+      whereArgs: [meteoId, valore],
+    );
   }
 }
 

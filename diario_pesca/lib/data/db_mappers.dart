@@ -85,6 +85,7 @@ class DbMappers {
         nome: map['nome'] as String,
         ordine: map['ordine'] as int,
         attivo: (map['attivo'] as int) == 1,
+        icona: map['icona'] as String?,
       );
 
   static Map<String, Object?> valoreCondizioneToMap(ValoreCondizione v) => {
@@ -93,6 +94,7 @@ class DbMappers {
         'nome': v.nome,
         'ordine': v.ordine,
         'attivo': v.attivo ? 1 : 0,
+        'icona': v.icona,
       };
 
   static Coordinata coordinataFromMap(Map<String, Object?> map) => Coordinata(

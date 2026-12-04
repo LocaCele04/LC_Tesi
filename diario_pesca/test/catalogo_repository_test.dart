@@ -673,9 +673,27 @@ void main() {
       expect(await obiettiviRepo.getObiettivi(), isEmpty);
     });
 
-    test('le condizioni si riordinano', () async {
+    test('i valori del Meteo hanno le icone di base, che si cambiano e si tolgono; le condizioni si riordinano', () async {
       final condizioni = await catalogoRepo.getCondizioni();
       final meteo = condizioni.firstWhere((c) => c.nome == 'Meteo');
+      expect(meteo.valori.map((v) => (v.nome, v.icona)), [
+        ('Sereno', 'sole'),
+        ('Velato', 'velato'),
+        ('Variabile', 'variabile'),
+        ('Coperto', 'coperto'),
+        ('Pioggia', 'pioggia'),
+      ]);
+
+      final cambiata = await catalogoRepo.salvaCondizione(meteo.copyWith(valori: [
+        for (final v in meteo.valori)
+          v.nome == 'Sereno'
+              ? v.copyWith(icona: 'caldo')
+              : v.nome == 'Pioggia'
+                  ? v.copyWith(togliIcona: true)
+                  : v,
+      ]));
+      expect(cambiata.valori.firstWhere((v) => v.nome == 'Sereno').icona, 'caldo');
+      expect(cambiata.valori.firstWhere((v) => v.nome == 'Pioggia').icona, isNull);
 
       await catalogoRepo.riordinaCondizioni([meteo.id!]);
       final riordinate = await catalogoRepo.getCondizioni();

@@ -7,6 +7,7 @@ import '../../state/cataloghi_state.dart';
 import '../../state/dipendenze.dart';
 import '../../state/spot_state.dart';
 import '../../widgets/dialoghi.dart';
+import '../../widgets/icone.dart';
 import '../../widgets/vista_asincrona.dart';
 import 'comuni_cataloghi.dart';
 
@@ -113,7 +114,7 @@ class _Valore {
 }
 
 /// Modulo di una condizione nuova ([condizione] nulla) o esistente: nome,
-/// attiva, valori in ordine di scala, ambienti in cui
+/// attiva, valori in ordine di scala con la loro icona, ambienti in cui
 /// proporla.
 ///
 /// Un valore già usato in qualche pescata non si elimina: si disattiva,
@@ -170,7 +171,7 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
   String _firma() => [
         _nome.text.trim(),
         _attiva,
-        for (final v in _valori) '${v.valore.id}|${v.valore.nome.trim()}|${v.valore.attivo}',
+        for (final v in _valori) '${v.valore.id}|${v.valore.nome.trim()}|${v.valore.attivo}|${v.valore.icona}',
       ].join('§');
 
   bool get _ambientiModificati {
@@ -184,6 +185,17 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
   void _aggiungiValore() => setState(
         () => _valori.add(_Valore(_prossimaChiave++, const ValoreCondizione(nome: ''))),
       );
+
+  Future<void> _scegliIcona(_Valore v) async {
+    final scelta = await showDialog<String>(
+      context: context,
+      builder: (_) => _SceltaIcona(attuale: v.valore.icona),
+    );
+    if (scelta == null) return;
+    setState(() {
+      v.valore = scelta.isEmpty ? v.valore.copyWith(togliIcona: true) : v.valore.copyWith(icona: scelta);
+    });
+  }
 
   List<String> _problemi() {
     final problemi = <String>[];
@@ -328,6 +340,7 @@ class _ModuloCondizioneScreenState extends ConsumerState<ModuloCondizioneScreen>
                     onAttivo: (attivo) =>
                         setState(() => _valori[i].valore = _valori[i].valore.copyWith(attivo: attivo)),
                     onElimina: () => setState(() => _valori.removeAt(i)),
+                    onIcona: () => _scegliIcona(_valori[i]),
                   ),
               ],
             ),
@@ -377,6 +390,7 @@ class _RigaValore extends StatelessWidget {
     required this.onNome,
     required this.onAttivo,
     required this.onElimina,
+    required this.onIcona,
   });
 
   final int indice;
@@ -385,6 +399,7 @@ class _RigaValore extends StatelessWidget {
   final ValueChanged<String> onNome;
   final ValueChanged<bool> onAttivo;
   final VoidCallback onElimina;
+  final VoidCallback onIcona;
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +408,11 @@ class _RigaValore extends StatelessWidget {
       child: Row(
         children: [
           ReorderableDragStartListener(index: indice, child: const Icon(Icons.drag_handle)),
-          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Icona',
+            onPressed: onIcona,
+            icon: Icon(iconaValore(valore.icona) ?? Icons.add_circle_outline),
+          ),
           Expanded(
             child: TextFormField(
               initialValue: valore.nome,
@@ -424,3 +443,40 @@ class _RigaValore extends StatelessWidget {
   }
 }
 
+/// Griglia delle icone; restituisce il nome scelto, `''` per togliere
+/// l'icona, `null` se l'utente annulla.
+class _SceltaIcona extends StatelessWidget {
+  const _SceltaIcona({required this.attuale});
+
+  final String? attuale;
+
+  @override
+  Widget build(BuildContext context) {
+    final colori = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('Icona del valore'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: GridView.count(
+          shrinkWrap: true,
+          crossAxisCount: 5,
+          children: [
+            for (final MapEntry(key: nome, value: icona) in iconeValori.entries)
+              IconButton(
+                tooltip: nome,
+                style: IconButton.styleFrom(
+                  backgroundColor: nome == attuale ? colori.primaryContainer : null,
+                ),
+                onPressed: () => Navigator.of(context).pop(nome),
+                icon: Icon(icona),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        if (attuale != null) TextButton(onPressed: () => Navigator.of(context).pop(''), child: const Text('Nessuna icona')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annulla')),
+      ],
+    );
+  }
+}

@@ -114,4 +114,52 @@ void main() {
       expect(ventoNelPeriodo(const [], inizio, inizio.add(const Duration(hours: 1))), isNull);
     });
   });
+
+  group('Tempo - Codice più frequente nel periodo', () {
+    final inizio = DateTime.utc(2026, 3, 14, 5);
+    MeteoOra ora(int h, int? codice) => MeteoOra(dataOra: inizio.add(Duration(hours: h)), codiceMeteo: codice);
+    final fine = inizio.add(const Duration(hours: 4));
+
+    test('vince il codice più frequente, non il più intenso', () {
+      // Tre ore serene e una di temporale: è sereno.
+      expect(codiceNelPeriodo([ora(0, 0), ora(1, 0), ora(2, 95), ora(3, 0)], inizio, fine), 0);
+    });
+
+    test('a parità vince il più intenso; contano solo le ore del periodo', () {
+      expect(codiceNelPeriodo([ora(0, 3), ora(1, 61), ora(4, 61), ora(-1, 61)], inizio, fine), 61);
+    });
+
+    test('senza codici: null', () {
+      expect(codiceNelPeriodo([ora(0, null)], inizio, fine), isNull);
+    });
+  });
+
+  group('Pressione - Valore e andamento', () {
+    final inizio = DateTime.utc(2026, 3, 14, 5);
+    MeteoOra ora(int h, double? hPa) => MeteoOra(dataOra: inizio.add(Duration(hours: h)), pressione: hPa);
+    final fine = inizio.add(const Duration(hours: 2));
+
+    test('media nelle ore della pescata e variazione rispetto alle stesse ore del giorno prima', () {
+      final p = pressioneNelPeriodo(
+        [ora(-24, 1020), ora(-23, 1022), ora(0, 1014), ora(1, 1016), ora(2, 990)],
+        inizio,
+        fine,
+      )!;
+      expect(p.valore, 1015);
+      expect(p.variazione, -6);
+      expect(andamentoPressione(p.variazione!), 'in calo');
+    });
+
+    test('senza le ore del giorno prima non c\'è variazione; senza dati null', () {
+      expect(pressioneNelPeriodo([ora(0, 1013)], inizio, fine)!.variazione, isNull);
+      expect(pressioneNelPeriodo([ora(0, null)], inizio, fine), isNull);
+    });
+
+    test('stabile sotto i 3 hPa di variazione', () {
+      expect(andamentoPressione(-2.9), 'stabile');
+      expect(andamentoPressione(2.9), 'stabile');
+      expect(andamentoPressione(3), 'in aumento');
+      expect(andamentoPressione(-3), 'in calo');
+    });
+  });
 }

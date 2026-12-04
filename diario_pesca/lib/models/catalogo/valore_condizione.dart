@@ -8,12 +8,17 @@ class ValoreCondizione {
   final int ordine;
   final bool attivo;
 
+  /// Nome dell'icona mostrata accanto al valore (vedi `ui/widgets/icone.dart`),
+  /// scelta dall'utente nel catalogo; `null` se il valore non ha icona.
+  final String? icona;
+
   const ValoreCondizione({
     this.id,
     this.condizioneId,
     required this.nome,
     this.ordine = 0,
     this.attivo = true,
+    this.icona,
   });
 
   /// `true` se l'oggetto non è ancora stato salvato nel database: l'id lo
@@ -27,6 +32,8 @@ class ValoreCondizione {
     String? nome,
     int? ordine,
     bool? attivo,
+    String? icona,
+    bool togliIcona = false,
   }) {
     return ValoreCondizione(
       id: id ?? this.id,
@@ -34,12 +41,13 @@ class ValoreCondizione {
       nome: nome ?? this.nome,
       ordine: ordine ?? this.ordine,
       attivo: attivo ?? this.attivo,
+      icona: togliIcona ? null : icona ?? this.icona,
     );
   }
 
   @override
   String toString() =>
-      'ValoreCondizione(id: $id, condizioneId: $condizioneId, nome: $nome, ordine: $ordine, attivo: $attivo)';
+      'ValoreCondizione(id: $id, condizioneId: $condizioneId, nome: $nome, ordine: $ordine, attivo: $attivo, icona: $icona)';
 
   @override
   bool operator ==(Object other) =>
@@ -49,8 +57,9 @@ class ValoreCondizione {
           other.condizioneId == condizioneId &&
           other.nome == nome &&
           other.ordine == ordine &&
-          other.attivo == attivo;
+          other.attivo == attivo &&
+          other.icona == icona;
 
   @override
-  int get hashCode => Object.hash(id, condizioneId, nome, ordine, attivo);
+  int get hashCode => Object.hash(id, condizioneId, nome, ordine, attivo, icona);
 }

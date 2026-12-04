@@ -188,7 +188,7 @@ void main() {
   });
 
   group('ModuloCondizioneScreen', () {
-    testWidgets('un valore usato si può solo disattivare; si aggiunge un valore e si salva', (tester) async {
+    testWidgets('un valore usato si può solo disattivare; si aggiunge un valore con la sua icona e si salva', (tester) async {
       await apri(tester, ModuloCondizioneScreen(condizione: _CatalogoFinto().livello));
 
       // "Magra" mai usata: si toglie; "Piena" usata: ha l'interruttore.
@@ -200,6 +200,10 @@ void main() {
       await tester.tap(find.text('Aggiungi valore'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).last, 'Morbida');
+      await tester.tap(find.byTooltip('Icona').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('onde'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilterChip, 'Lago'));
       await tester.pumpAndSettle();
 
@@ -208,6 +212,7 @@ void main() {
 
       final salvata = catalogo.salvata!;
       expect(salvata.valori.map((v) => v.nome), ['Magra', 'Piena', 'Morbida']);
+      expect(salvata.valori.last.icona, 'onde');
       expect(salvata.valori.last.isNuovo, isTrue);
       expect(catalogo.ambientiSalvati, unorderedEquals(['Torrente', 'Lago']));
       // Il modulo si è chiuso.

@@ -12,6 +12,7 @@ import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
 import '../widgets/etichette.dart';
+import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'modulo_spot_screen.dart';
 
@@ -296,6 +297,7 @@ class _Condizioni extends ConsumerWidget {
               children: [
                 for (final v in c.valori)
                   ChoiceChip(
+                    avatar: iconaValore(v.icona) == null ? null : Icon(iconaValore(v.icona), size: 18),
                     label: Text(v.nome),
                     selected: bozza.valori[c.id]?.id == v.id,
                     onSelected: (_) =>
