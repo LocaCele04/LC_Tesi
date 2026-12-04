@@ -13,50 +13,47 @@ import 'spot_state.dart';
 // Dati delle schermate "Cataloghi": gli elenchi completi (anche gli
 // elementi nascosti) e quante pescate o spot usano ogni elemento, per
 // decidere se proporre "Elimina" (mai usato) o "Nascondi".
+//
+// Sono tutti `autoDispose`: quando si esce dai cataloghi vengono scartati e
+// alla riapertura si rileggono dal database. Così i conteggi sono sempre
+// aggiornati, anche dopo modifiche fatte altrove (una pescata salvata, un
+// ripristino, l'import), senza dover ricordare ogni volta di invalidarli.
 
 /// Tutte le condizioni con tutti i valori, anche disattivati.
-final condizioniCatalogoProvider = FutureProvider<List<Condizione>>(
+final condizioniCatalogoProvider = FutureProvider.autoDispose<List<Condizione>>(
   (ref) => ref.watch(catalogoRepositoryProvider).getCondizioni(),
 );
 
 /// Ambienti in cui ogni condizione viene proposta (id → nomi).
-final ambientiPerCondizioneProvider = FutureProvider<Map<int, List<String>>>(
+final ambientiPerCondizioneProvider = FutureProvider.autoDispose<Map<int, List<String>>>(
   (ref) => ref.watch(catalogoRepositoryProvider).getAmbientiPerCondizione(),
 );
 
 /// Tutte le caratteristiche di tutte le specie.
-final tutteCaratteristicheProvider = FutureProvider<List<Caratteristica>>(
+final tutteCaratteristicheProvider = FutureProvider.autoDispose<List<Caratteristica>>(
   (ref) => ref.watch(catalogoRepositoryProvider).getCaratteristiche(),
 );
 
-final pescatePerEscaProvider = FutureProvider<Map<int, int>>(
+final pescatePerEscaProvider = FutureProvider.autoDispose<Map<int, int>>(
   (ref) => ref.watch(catalogoRepositoryProvider).pescatePerEsca(),
 );
 
-final pescatePerSpecieProvider = FutureProvider<Map<String, int>>(
+final pescatePerSpecieProvider = FutureProvider.autoDispose<Map<String, int>>(
   (ref) => ref.watch(catalogoRepositoryProvider).pescatePerSpecie(),
 );
 
-final pescatePerCaratteristicaProvider = FutureProvider<Map<int, int>>(
+final pescatePerCaratteristicaProvider = FutureProvider.autoDispose<Map<int, int>>(
   (ref) => ref.watch(catalogoRepositoryProvider).pescatePerCaratteristica(),
 );
 
-final pescatePerValoreProvider = FutureProvider<Map<int, int>>(
+final pescatePerValoreProvider = FutureProvider.autoDispose<Map<int, int>>(
   (ref) => ref.watch(catalogoRepositoryProvider).pescatePerValore(),
-);
-
-final obiettiviPerSpecieProvider = FutureProvider<Map<String, int>>(
-  (ref) => ref.watch(catalogoRepositoryProvider).obiettiviPerSpecie(),
-);
-
-final obiettiviPerCaratteristicaProvider = FutureProvider<Map<int, int>>(
-  (ref) => ref.watch(catalogoRepositoryProvider).obiettiviPerCaratteristica(),
 );
 
 /// Spot per categoria e per ambiente: calcolati dall'elenco degli spot,
 /// così si aggiornano da soli quando uno spot viene salvato o spostato,
 /// anche dal suo modulo.
-final spotPerCategoriaProvider = FutureProvider<Map<String, int>>((ref) async {
+final spotPerCategoriaProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
   final conteggi = <String, int>{};
   for (final s in await ref.watch(elencoSpotProvider.future)) {
     conteggi[s.categoriaNome] = (conteggi[s.categoriaNome] ?? 0) + 1;
@@ -64,7 +61,7 @@ final spotPerCategoriaProvider = FutureProvider<Map<String, int>>((ref) async {
   return conteggi;
 });
 
-final spotPerAmbienteProvider = FutureProvider<Map<String, int>>((ref) async {
+final spotPerAmbienteProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
   final conteggi = <String, int>{};
   for (final s in await ref.watch(elencoSpotProvider.future)) {
     conteggi[s.ambiente] = (conteggi[s.ambiente] ?? 0) + 1;
@@ -85,8 +82,6 @@ void ricaricaCataloghi(WidgetRef ref) {
     ..invalidate(pescatePerSpecieProvider)
     ..invalidate(pescatePerCaratteristicaProvider)
     ..invalidate(pescatePerValoreProvider)
-    ..invalidate(obiettiviPerSpecieProvider)
-    ..invalidate(obiettiviPerCaratteristicaProvider)
     ..invalidate(spotPerCategoriaProvider)
     ..invalidate(spotPerAmbienteProvider)
     ..invalidate(escheProvider)

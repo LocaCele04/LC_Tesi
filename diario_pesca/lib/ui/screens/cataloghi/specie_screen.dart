@@ -84,7 +84,9 @@ class SpecieScreen extends ConsumerWidget {
         final caratteristiche = (ref.read(tutteCaratteristicheProvider).value ?? const <Caratteristica>[])
             .where((c) => c.specieNome == specie.nome)
             .length;
-        final obiettivi = ref.read(obiettiviPerSpecieProvider).value?[specie.nome] ?? 0;
+        // Letti al momento: nessuna schermata tiene aperto questo conteggio.
+        final obiettivi = (await repo.obiettiviPerSpecie())[specie.nome] ?? 0;
+        if (!context.mounted) return;
         final anche = [
           if (caratteristiche > 0) _conteggio(caratteristiche, 'caratteristica', 'caratteristiche'),
           if (obiettivi > 0) _conteggio(obiettivi, 'obiettivo', 'obiettivi'),
@@ -222,7 +224,8 @@ class CaratteristicheScreen extends ConsumerWidget {
           fatto: attiva ? '"${car.nome}" di nuovo nei moduli.' : '"${car.nome}" nascosta.',
         );
       case AzioneCatalogo.elimina:
-        final obiettivi = ref.read(obiettiviPerCaratteristicaProvider).value?[car.id] ?? 0;
+        final obiettivi = (await repo.obiettiviPerCaratteristica())[car.id] ?? 0;
+        if (!context.mounted) return;
         final conferma = await chiediConferma(
           context,
           titolo: 'Eliminare "${car.nome}"?',
