@@ -92,7 +92,7 @@ void main() {
       await creaDaFotografia(percorso, 3);
       final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
       await vecchio.execute('ALTER TABLE ValoreCondizione ADD COLUMN icona TEXT');
-      await vecchio.execute("UPDATE ValoreCondizione SET icona = 'sole' WHERE nome = 'Sereno'");
+      await vecchio.execute("UPDATE ValoreCondizione SET icona = 'vecchia'");
       await vecchio.insert('Categoria', {'nome': 'Valle'});
       await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
       final pescata = await vecchio.insert('Pescata', {'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});
@@ -105,8 +105,10 @@ void main() {
       await vecchio.close();
 
       final db = await DatabaseHelper.apri(percorso, singleInstance: false);
-      final colonne = [for (final c in await db.rawQuery('PRAGMA table_info(ValoreCondizione)')) c['name']];
-      expect(colonne, isNot(contains('icona')));
+      // La 4 ha tolto la colonna con i suoi valori; la 6 l'ha rimessa vuota e
+      // ha dato le icone solo ai valori di base del Meteo.
+      final icone = await db.rawQuery('SELECT DISTINCT icona FROM ValoreCondizione WHERE icona IS NOT NULL');
+      expect(icone.map((r) => r['icona']), isNot(contains('vecchia')));
       // La pescata tiene il suo valore e la chiave esterna funziona ancora.
       expect((await db.query('Pescata_Condizione')).single['valore_id'], sereno['id']);
       await expectLater(
