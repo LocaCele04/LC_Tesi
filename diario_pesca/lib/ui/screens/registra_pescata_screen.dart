@@ -13,6 +13,7 @@ import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
 import '../widgets/etichette.dart';
 import '../widgets/icone.dart';
+import '../widgets/scelta_spot.dart';
 import '../widgets/vista_asincrona.dart';
 import 'modulo_spot_screen.dart';
 
@@ -204,26 +205,23 @@ class _SceltaSpot extends ConsumerWidget {
           if (spot.isEmpty) {
             return const Text('Nessuno spot salvato: creane uno con il pulsante qui sotto.');
           }
-          Spot? scelto;
-          for (final s in spot) {
-            if (s.nome == spotNome) scelto = s;
-          }
-          return DropdownMenu<Spot>(
-            // Ricostruito quando lo spot viene scelto da fuori (spot nuovo).
-            key: ValueKey('spot-$spotNome'),
-            expandedInsets: EdgeInsets.zero,
-            label: const Text('Spot'),
-            hintText: 'Scrivi per cercare',
-            enableFilter: true,
-            requestFocusOnTap: true,
-            menuHeight: 320,
-            initialSelection: scelto,
-            dropdownMenuEntries: [
-              for (final s in spot) DropdownMenuEntry(value: s, label: s.nome),
-            ],
-            onSelected: (s) {
+          // Un campo che apre il pannello di ricerca: con molti spot il menu a
+          // tendina era lento (vedi scegliSpot).
+          return InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () async {
+              final s = await scegliSpot(context, spot, attuale: spotNome);
               if (s != null) ref.read(moduloPescataProvider(apertura).notifier).impostaSpot(s.nome, s.ambiente);
             },
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Spot',
+                border: OutlineInputBorder(),
+                suffixIcon: Icon(Icons.search),
+              ),
+              isEmpty: spotNome == null,
+              child: Text(spotNome ?? ''),
+            ),
           );
         }),
         Align(

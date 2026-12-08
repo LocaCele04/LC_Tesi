@@ -22,18 +22,41 @@ Spot _spot({
     );
 
 void main() {
+  /// Luminanza relativa (0 nero, 1 bianco).
+  double luce(Color c) => c.computeLuminance();
+
   group('Colori della mappa - Voto e stato', () {
-    test('le fasce del voto vanno dal rosso al blu, senza voto è grigio', () {
-      expect(coloreVoto(null), coloreAssente);
+    test('fasce di un punto: meno di 5, 5-5,5, 6-6,5, 7-7,5, 8-8,5, 9 e oltre', () {
       expect(coloreVoto(2), fasceVoto[0].colore);
-      expect(coloreVoto(4.9), fasceVoto[0].colore);
+      expect(coloreVoto(4.5), fasceVoto[0].colore);
       expect(coloreVoto(5), fasceVoto[1].colore);
-      expect(coloreVoto(7), fasceVoto[2].colore);
-      expect(coloreVoto(8), fasceVoto[3].colore);
-      expect(coloreVoto(8.5), fasceVoto[4].colore);
-      expect(coloreVoto(10), fasceVoto[4].colore);
-      // Cinque colori diversi
-      expect(fasceVoto.map((f) => f.colore).toSet(), hasLength(5));
+      expect(coloreVoto(5.5), fasceVoto[1].colore);
+      expect(coloreVoto(6), fasceVoto[2].colore);
+      expect(coloreVoto(6.5), fasceVoto[2].colore);
+      expect(coloreVoto(7.5), fasceVoto[3].colore);
+      expect(coloreVoto(8), fasceVoto[4].colore);
+      expect(coloreVoto(9), fasceVoto[5].colore);
+      expect(coloreVoto(10), fasceVoto[5].colore);
+      expect(fasceVoto.map((f) => f.etichetta), ['meno di 5', '5 – 5,5', '6 – 6,5', '7 – 7,5', '8 – 8,5', '9 e oltre']);
+      expect(fasceVoto.map((f) => f.colore).toSet(), hasLength(fasceVoto.length));
+    });
+
+    test('senza voto e difficoltà non indicata sono bianchi, un colore che le scale non usano', () {
+      expect(coloreVoto(null), coloreAssente);
+      expect(coloreDifficolta(null), coloreAssente);
+      expect(coloreAssente, const Color(0xFFFFFFFF));
+      expect(fasceVoto.map((f) => f.colore), isNot(contains(coloreAssente)));
+      expect([for (final d in Difficolta.values) coloreDifficolta(d)], isNot(contains(coloreAssente)));
+      expect(tavolozzaDistinta, isNot(contains(coloreAssente)));
+    });
+
+    test('per i daltonici: il voto si legge anche dalla luminosità, sempre crescente', () {
+      for (var i = 1; i < fasceVoto.length; i++) {
+        expect(luce(fasceVoto[i].colore), greaterThan(luce(fasceVoto[i - 1].colore)), reason: 'fascia $i');
+      }
+      // Anche la difficoltà: più scura se più alta
+      expect(luce(coloreDifficolta(Difficolta.bassa)), greaterThan(luce(coloreDifficolta(Difficolta.media))));
+      expect(luce(coloreDifficolta(Difficolta.media)), greaterThan(luce(coloreDifficolta(Difficolta.alta))));
     });
 
     test('lo stato distingue gli spot battuti da quelli mai pescati', () {
@@ -50,31 +73,45 @@ void main() {
   });
 
   group('Colori della mappa - Ambienti e categorie', () {
-    test('gli ambienti di base hanno colori fissi e diversi tra loro', () {
-      final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map(coloreAmbiente).toSet();
+    test('gli ambienti di base hanno colori fissi, diversi e della tavolozza per daltonici', () {
+      final colori = coloriAmbienti(const []);
+      final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map((a) => coloreAmbiente(a, colori)).toSet();
       expect(base, hasLength(4));
-      expect(coloreAmbiente(' torrente '), coloreAmbiente('Torrente'));
+      expect(tavolozzaDistinta, containsAll(base));
+      expect(coloreAmbiente(' torrente ', colori), coloreAmbiente('Torrente', colori));
     });
 
-    test('il colore calcolato dal nome è stabile e non dipende dagli altri nomi', () {
-      final prima = coloreDaNome('Val Sorbina');
-      // Aggiungere categorie non cambia il colore di quelle esistenti
-      legenda(Colorazione.categoria, [_spot(categoria: 'Val Bruna'), _spot(categoria: 'Val Torba')]);
-      expect(coloreDaNome('Val Sorbina'), prima);
-      expect(coloreDaNome('  val sorbina'), prima);
-      expect(coloreDaNome('Val Bruna'), isNot(prima));
-      // Un ambiente aggiunto dall'utente usa il colore dal nome
-      expect(coloreAmbiente('Roggia'), coloreDaNome('Roggia'));
+    test('gli ambienti aggiunti hanno colori diversi tra loro e da quelli di base', () {
+      final colori = coloriAmbienti(['Torrente', 'Roggia', 'Canale', 'roggia ', 'Bacino', 'Fosso']);
+      final aggiunti = ['Bacino', 'Canale', 'Fosso', 'Roggia'].map((a) => coloreAmbiente(a, colori)).toList();
+      final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map((a) => coloreAmbiente(a, colori)).toSet();
+      expect(aggiunti.toSet(), hasLength(4));
+      expect(aggiunti.toSet().intersection(base), isEmpty);
+      expect(aggiunti, isNot(contains(coloreAssente)));
+      expect(coloreSpot(_spot(ambiente: 'ROGGIA'), Colorazione.ambiente, ambienti: colori), coloreAmbiente('Roggia', colori));
+    });
+
+    test('le prime 8 categorie hanno colori tutti diversi, assegnati in ordine alfabetico', () {
+      final nomi = ['Val Torba', 'Val Bruna', 'val bruna', 'Alta Valle', 'Lago Nero', 'Rio Secco', 'Piana', 'Forra', 'Gola'];
+      final colori = coloriCategorie(nomi);
+      expect(colori, hasLength(8));
+      expect(colori.values.toSet(), hasLength(8));
+      expect(colori['alta valle'], tavolozzaDistinta.first);
+      expect(coloreSpot(_spot(categoria: 'VAL BRUNA '), Colorazione.categoria, categorie: colori), colori['val bruna']);
+      // Categoria sconosciuta: bianco (valore mancante)
+      expect(coloreSpot(_spot(categoria: 'Altrove'), Colorazione.categoria, categorie: colori), coloreAssente);
     });
 
     test('la legenda per categoria mostra solo quelle presenti, una volta sola, in ordine alfabetico', () {
-      final voci = legenda(Colorazione.categoria, [
+      final spot = [
         _spot(categoria: 'Valle Ombrosa'),
         _spot(categoria: 'Fondopiano'),
         _spot(categoria: 'valle ombrosa'),
-      ]);
+      ];
+      final colori = coloriCategorie(spot.map((s) => s.categoriaNome));
+      final voci = legenda(Colorazione.categoria, spot, categorie: colori);
       expect(voci.map((v) => v.etichetta), ['Fondopiano', 'Valle Ombrosa']);
-      expect(voci.last.colore, coloreDaNome('Valle Ombrosa'));
+      expect(voci.last.colore, colori['valle ombrosa']);
     });
 
     test('difficoltà e accessibilità hanno legende fisse', () {
