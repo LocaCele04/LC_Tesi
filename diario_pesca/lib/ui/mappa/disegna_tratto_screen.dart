@@ -133,8 +133,9 @@ class _DisegnaTrattoScreenState extends ConsumerState<DisegnaTrattoScreen> {
   @override
   Widget build(BuildContext context) {
     final vista = ref.watch(vistaMappaProvider);
-    final altriSpot = (ref.watch(spotSullaMappaProvider).value ?? const [])
-        .where((s) => s.nome != widget.escludiSpot && s.coordinate.length >= 2);
+    final tuttiGliSpot = ref.watch(spotSullaMappaProvider).value ?? const [];
+    final categorie = coloriCategorie(tuttiGliSpot.map((s) => s.categoriaNome));
+    final altriSpot = tuttiGliSpot.where((s) => s.nome != widget.escludiSpot && s.coordinate.length >= 2);
     final divieti = (ref.watch(divietiProvider).value ?? const [])
         .where((d) => d.id != widget.escludiDivieto && d.coordinate.length >= 2);
     final punti = _tratto.punti;
@@ -192,7 +193,12 @@ class _DisegnaTrattoScreenState extends ConsumerState<DisegnaTrattoScreen> {
                   polylines: [
                     for (final d in divieti) lineaDivieto(d.coordinate, opacita: 0.5),
                     for (final s in altriSpot)
-                      lineaSpot(s.coordinate, coloreSpot(s, vista.colorazione), opacita: 0.45, spessore: 4),
+                      lineaSpot(
+                        s.coordinate,
+                        coloreSpot(s, vista.colorazione, categorie: categorie),
+                        opacita: 0.45,
+                        spessore: 4,
+                      ),
                   ],
                 ),
                 if (punti.length >= 2)

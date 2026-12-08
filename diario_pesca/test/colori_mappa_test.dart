@@ -22,18 +22,37 @@ Spot _spot({
     );
 
 void main() {
+  /// Luminanza relativa (0 nero, 1 bianco).
+  double luce(Color c) => c.computeLuminance();
+
   group('Colori della mappa - Voto e stato', () {
-    test('le fasce del voto vanno dal rosso al blu, senza voto è grigio', () {
+    test('fasce di mezzo punto tra 5,5 e 8,5; senza voto è grigio', () {
       expect(coloreVoto(null), coloreAssente);
       expect(coloreVoto(2), fasceVoto[0].colore);
-      expect(coloreVoto(4.9), fasceVoto[0].colore);
-      expect(coloreVoto(5), fasceVoto[1].colore);
-      expect(coloreVoto(7), fasceVoto[2].colore);
-      expect(coloreVoto(8), fasceVoto[3].colore);
-      expect(coloreVoto(8.5), fasceVoto[4].colore);
-      expect(coloreVoto(10), fasceVoto[4].colore);
-      // Cinque colori diversi
-      expect(fasceVoto.map((f) => f.colore).toSet(), hasLength(5));
+      expect(coloreVoto(5.4), fasceVoto[0].colore);
+      expect(coloreVoto(5.5), fasceVoto[1].colore);
+      expect(coloreVoto(5.9), fasceVoto[1].colore);
+      expect(coloreVoto(6), fasceVoto[2].colore);
+      expect(coloreVoto(6.5), fasceVoto[3].colore);
+      expect(coloreVoto(7), fasceVoto[4].colore);
+      expect(coloreVoto(7.5), fasceVoto[5].colore);
+      expect(coloreVoto(8), fasceVoto[6].colore);
+      expect(coloreVoto(8.5), fasceVoto[7].colore);
+      expect(coloreVoto(10), fasceVoto[7].colore);
+      // Nessuna fascia più larga di mezzo punto tra 5,5 e 8,5
+      for (var i = 2; i < fasceVoto.length; i++) {
+        expect(fasceVoto[i].soglia - fasceVoto[i - 1].soglia, 0.5);
+      }
+      expect(fasceVoto.map((f) => f.colore).toSet(), hasLength(fasceVoto.length));
+    });
+
+    test('per i daltonici: il voto si legge anche dalla luminosità, sempre crescente', () {
+      for (var i = 1; i < fasceVoto.length; i++) {
+        expect(luce(fasceVoto[i].colore), greaterThan(luce(fasceVoto[i - 1].colore)), reason: 'fascia $i');
+      }
+      // Anche la difficoltà: più scura se più alta
+      expect(luce(coloreDifficolta(Difficolta.bassa)), greaterThan(luce(coloreDifficolta(Difficolta.media))));
+      expect(luce(coloreDifficolta(Difficolta.media)), greaterThan(luce(coloreDifficolta(Difficolta.alta))));
     });
 
     test('lo stato distingue gli spot battuti da quelli mai pescati', () {
@@ -50,31 +69,37 @@ void main() {
   });
 
   group('Colori della mappa - Ambienti e categorie', () {
-    test('gli ambienti di base hanno colori fissi e diversi tra loro', () {
+    test('gli ambienti di base hanno colori fissi, diversi e della tavolozza per daltonici', () {
       final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map(coloreAmbiente).toSet();
       expect(base, hasLength(4));
+      expect(tavolozzaDistinta, containsAll(base));
       expect(coloreAmbiente(' torrente '), coloreAmbiente('Torrente'));
+      // Un ambiente aggiunto dall'utente: colore della tavolozza, sempre lo stesso
+      expect(tavolozzaDistinta, contains(coloreAmbiente('Roggia')));
+      expect(coloreAmbiente('roggia'), coloreAmbiente('Roggia'));
     });
 
-    test('il colore calcolato dal nome è stabile e non dipende dagli altri nomi', () {
-      final prima = coloreDaNome('Val Sorbina');
-      // Aggiungere categorie non cambia il colore di quelle esistenti
-      legenda(Colorazione.categoria, [_spot(categoria: 'Val Bruna'), _spot(categoria: 'Val Torba')]);
-      expect(coloreDaNome('Val Sorbina'), prima);
-      expect(coloreDaNome('  val sorbina'), prima);
-      expect(coloreDaNome('Val Bruna'), isNot(prima));
-      // Un ambiente aggiunto dall'utente usa il colore dal nome
-      expect(coloreAmbiente('Roggia'), coloreDaNome('Roggia'));
+    test('le prime 8 categorie hanno colori tutti diversi, assegnati in ordine alfabetico', () {
+      final nomi = ['Val Torba', 'Val Bruna', 'val bruna', 'Alta Valle', 'Lago Nero', 'Rio Secco', 'Piana', 'Forra', 'Gola'];
+      final colori = coloriCategorie(nomi);
+      expect(colori, hasLength(8));
+      expect(colori.values.toSet(), hasLength(8));
+      expect(colori['alta valle'], tavolozzaDistinta.first);
+      expect(coloreSpot(_spot(categoria: 'VAL BRUNA '), Colorazione.categoria, categorie: colori), colori['val bruna']);
+      // Categoria sconosciuta: grigio
+      expect(coloreSpot(_spot(categoria: 'Altrove'), Colorazione.categoria, categorie: colori), coloreAssente);
     });
 
     test('la legenda per categoria mostra solo quelle presenti, una volta sola, in ordine alfabetico', () {
-      final voci = legenda(Colorazione.categoria, [
+      final spot = [
         _spot(categoria: 'Valle Ombrosa'),
         _spot(categoria: 'Fondopiano'),
         _spot(categoria: 'valle ombrosa'),
-      ]);
+      ];
+      final colori = coloriCategorie(spot.map((s) => s.categoriaNome));
+      final voci = legenda(Colorazione.categoria, spot, categorie: colori);
       expect(voci.map((v) => v.etichetta), ['Fondopiano', 'Valle Ombrosa']);
-      expect(voci.last.colore, coloreDaNome('Valle Ombrosa'));
+      expect(voci.last.colore, colori['valle ombrosa']);
     });
 
     test('difficoltà e accessibilità hanno legende fisse', () {
