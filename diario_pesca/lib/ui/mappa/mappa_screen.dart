@@ -268,6 +268,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
     final spot = tutti.where(vista.mostra).toList();
     // Colori delle categorie calcolati su tutti gli spot: un filtro non li cambia.
     final categorie = coloriCategorie(tutti.map((s) => s.categoriaNome));
+    final ambienti = coloriAmbienti(tutti.map((s) => s.ambiente));
     final linee = spot.where((s) => s.coordinate.length >= 2);
     final puntiSingoli = spot.where((s) => s.coordinate.length == 1);
     final divietiVisibili = vista.mostraDivieti ? divieti : const <Divieto>[];
@@ -312,7 +313,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
                 hitNotifier: _toccoSpot,
                 polylines: [
                   for (final s in linee)
-                    lineaSpot(s.coordinate, coloreSpot(s, vista.colorazione, categorie: categorie), valore: s),
+                    lineaSpot(s.coordinate, coloreSpot(s, vista.colorazione, categorie: categorie, ambienti: ambienti), valore: s),
                 ],
               ),
             ),
@@ -336,7 +337,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
                     height: 20,
                     child: GestureDetector(
                       onTap: () => _apri(s),
-                      child: Segnaposto(colore: coloreSpot(s, vista.colorazione, categorie: categorie)),
+                      child: Segnaposto(colore: coloreSpot(s, vista.colorazione, categorie: categorie, ambienti: ambienti)),
                     ),
                   ),
                 if (_posizione != null) segnaPosizione(_posizione!),
@@ -350,7 +351,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
           top: 12,
           child: _Legenda(
             titolo: vista.colorazione.etichetta,
-            voci: legenda(vista.colorazione, spot, categorie: categorie),
+            voci: legenda(vista.colorazione, spot, categorie: categorie, ambienti: ambienti),
             divieti: divietiVisibili.isNotEmpty,
             aperta: _legendaAperta,
             alterna: () => setState(() => _legendaAperta = !_legendaAperta),

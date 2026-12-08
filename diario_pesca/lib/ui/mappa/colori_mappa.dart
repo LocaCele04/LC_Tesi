@@ -12,6 +12,8 @@ import '../../models/territorio/spot.dart';
 // * le scale ordinate (voto, difficoltà) usano la scala *viridis*, che va
 //   dal viola scuro al giallo e cambia sempre di luminosità, quindi si
 //   legge anche come "più scuro / più chiaro";
+// * il valore mancante (senza voto, difficoltà non indicata) è bianco,
+//   lontano da tutti i colori delle scale;
 // * i valori senza ordine (categorie, ambienti) usano la tavolozza di
 //   Okabe e Ito, pensata apposta per le persone daltoniche;
 // * non si usano mai rosso e verde per dire "male / bene".
@@ -46,14 +48,15 @@ class VoceLegenda {
   String toString() => 'VoceLegenda($etichetta, $colore)';
 }
 
-/// Valore mancante (spot senza voto, senza difficoltà...).
-const coloreAssente = Color(0xFF9E9E9E);
+/// Valore mancante (spot senza voto, senza difficoltà...): bianco, ben
+/// diverso da tutti i colori delle scale, che non lo usano.
+const coloreAssente = Color(0xFFFFFFFF);
 
 /// Divieti: sempre dello stesso colore, qualunque sia la colorazione.
 const coloreDivieto = Color(0xFF8B0000);
 
-/// Tavolozza di Okabe e Ito (2008), senza il nero, più il bianco: colori
-/// distinguibili con tutti i tipi comuni di daltonismo.
+/// Tavolozza di Okabe e Ito (2008): colori distinguibili con tutti i tipi
+/// comuni di daltonismo. Il bianco non c'è: indica un valore mancante.
 const tavolozzaDistinta = <Color>[
   Color(0xFF0072B2), // blu
   Color(0xFFE69F00), // arancione
@@ -62,18 +65,16 @@ const tavolozzaDistinta = <Color>[
   Color(0xFF009E73), // verde-azzurro
   Color(0xFFD55E00), // vermiglio
   Color(0xFFCC79A7), // rosa-viola
-  Color(0xFFFFFFFF), // bianco
+  Color(0xFF000000), // nero
 ];
 
-/// Scala viridis a 8 passi, dal viola scuro al giallo.
+/// Scala viridis a 6 passi, dal viola scuro al giallo.
 const _viridis = <Color>[
   Color(0xFF440154),
-  Color(0xFF46337E),
-  Color(0xFF365C8D),
-  Color(0xFF277F8E),
-  Color(0xFF1FA187),
-  Color(0xFF4AC16D),
-  Color(0xFFA0DA39),
+  Color(0xFF414487),
+  Color(0xFF2A788E),
+  Color(0xFF22A884),
+  Color(0xFF7AD151),
   Color(0xFFFDE725),
 ];
 
@@ -83,17 +84,16 @@ const coloreBattuto = Color(0xFF1565C0);
 const coloreNonBattuto = Color(0xFFFFFFFF);
 
 /// Fasce del voto, dalla più bassa (viola scuro) alla più alta (giallo),
-/// larghe mezzo punto tra 5,5 e 8,5, dove cadono quasi tutti i voti.
-/// `soglia` è il voto minimo della fascia.
+/// larghe un punto. I voti si danno di mezzo punto in mezzo punto, quindi
+/// ogni fascia contiene due voti (es. 6 e 6,5). `soglia` è il voto minimo
+/// della fascia.
 final fasceVoto = <({double soglia, String etichetta, Color colore})>[
-  (soglia: 0, etichetta: 'meno di 5,5', colore: _viridis[0]),
-  (soglia: 5.5, etichetta: 'da 5,5 a 6', colore: _viridis[1]),
-  (soglia: 6, etichetta: 'da 6 a 6,5', colore: _viridis[2]),
-  (soglia: 6.5, etichetta: 'da 6,5 a 7', colore: _viridis[3]),
-  (soglia: 7, etichetta: 'da 7 a 7,5', colore: _viridis[4]),
-  (soglia: 7.5, etichetta: 'da 7,5 a 8', colore: _viridis[5]),
-  (soglia: 8, etichetta: 'da 8 a 8,5', colore: _viridis[6]),
-  (soglia: 8.5, etichetta: '8,5 e oltre', colore: _viridis[7]),
+  (soglia: 0, etichetta: 'meno di 5', colore: _viridis[0]),
+  (soglia: 5, etichetta: '5 – 5,5', colore: _viridis[1]),
+  (soglia: 6, etichetta: '6 – 6,5', colore: _viridis[2]),
+  (soglia: 7, etichetta: '7 – 7,5', colore: _viridis[3]),
+  (soglia: 8, etichetta: '8 – 8,5', colore: _viridis[4]),
+  (soglia: 9, etichetta: '9 e oltre', colore: _viridis[5]),
 ];
 
 /// Colore della fascia di [voto]; grigio se lo spot non ha voto.
@@ -116,23 +116,27 @@ final _coloriAmbientiDiBase = {
 };
 
 /// Colori per gli ambienti aggiunti dall'utente: quelli della tavolozza non
-/// usati dagli ambienti di base.
+/// usati dagli ambienti di base (arancione, giallo, vermiglio, nero).
 final _coloriAltriAmbienti = [tavolozzaDistinta[1], tavolozzaDistinta[3], tavolozzaDistinta[5], tavolozzaDistinta[7]];
 
-Color coloreAmbiente(String ambiente) =>
-    _coloriAmbientiDiBase[ambiente.trim().toLowerCase()] ??
-    _coloriAltriAmbienti[_hash(ambiente) % _coloriAltriAmbienti.length];
-
-/// Hash del nome (FNV-1a), senza distinzione di maiuscole e spazi: lo
-/// stesso nome dà sempre lo stesso numero.
-int _hash(String nome) {
-  var hash = 0x811C9DC5;
-  for (final unita in nome.trim().toLowerCase().codeUnits) {
-    hash ^= unita;
-    hash = (hash * 0x01000193) & 0xFFFFFFFF;
-  }
-  return hash;
+/// Colori degli ambienti di [ambienti]: fissi quelli di base, gli altri in
+/// ordine alfabetico con i colori rimasti, così i primi quattro ambienti
+/// aggiunti hanno colori tutti diversi (prima venivano da un calcolo sul
+/// nome e due ambienti potevano avere lo stesso colore).
+Map<String, Color> coloriAmbienti(Iterable<String> ambienti) {
+  final altri = {
+    for (final a in ambienti)
+      if (!_coloriAmbientiDiBase.containsKey(a.trim().toLowerCase())) a.trim().toLowerCase(),
+  }.toList()
+    ..sort();
+  return {
+    ..._coloriAmbientiDiBase,
+    for (var i = 0; i < altri.length; i++) altri[i]: _coloriAltriAmbienti[i % _coloriAltriAmbienti.length],
+  };
 }
+
+Color coloreAmbiente(String ambiente, Map<String, Color> colori) =>
+    colori[ambiente.trim().toLowerCase()] ?? _coloriAmbientiDiBase[ambiente.trim().toLowerCase()] ?? coloreAssente;
 
 /// Colori delle categorie: i colori della tavolozza assegnati in ordine
 /// alfabetico ai nomi di [categorie] (senza distinzione di maiuscole e
@@ -152,8 +156,8 @@ Color _coloreCategoria(String categoria, Map<String, Color> colori) =>
 /// Difficoltà: dal giallo (bassa) al viola scuro (alta), come una scala:
 /// più scuro vuol dire più difficile.
 Color coloreDifficolta(Difficolta? d) => switch (d) {
-      Difficolta.bassa => _viridis[7],
-      Difficolta.media => _viridis[3],
+      Difficolta.bassa => _viridis[5],
+      Difficolta.media => _viridis[2],
       Difficolta.alta => _viridis[0],
       null => coloreAssente,
     };
@@ -161,14 +165,20 @@ Color coloreDifficolta(Difficolta? d) => switch (d) {
 Color coloreAccessibilita(Accessibilita a) =>
     a == Accessibilita.accessibile ? tavolozzaDistinta[0] : coloreAssente;
 
-/// Colore del tratto di [spot] nella [colorazione] scelta. Per la
-/// colorazione per categoria servono i colori di tutte le categorie
-/// ([categorie], da [coloriCategorie]), così un filtro non li cambia.
-Color coloreSpot(Spot spot, Colorazione colorazione, {Map<String, Color> categorie = const {}}) =>
+/// Colore del tratto di [spot] nella [colorazione] scelta. Per categorie
+/// e ambienti servono i colori calcolati su tutti gli spot ([categorie] da
+/// [coloriCategorie], [ambienti] da [coloriAmbienti]), così un filtro non
+/// li cambia.
+Color coloreSpot(
+  Spot spot,
+  Colorazione colorazione, {
+  Map<String, Color> categorie = const {},
+  Map<String, Color> ambienti = const {},
+}) =>
     switch (colorazione) {
       Colorazione.stato => spot.battuto ? coloreBattuto : coloreNonBattuto,
       Colorazione.voto => coloreVoto(spot.voto),
-      Colorazione.ambiente => coloreAmbiente(spot.ambiente),
+      Colorazione.ambiente => coloreAmbiente(spot.ambiente, ambienti),
       Colorazione.categoria => _coloreCategoria(spot.categoriaNome, categorie),
       Colorazione.difficolta => coloreDifficolta(spot.difficolta),
       Colorazione.accessibilita => coloreAccessibilita(spot.accessibilita),
@@ -182,6 +192,7 @@ List<VoceLegenda> legenda(
   Colorazione colorazione,
   List<Spot> spot, {
   Map<String, Color> categorie = const {},
+  Map<String, Color> ambienti = const {},
 }) {
   switch (colorazione) {
     case Colorazione.stato:
@@ -195,7 +206,7 @@ List<VoceLegenda> legenda(
         if (spot.any((s) => s.voto == null)) const VoceLegenda('senza voto', coloreAssente),
       ];
     case Colorazione.ambiente:
-      return _perNome(spot.map((s) => s.ambiente), coloreAmbiente);
+      return _perNome(spot.map((s) => s.ambiente), (n) => coloreAmbiente(n, ambienti));
     case Colorazione.categoria:
       return _perNome(spot.map((s) => s.categoriaNome), (n) => _coloreCategoria(n, categorie));
     case Colorazione.difficolta:

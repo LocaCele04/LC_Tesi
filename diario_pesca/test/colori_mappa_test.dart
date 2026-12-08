@@ -26,24 +26,28 @@ void main() {
   double luce(Color c) => c.computeLuminance();
 
   group('Colori della mappa - Voto e stato', () {
-    test('fasce di mezzo punto tra 5,5 e 8,5; senza voto è grigio', () {
-      expect(coloreVoto(null), coloreAssente);
+    test('fasce di un punto: meno di 5, 5-5,5, 6-6,5, 7-7,5, 8-8,5, 9 e oltre', () {
       expect(coloreVoto(2), fasceVoto[0].colore);
-      expect(coloreVoto(5.4), fasceVoto[0].colore);
+      expect(coloreVoto(4.5), fasceVoto[0].colore);
+      expect(coloreVoto(5), fasceVoto[1].colore);
       expect(coloreVoto(5.5), fasceVoto[1].colore);
-      expect(coloreVoto(5.9), fasceVoto[1].colore);
       expect(coloreVoto(6), fasceVoto[2].colore);
-      expect(coloreVoto(6.5), fasceVoto[3].colore);
-      expect(coloreVoto(7), fasceVoto[4].colore);
-      expect(coloreVoto(7.5), fasceVoto[5].colore);
-      expect(coloreVoto(8), fasceVoto[6].colore);
-      expect(coloreVoto(8.5), fasceVoto[7].colore);
-      expect(coloreVoto(10), fasceVoto[7].colore);
-      // Nessuna fascia più larga di mezzo punto tra 5,5 e 8,5
-      for (var i = 2; i < fasceVoto.length; i++) {
-        expect(fasceVoto[i].soglia - fasceVoto[i - 1].soglia, 0.5);
-      }
+      expect(coloreVoto(6.5), fasceVoto[2].colore);
+      expect(coloreVoto(7.5), fasceVoto[3].colore);
+      expect(coloreVoto(8), fasceVoto[4].colore);
+      expect(coloreVoto(9), fasceVoto[5].colore);
+      expect(coloreVoto(10), fasceVoto[5].colore);
+      expect(fasceVoto.map((f) => f.etichetta), ['meno di 5', '5 – 5,5', '6 – 6,5', '7 – 7,5', '8 – 8,5', '9 e oltre']);
       expect(fasceVoto.map((f) => f.colore).toSet(), hasLength(fasceVoto.length));
+    });
+
+    test('senza voto e difficoltà non indicata sono bianchi, un colore che le scale non usano', () {
+      expect(coloreVoto(null), coloreAssente);
+      expect(coloreDifficolta(null), coloreAssente);
+      expect(coloreAssente, const Color(0xFFFFFFFF));
+      expect(fasceVoto.map((f) => f.colore), isNot(contains(coloreAssente)));
+      expect([for (final d in Difficolta.values) coloreDifficolta(d)], isNot(contains(coloreAssente)));
+      expect(tavolozzaDistinta, isNot(contains(coloreAssente)));
     });
 
     test('per i daltonici: il voto si legge anche dalla luminosità, sempre crescente', () {
@@ -70,13 +74,21 @@ void main() {
 
   group('Colori della mappa - Ambienti e categorie', () {
     test('gli ambienti di base hanno colori fissi, diversi e della tavolozza per daltonici', () {
-      final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map(coloreAmbiente).toSet();
+      final colori = coloriAmbienti(const []);
+      final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map((a) => coloreAmbiente(a, colori)).toSet();
       expect(base, hasLength(4));
       expect(tavolozzaDistinta, containsAll(base));
-      expect(coloreAmbiente(' torrente '), coloreAmbiente('Torrente'));
-      // Un ambiente aggiunto dall'utente: colore della tavolozza, sempre lo stesso
-      expect(tavolozzaDistinta, contains(coloreAmbiente('Roggia')));
-      expect(coloreAmbiente('roggia'), coloreAmbiente('Roggia'));
+      expect(coloreAmbiente(' torrente ', colori), coloreAmbiente('Torrente', colori));
+    });
+
+    test('gli ambienti aggiunti hanno colori diversi tra loro e da quelli di base', () {
+      final colori = coloriAmbienti(['Torrente', 'Roggia', 'Canale', 'roggia ', 'Bacino', 'Fosso']);
+      final aggiunti = ['Bacino', 'Canale', 'Fosso', 'Roggia'].map((a) => coloreAmbiente(a, colori)).toList();
+      final base = ['Torrente', 'Fiume', 'Lago', 'Mare'].map((a) => coloreAmbiente(a, colori)).toSet();
+      expect(aggiunti.toSet(), hasLength(4));
+      expect(aggiunti.toSet().intersection(base), isEmpty);
+      expect(aggiunti, isNot(contains(coloreAssente)));
+      expect(coloreSpot(_spot(ambiente: 'ROGGIA'), Colorazione.ambiente, ambienti: colori), coloreAmbiente('Roggia', colori));
     });
 
     test('le prime 8 categorie hanno colori tutti diversi, assegnati in ordine alfabetico', () {
@@ -86,7 +98,7 @@ void main() {
       expect(colori.values.toSet(), hasLength(8));
       expect(colori['alta valle'], tavolozzaDistinta.first);
       expect(coloreSpot(_spot(categoria: 'VAL BRUNA '), Colorazione.categoria, categorie: colori), colori['val bruna']);
-      // Categoria sconosciuta: grigio
+      // Categoria sconosciuta: bianco (valore mancante)
       expect(coloreSpot(_spot(categoria: 'Altrove'), Colorazione.categoria, categorie: colori), coloreAssente);
     });
 

@@ -135,6 +135,7 @@ class _DisegnaTrattoScreenState extends ConsumerState<DisegnaTrattoScreen> {
     final vista = ref.watch(vistaMappaProvider);
     final tuttiGliSpot = ref.watch(spotSullaMappaProvider).value ?? const [];
     final categorie = coloriCategorie(tuttiGliSpot.map((s) => s.categoriaNome));
+    final ambienti = coloriAmbienti(tuttiGliSpot.map((s) => s.ambiente));
     final altriSpot = tuttiGliSpot.where((s) => s.nome != widget.escludiSpot && s.coordinate.length >= 2);
     final divieti = (ref.watch(divietiProvider).value ?? const [])
         .where((d) => d.id != widget.escludiDivieto && d.coordinate.length >= 2);
@@ -195,7 +196,7 @@ class _DisegnaTrattoScreenState extends ConsumerState<DisegnaTrattoScreen> {
                     for (final s in altriSpot)
                       lineaSpot(
                         s.coordinate,
-                        coloreSpot(s, vista.colorazione, categorie: categorie),
+                        coloreSpot(s, vista.colorazione, categorie: categorie, ambienti: ambienti),
                         opacita: 0.45,
                         spessore: 4,
                       ),
