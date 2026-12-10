@@ -2,6 +2,7 @@ import 'package:diario_pesca/data/database_helper.dart';
 import 'package:diario_pesca/models/catalogo/condizione.dart';
 import 'package:diario_pesca/models/catalogo/esca.dart';
 import 'package:diario_pesca/models/catalogo/valore_condizione.dart';
+import 'package:diario_pesca/models/foto.dart';
 import 'package:diario_pesca/models/territorio/ambiente.dart';
 import 'package:diario_pesca/repositories/catalogo_repository.dart';
 import 'package:diario_pesca/ui/screens/cataloghi/condizioni_screen.dart';
@@ -18,7 +19,15 @@ class _CatalogoFinto extends CatalogoRepository {
   _CatalogoFinto() : super(dbHelper: DatabaseHelper.inMemory());
 
   final esche = <Esca>[
-    const Esca(id: 1, nome: 'Minnow 7cm', descrizione: 'Affondante'),
+    const Esca(
+      id: 1,
+      nome: 'Minnow 7cm',
+      descrizione: 'Affondante',
+      // Percorsi di fantasia: i file non esistono
+      foto: [
+        Foto(id: 5, escaId: 1, percorso: 'minnow.jpg', percorsoThumbnail: 'anteprime/minnow.jpg'),
+      ],
+    ),
     const Esca(id: 2, nome: 'Cucchiaino #2'),
   ];
 
@@ -179,11 +188,57 @@ void main() {
       await tester.tap(find.text('Nuova esca'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Nome'), ' minnow 7CM ');
-      await tester.tap(find.text('Aggiungi'));
+      await tester.tap(find.text('Salva'));
       await tester.pumpAndSettle();
 
       expect(find.text('Esiste già "minnow 7CM".'), findsOneWidget);
       expect(catalogo.esche, hasLength(2));
+    });
+
+    testWidgets('la riga mostra la miniatura della prima foto, o un\'icona senza foto', (tester) async {
+      await apri(tester, const EscheScreen());
+
+      expect(find.byTooltip('Foto di Minnow 7cm'), findsOneWidget);
+      expect(find.byTooltip('Foto di Cucchiaino #2'), findsNothing);
+      expect(find.byIcon(Icons.phishing_outlined), findsOneWidget);
+    });
+
+    testWidgets('nel modulo si cambiano descrizione e foto, e si salva', (tester) async {
+      await apri(tester, const EscheScreen());
+
+      await scegliDalMenu(tester, 'Minnow 7cm', 'Modifica');
+      expect(find.text('Modifica esca'), findsOneWidget);
+      expect(find.text('Dalla galleria'), findsOneWidget);
+      expect(find.text('Scatta'), findsOneWidget);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Descrizione (facoltativa)'), 'Sospeso');
+      await tester.tap(find.byTooltip('Togli la foto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salva'));
+      await tester.pumpAndSettle();
+
+      final minnow = catalogo.esche.singleWhere((e) => e.id == 1);
+      expect(minnow.descrizione, 'Sospeso');
+      expect(minnow.foto, isEmpty);
+      expect(minnow.attiva, isTrue);
+      // Tornati al catalogo, la riga non ha più la miniatura
+      expect(find.text('Esche'), findsOneWidget);
+      expect(find.byTooltip('Foto di Minnow 7cm'), findsNothing);
+    });
+
+    testWidgets('uscendo dal modulo con modifiche si chiede conferma', (tester) async {
+      await apri(tester, const EscheScreen());
+
+      await scegliDalMenu(tester, 'Cucchiaino #2', 'Modifica');
+      await tester.enterText(find.widgetWithText(TextField, 'Nome'), 'Cucchiaino #3');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Uscire senza salvare?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Esci'));
+      await tester.pumpAndSettle();
+      expect(find.text('Esche'), findsOneWidget);
+      expect(catalogo.esche.map((e) => e.nome), contains('Cucchiaino #2'));
     });
   });
 

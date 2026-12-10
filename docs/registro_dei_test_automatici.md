@@ -211,11 +211,11 @@ Verifica la memoria delle scelte dell'interfaccia (`MemoriaUi`, in RAM): senza s
 
 Verifica le impostazioni delle tessere della mappa: entrambi gli sfondi (OpenStreetMap e OpenTopoMap) tengono in memoria più tessere fuori dallo schermo di quelle predefinite di flutter_map, e le tessere salvate nella cache si usano per 30 giorni.
 
-## 27. `test/cataloghi_screen_test.dart` (7 test)
+## 27. `test/cataloghi_screen_test.dart` (10 test)
 
 Verifica le schermate dei cataloghi con un `CatalogoRepository` finto in memoria e dati di fantasia:
 
-* **Esche:** ogni esca mostra in quante pescate è usata; per un'esca usata il menu propone *Nascondi* e non *Elimina*; un'esca nascosta passa sotto *Nascoste* con la sua nota e torna tra le altre con *Mostra nei moduli*; un'esca mai usata si elimina dopo la conferma; una nuova esca con il nome di una esistente (con maiuscole e spazi diversi) non viene creata e compare l'avviso.
+* **Esche:** ogni esca mostra in quante pescate è usata; per un'esca usata il menu propone *Nascondi* e non *Elimina*; un'esca nascosta passa sotto *Nascoste* con la sua nota e torna tra le altre con *Mostra nei moduli*; un'esca mai usata si elimina dopo la conferma; una nuova esca con il nome di una esistente (con maiuscole e spazi diversi) non viene creata e compare l'avviso; la riga di un'esca con foto mostra la miniatura, quella senza foto un'icona; nel modulo dell'esca (con i pulsanti *Dalla galleria* e *Scatta*) si cambiano descrizione e foto e il salvataggio le passa al repository, lasciando l'esca attiva; uscendo dal modulo con modifiche non salvate si chiede conferma e l'esca resta com'era.
 * **Modulo della condizione:** un valore mai usato si può togliere, uno usato ha solo l'interruttore per disattivarlo e mostra in quante pescate compare; le condizioni diverse dal Meteo non hanno il pulsante dell'icona; aggiunti un valore e un ambiente, il salvataggio passa al repository i valori nell'ordine e gli ambienti, e il modulo si chiude; nel Meteo il nome non si modifica e non c'è il pulsante per eliminarlo, mentre l'icona di un valore si cambia dalla griglia e viene salvata; un valore senza nome blocca il salvataggio con l'elenco dei problemi.
 
 ## 28. `test/vento_test.dart` (14 test)
