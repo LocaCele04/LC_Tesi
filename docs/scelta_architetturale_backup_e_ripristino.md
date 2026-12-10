@@ -2,7 +2,7 @@
 
 ## 1. Contesto e problema
 
-Tutti i dati di *Diario di Pesca* stanno solo sul telefono: il database SQLite e, quando ci saranno, i file delle foto. Un telefono perso, rotto o sostituito vuol dire perdere anni di pescate. Serve quindi un **backup** che l'utente possa conservare fuori dal telefono e un **ripristino** che rimetta tutto com'era, anche su un altro telefono (REQ-FUN-14, REQ-FUN-15).
+Tutti i dati di *Diario di Pesca* stanno solo sul telefono: il database SQLite e i file delle foto. Un telefono perso, rotto o sostituito vuol dire perdere anni di pescate. Serve quindi un **backup** che l'utente possa conservare fuori dal telefono e un **ripristino** che rimetta tutto com'era, anche su un altro telefono (REQ-FUN-14, REQ-FUN-15).
 
 Il meccanismo deve:
 
@@ -47,7 +47,7 @@ Un archivio ZIP chiamato con data e ora (es. `diario_pesca_backup_2026-11-24_105
 
 * `manifesto.json`: `formato` (`diario-pesca-backup`), `versioneFormato` (oggi 1), `creatoIl`, `versioneSchema`;
 * `diario_pesca.db`: la copia del database;
-* `foto/…`: i file delle foto, con lo stesso percorso relativo alla cartella delle foto che il database registra (REQ-DES-03), così che dopo il ripristino i riferimenti tornino validi. La cartella si riempirà con il `FotoService`; oggi il backup non contiene foto.
+* `foto/…`: i file delle foto, con lo stesso percorso relativo alla cartella delle foto che il database registra (REQ-DES-03), così che dopo il ripristino i riferimenti tornino validi. Contiene sia le foto (ridotte a 1600 px, qualche centinaio di KB ciascuna) sia le anteprime. L'archivio viene costruito in memoria: con molte centinaia di foto il backup richiede parecchia memoria, un limite noto da rivedere se diventasse un problema.
 
 Il manifesto distingue due versioni diverse: `versioneFormato` riguarda la struttura dell'archivio (cambierebbe, per esempio, aggiungendo un file), `versioneSchema` quella del database (cambia a ogni migrazione).
 

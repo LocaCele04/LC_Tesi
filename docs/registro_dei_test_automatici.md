@@ -1,6 +1,6 @@
 # Registro dei Test Automatici
 
-La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot.
+La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca.
 
 ## 1. `test/database_integrita_test.dart` (21 test)
 
@@ -48,7 +48,7 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 
 * **Spot obbligatorio:** verifica che una nuova pescata senza spot (o con nome vuoto) venga rifiutata e che non si possa togliere lo spot a una pescata esistente; verifica poi che, eliminando lo spot, la pescata resti nello storico con spot nullo (`ON DELETE SET NULL`) e sia ancora modificabile.
 
-* **Catture Memorabili e Dettaglio Completo:** verifica il salvataggio e il filtraggio delle catture con caratteristiche e foto, il cambio di specie in modifica, il blocco dell'associazione di caratteristiche appartenenti a una specie diversa, la creazione al volo di esche e caratteristiche nella stessa transazione della pescata (tramite `CatalogoRepository`) e la ricostruzione dell'intero aggregato `Pescata` tramite `getPescataCompleta`.
+* **Catture Memorabili e Dettaglio Completo:** verifica il salvataggio e il filtraggio delle catture con caratteristiche e foto, il cambio di specie in modifica, il blocco dell'associazione di caratteristiche appartenenti a una specie diversa, la creazione al volo di esche e caratteristiche nella stessa transazione della pescata (tramite `CatalogoRepository`) e la ricostruzione dell'intero aggregato `Pescata` tramite `getPescataCompleta`; le pescate in cui è usata un'esca (per la scheda dell'esca; dopo l'aggiornamento della pescata resta solo l'esca rimasta), le pescate con foto proprie (per l'icona nell'elenco) e l'insieme di tutti i file usati da foto e anteprime di pescate, catture ed esche (per la pulizia all'avvio).
 
 * **Riepiloghi Specie e Dettagli:** testa il salvataggio e l'aggiornamento dei riepiloghi con i dettagli per caratteristica attraverso `salvaPescata`, il rifiuto di un dettaglio superiore al totale, di una caratteristica di un'altra specie e della stessa specie ripetuta nella pescata, l'assenza di dati parziali dopo una transazione fallita e la rimozione dei riepiloghi; la creazione, nella stessa transazione, di una specie scritta al momento e il riuso di una esistente scritta con maiuscole e spazi diversi.
 
@@ -110,22 +110,19 @@ Questa suite verifica lo stato degli spot gestito con Riverpod (`lib/ui/state/sp
 * **Lettura:** verifica che l'elenco degli spot si carichi in ordine alfabetico e che ambienti e categorie siano disponibili; che, se il repository non riesce a leggere, lo stato sia un errore senza nuovi tentativi automatici e che invalidare il provider (pulsante *Riprova*) rilegga il database.
 * **Scrittura:** verifica che salvare uno spot aggiorni da solo sia l'elenco sia il dettaglio già osservati (coordinate e lunghezza calcolata); che rinominare ed eliminare uno spot aggiornino l'elenco; che un errore di salvataggio (ambiente inesistente) arrivi a chi salva lasciando l'elenco com'era.
 
-## 10. `test/elenco_spot_screen_test.dart` (3 test)
+## 10. `test/home_screen_test.dart` (3 test)
 
-Questa suite verifica la schermata `ElencoSpotScreen` senza database: il provider dell'elenco viene sostituito con uno finto che restituisce dati preparati nel test.
+Questa suite sostituisce quella dell'elenco degli spot, tolto insieme alla sezione Spot della barra in basso (gli spot si cercano dalla mappa e si consultano nella loro scheda). Verifica la sezione da aprire all'avvio: quella salvata per nome; la posizione numerica salvata dalle versioni con tre sezioni (2, la Mappa, resta la Mappa; 1, la vecchia sezione Spot, riparte dalle Pescate); nessun valore o un valore sconosciuto riparte dalle Pescate.
 
-* verifica che la schermata mostri gli spot con ambiente, categoria e l'icona degli spot battuti;
-* che durante il caricamento compaia l'indicatore e, a dati arrivati, il messaggio per l'elenco vuoto;
-* che in caso di errore compaiano il messaggio e il pulsante *Riprova*, e che premerlo ricarichi i dati e li mostri.
-
-## 11. `test/modulo_pescata_test.dart` (10 test)
+## 11. `test/modulo_pescata_test.dart` (12 test)
 
 Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNotifier` e `BozzaPescata`) senza interfaccia, sul database in memoria e con una data di "oggi" fissa (`orologioProvider`).
 
 * **Controlli:** verifica che la bozza parta dalla data di oggi e che senza spot e fascia oraria non si possa salvare; che vengano segnalati, con messaggi per l'utente, la data futura, la temperatura dell'acqua fuori intervallo, la riga di catture senza specie o senza totale, la caratteristica che supera il totale e la specie ripetuta (anche con maiuscole diverse); che, corretti i dati, la bozza sia valida e accetti la virgola decimale.
 * **Compilazione:** verifica che le condizioni proposte dipendano dall'ambiente dello spot (tutte per il torrente, solo il meteo per il lago), che toccare di nuovo un valore lo tolga e che passare a uno spot di un altro ambiente tolga i valori scelti; che un'esca nuova con il nome di una esistente (maiuscole e spazi diversi) selezioni quella e che la stessa esca nuova non si duplichi; che cambiare la specie di una riga ne tolga le caratteristiche; che una specie scritta al momento scelga quella del catalogo o una già scritta (senza duplicarla), resti in sospeso finché una riga la usa, venga segnalata da `specieScartata` solo quando togliere o cambiare la riga la scarterebbe, e non entri nel catalogo prima del salvataggio.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato, che una riga di catture vuota (o riportata a zero) non conti come modifica mentre fascia oraria e totali sì, e che lo spot già scelto all'apertura (pescata aperta dalla mappa) non sia una modifica dell'utente, a differenza del cambio di spot.
-* **Salvataggio:** verifica che il salvataggio registri la pescata completa (spot, data, fascia, temperatura, note ripulite, valore della condizione, esca esistente ed esca nuova, riepiloghi con dettagli) e che subito dopo l'elenco delle pescate, lo stato *battuto* dello spot e il catalogo delle esche risultino aggiornati; che una specie nuova entri nel catalogo (e nel provider delle specie) solo salvando la pescata.
+* **Foto:** verifica che aggiungere e togliere foto cambi la bozza e conti come modifica (togliendole tutte il modulo torna non modificato); che le foto si salvino con la pescata, con percorsi relativi di foto e anteprima, e che riaprendo la pescata siano nella bozza senza risultare una modifica.
+* **Salvataggio:** verifica che il salvataggio registri la pescata completa (spot, data, fascia, temperatura, note ripulite, valore della condizione, esca esistente ed esca nuova con la sua descrizione, riepiloghi con dettagli) e che subito dopo l'elenco delle pescate, lo stato *battuto* dello spot e il catalogo delle esche risultino aggiornati; che una specie nuova entri nel catalogo (e nel provider delle specie) solo salvando la pescata.
 
 ## 12. `test/registra_pescata_screen_test.dart` (3 test)
 
@@ -133,7 +130,7 @@ Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot,
 
 * salvando il modulo vuoto il pulsante smette di mostrare il salvataggio in corso e compare il dialogo con i problemi (spot e fascia oraria mancanti);
 * scegliere una fascia oraria la evidenzia, selezionare un'esca aggiorna il conteggio delle selezionate e aggiungere una specie con il suo totale aggiorna il totale della pescata;
-* un'esca nuova compare selezionata e segnata come *nuova*; toglierla apre la richiesta di conferma (annullando resta, confermando viene scartata), mentre un'esca del catalogo si toglie senza domande.
+* *Nuova esca* apre il modulo completo dell'esca (con le foto e l'avviso che l'esca entra nel catalogo solo salvando la pescata); l'esca nuova compare selezionata e segnata come *nuova*; toglierla apre la richiesta di conferma (annullando resta, confermando viene scartata), mentre un'esca del catalogo si toglie senza domande.
 
 ## 13. `test/modulo_spot_test.dart` (9 test)
 
@@ -163,7 +160,7 @@ Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo 
 
 Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate, totali e meteo mancante preparati nel test):
 
-* le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora), totale delle catture e l'icona del meteo da scaricare solo dove serve;
+* le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora) e l'icona delle foto solo per le pescate che ne hanno, totale delle catture e l'icona del meteo da scaricare solo dove serve;
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * senza pescate compare l'invito a registrarne una.
 
@@ -214,11 +211,11 @@ Verifica la memoria delle scelte dell'interfaccia (`MemoriaUi`, in RAM): senza s
 
 Verifica le impostazioni delle tessere della mappa: entrambi gli sfondi (OpenStreetMap e OpenTopoMap) tengono in memoria più tessere fuori dallo schermo di quelle predefinite di flutter_map, e le tessere salvate nella cache si usano per 30 giorni.
 
-## 27. `test/cataloghi_screen_test.dart` (7 test)
+## 27. `test/cataloghi_screen_test.dart` (10 test)
 
 Verifica le schermate dei cataloghi con un `CatalogoRepository` finto in memoria e dati di fantasia:
 
-* **Esche:** ogni esca mostra in quante pescate è usata; per un'esca usata il menu propone *Nascondi* e non *Elimina*; un'esca nascosta passa sotto *Nascoste* con la sua nota e torna tra le altre con *Mostra nei moduli*; un'esca mai usata si elimina dopo la conferma; una nuova esca con il nome di una esistente (con maiuscole e spazi diversi) non viene creata e compare l'avviso.
+* **Esche:** ogni esca mostra in quante pescate è usata; per un'esca usata il menu propone *Nascondi* e non *Elimina*; un'esca nascosta passa sotto *Nascoste* con la sua nota e torna tra le altre con *Mostra nei moduli*; un'esca mai usata si elimina dopo la conferma; una nuova esca con il nome di una esistente (con maiuscole e spazi diversi) non viene creata e compare l'avviso; la riga di un'esca con foto mostra la miniatura, quella senza foto un'icona; nel modulo dell'esca (con i pulsanti *Dalla galleria* e *Scatta*) si cambiano descrizione e foto e il salvataggio le passa al repository, lasciando l'esca attiva; uscendo dal modulo con modifiche non salvate si chiede conferma e l'esca resta com'era.
 * **Modulo della condizione:** un valore mai usato si può togliere, uno usato ha solo l'interruttore per disattivarlo e mostra in quante pescate compare; le condizioni diverse dal Meteo non hanno il pulsante dell'icona; aggiunti un valore e un ambiente, il salvataggio passa al repository i valori nell'ordine e gli ambienti, e il modulo si chiude; nel Meteo il nome non si modifica e non c'è il pulsante per eliminarlo, mentre l'icona di un valore si cambia dalla griglia e viene salvata; un valore senza nome blocca il salvataggio con l'elenco dei problemi.
 
 ## 28. `test/vento_test.dart` (14 test)
@@ -231,6 +228,31 @@ Verifica i calcoli sul vento, con coordinate di fantasia e orari confrontati in 
 * **Tempo nel periodo:** vince il codice più frequente e non il più intenso (tre ore serene e una di temporale danno sereno); a parità vince il più intenso; contano solo le ore del periodo; senza codici non c'è risultato.
 * **Pressione:** media nelle ore della pescata e variazione rispetto alle stesse ore del giorno prima (un calo di 6 hPa è *in calo*); senza le ore del giorno prima non c'è variazione; sotto i 3 hPa è *stabile*.
 
-## 29. `test/scelta_spot_test.dart` (2 test)
+## 29. `test/scelta_spot_test.dart` (3 test)
 
-Verifica il pannello per scegliere lo spot della pescata, con 301 spot di fantasia: costruisce solo le righe visibili (meno di 40, non 301) e segna lo spot già scelto; la ricerca trova per nome, categoria o ambiente, dice quando non trova niente, e toccando uno spot lo restituisce.
+Verifica il pannello per scegliere lo spot della pescata, con 301 spot di fantasia: costruisce solo le righe visibili (meno di 40, non 301) e segna lo spot già scelto; la ricerca trova per nome, categoria o ambiente, dice quando non trova niente, e toccando uno spot lo restituisce. I risultati sono in ordine di pertinenza: prima gli spot il cui nome inizia con il testo cercato, poi quelli che lo contengono nel nome, poi quelli della categoria e infine quelli dell'ambiente ("gio" propone "Giongo" prima degli spot della categoria "Val Taleggio"); maiuscole e spazi ai lati non contano.
+
+## 30. `test/foto_service_test.dart` (6 test)
+
+Verifica `FotoService` e `ArchivioFoto` su file veri in una cartella temporanea, con una galleria e una fotocamera finte (nessuna foto reale):
+
+* **Acquisizione:** le foto della galleria vengono copiate nella cartella con un nome unico (data, ora e quattro caratteri), percorsi relativi e anteprima in `anteprime/`, e i file temporanei non restano; lo scatto annullato o la galleria chiusa non producono foto; se l'anteprima non si crea si usa una copia della foto.
+* **Pulizia:** `eliminaOrfane` toglie solo foto e anteprime che il database non usa e non fa nulla se la cartella non esiste ancora.
+* **ArchivioFoto:** cancella i file dai percorsi relativi alla cartella e ignora quelli che non esistono.
+
+## 31. `test/scheda_spot_test.dart` (10 test)
+
+Verifica la scheda dello spot senza database (spot, pescate e catture di fantasia preparati nel test):
+
+* **Riepilogo:** conta le pescate, le giornate diverse (alba e sera dello stesso giorno sono una giornata), l'ultima giornata e le catture (le giornate compaiono solo se sono meno delle pescate); uno spot mai pescato non ha ultima giornata. Le pescate dello spot vengono dall'elenco, nello stesso ordine, e uno spot senza pescate ne ha zero.
+* **Schermata:** mostra nome, categoria e ambiente, voto, difficoltà, accessibilità, lunghezza, punti complicati e note, senza campi da compilare, con *Modifica* e *Registra pescata qui*; mostra il riepilogo in cima, prima delle informazioni, su righe separate, ognuna con la sua etichetta (*Pescate*, *Ultima giornata*, *Catture in tutto*), così il totale delle catture non sembra quello dell'ultima giornata; elenca solo le pescate di quello spot con le loro catture e, toccandone una, apre la sua scheda; per uno spot senza voto, difficoltà né punti mostra *Senza voto*, *Non indicata* e l'avviso sul meteo; uno spot che non esiste più lo dice e non offre i pulsanti.
+* **Mappa del tratto:** la richiesta di mostrare uno spot sulla mappa resta finché la mappa non la esegue; la piccola mappa compare solo per gli spot con almeno un punto (senza scaricare tessere durante i test) e, toccandola, la scheda si chiude tornando alla schermata principale con la richiesta di mostrare lo spot.
+* **Collegamenti:** dagli spot filtrati dei Cataloghi (spot di una categoria o di un ambiente) toccando uno spot si apre la sua scheda, non più la modifica.
+
+## 32. `test/mappa_screen_test.dart` (3 test)
+
+Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli*, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa.
+
+## 33. `test/scheda_esca_test.dart` (5 test)
+
+Verifica la scheda dell'esca senza database, con esche e pescate di fantasia: mostra nome, foto (senza la ✕), riepilogo (*Pescate* con le giornate, *Ultima giornata*), descrizione ed elenco delle pescate con spot e fascia (anche per uno spot eliminato), senza campi da compilare e con *Modifica*; toccando una pescata si apre la sua scheda; un'esca nascosta e mai usata lo dice e non ha l'elenco; un'esca che non esiste più lo dice; dal catalogo delle esche, toccando una riga si apre la scheda.

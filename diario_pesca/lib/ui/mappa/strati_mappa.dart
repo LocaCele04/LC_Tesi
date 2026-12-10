@@ -141,8 +141,9 @@ Marker segnaPosizione(Coordinata posizione) => Marker(
     );
 
 /// Inquadratura iniziale: tutti i [punti] se ce ne sono almeno due
-/// diversi, altrimenti il punto o il centro predefinito.
-({CameraFit? adatta, LatLng centro, double zoom}) inquadratura(List<Coordinata> punti) {
+/// diversi (con [margine] pixel attorno), altrimenti il punto o il centro
+/// predefinito.
+({CameraFit? adatta, LatLng centro, double zoom}) inquadratura(List<Coordinata> punti, {double margine = 48}) {
   if (punti.isEmpty) return (adatta: null, centro: centroPredefinito, zoom: zoomPredefinito);
   final primo = latLng(punti.first);
   final tuttiUguali = punti.every(
@@ -152,7 +153,7 @@ Marker segnaPosizione(Coordinata posizione) => Marker(
   return (
     adatta: CameraFit.coordinates(
       coordinates: [for (final p in punti) latLng(p)],
-      padding: const EdgeInsets.all(48),
+      padding: EdgeInsets.all(margine),
       maxZoom: 16,
     ),
     centro: primo,

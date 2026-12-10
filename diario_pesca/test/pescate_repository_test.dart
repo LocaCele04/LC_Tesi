@@ -165,6 +165,10 @@ void main() {
         ),
       );
 
+      // Scheda dell'esca: dopo l'aggiornamento resta solo la prima
+      expect(await pescateRepo.getIdPescateConEsca(esca1.id!), {salvata.id});
+      expect(await pescateRepo.getIdPescateConEsca(esca2.id!), isEmpty);
+
       // Rilettura: valori nell'ordine delle condizioni (Livello, Trasparenza, Fondo, Meteo)
       final completa = await pescateRepo.getPescataCompleta(salvata.id!);
       expect(
@@ -497,6 +501,20 @@ void main() {
         completa.riepiloghiSpecie.first.dettagli.single.caratteristica.nome,
         'Pinna bianca',
       );
+
+      // Icona nell'elenco: solo la pescata ha foto sue (l'esca e la
+      // cattura non contano).
+      expect(await pescateRepo.getPescateConFoto(), {pescata.id});
+      // Pulizia all'avvio: tutti i file usati, foto e anteprime di
+      // pescata, esca e cattura.
+      expect(await pescateRepo.getPercorsiFoto(), {
+        '/img/pescata.jpg',
+        '/img/thumb_pescata.jpg',
+        '/img/esca_jerk.jpg',
+        '/img/thumb_esca_jerk.jpg',
+        '/img/cattura.jpg',
+        '/img/thumb_cattura.jpg',
+      });
     });
 
     test('salvaCatturaMemorabile blocca caratteristiche appartenenti a specie diversa', () async {

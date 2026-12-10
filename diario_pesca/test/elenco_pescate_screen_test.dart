@@ -21,6 +21,7 @@ Widget _app(
   Map<int, int> totali = const {},
   Set<int> senzaMeteo = const {},
   Map<int, List<String>> icone = const {},
+  Set<int> conFoto = const {},
 }) =>
     ProviderScope(
       overrides: [
@@ -28,6 +29,7 @@ Widget _app(
         totaliCattureProvider.overrideWith((ref) async => totali),
         pescateSenzaMeteoProvider.overrideWith((ref) async => senzaMeteo),
         iconeCondizioniProvider.overrideWith((ref) async => icone),
+        pescateConFotoProvider.overrideWith((ref) async => conFoto),
       ],
       retry: (tentativo, errore) => null,
       child: const MaterialApp(home: ElencoPescateScreen()),
@@ -48,6 +50,7 @@ void main() {
           3: ['sole', 'nome_sconosciuto'],
           2: ['pioggia'],
         },
+        conFoto: {2},
       ));
       await tester.pumpAndSettle();
 
@@ -66,6 +69,8 @@ void main() {
       // Le icone delle condizioni osservate; un nome sconosciuto si ignora.
       expect(find.byIcon(Icons.wb_sunny_outlined), findsOneWidget);
       expect(find.byIcon(Icons.umbrella), findsOneWidget);
+      // Solo la pescata del 7/11 ha delle foto
+      expect(find.byTooltip('Con foto'), findsOneWidget);
     });
 
     testWidgets('le pescate dello stesso giorno stanno insieme, in ordine di fascia', (tester) async {

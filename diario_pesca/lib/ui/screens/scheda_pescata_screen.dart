@@ -13,11 +13,14 @@ import '../state/pescate_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/etichette.dart';
+import '../widgets/foto_widgets.dart';
 import '../widgets/icone.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
 import 'elenco_pescate_screen.dart';
+import 'cataloghi/scheda_esca_screen.dart';
 import 'registra_pescata_screen.dart';
+import 'scheda_spot_screen.dart';
 
 /// Scheda di una pescata: spot, data e fascia, catture per specie con le
 /// caratteristiche, condizioni, temperature, esche, meteo e note. Dalla
@@ -110,7 +113,7 @@ class _Contenuto extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Text(pescata.spotNome ?? 'Spot eliminato', style: testo.headlineSmall),
+        _NomeSpot(nome: pescata.spotNome),
         const SizedBox(height: 4),
         Text(
           '${formattaData(pescata.data)} · ${etichettaFascia(pescata.fasciaOraria)}',
@@ -161,7 +164,18 @@ class _Contenuto extends ConsumerWidget {
           Wrap(
             spacing: 8,
             runSpacing: 4,
-            children: [for (final e in pescata.esche) Chip(label: Text(e.nome))],
+            // Toccando un'esca si apre la sua scheda.
+            children: [
+              for (final e in pescata.esche)
+                ActionChip(
+                  label: Text(e.nome),
+                  onPressed: e.id == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => SchedaEscaScreen(id: e.id!)),
+                          ),
+                ),
+            ],
           ),
         ],
         // Dati scaricati: distinti dalla condizione "Meteo" scelta dal pescatore.
@@ -183,7 +197,42 @@ class _Contenuto extends ConsumerWidget {
           const _Titolo('Note'),
           Text(pescata.note!),
         ],
+        if (pescata.foto.isNotEmpty) ...[
+          const _Titolo('Foto'),
+          AnteprimeFoto(foto: pescata.foto),
+        ],
       ],
+    );
+  }
+}
+
+/// Nome dello spot in cima alla scheda: toccandolo si apre la scheda dello
+/// spot. Uno spot eliminato non si apre.
+class _NomeSpot extends StatelessWidget {
+  const _NomeSpot({required this.nome});
+
+  final String? nome;
+
+  @override
+  Widget build(BuildContext context) {
+    final stile = Theme.of(context).textTheme.headlineSmall;
+    final nome = this.nome;
+    if (nome == null) return Text('Spot eliminato', style: stile);
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
+      ),
+      child: Row(
+        children: [
+          Flexible(child: Text(nome, style: stile)),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Apri la scheda dello spot',
+            child: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }

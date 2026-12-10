@@ -77,8 +77,8 @@ class BackupService {
 
   final DatabaseHelper dbHelper;
 
-  /// Cartella delle foto dell'app, `null` finché le foto non sono gestite
-  /// (arriverà con `FotoService`).
+  /// Cartella delle foto dell'app (vedi `FotoService`); `null` se non ci
+  /// sono foto da salvare, come in molti test.
   final Future<Directory?> Function() cartellaFoto;
 
   final DateTime Function() orologio;

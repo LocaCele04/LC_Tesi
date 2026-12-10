@@ -9,7 +9,7 @@ import '../../state/dipendenze.dart';
 import '../../state/spot_state.dart';
 import '../../widgets/dialoghi.dart';
 import '../../widgets/vista_asincrona.dart';
-import '../modulo_spot_screen.dart';
+import '../scheda_spot_screen.dart';
 import 'comuni_cataloghi.dart';
 
 String _spot(int n) => switch (n) {
@@ -415,7 +415,7 @@ class _NuovoAmbienteState extends State<_NuovoAmbiente> {
 }
 
 /// Spot di una categoria o di un ambiente ([filtro]); toccando uno spot si
-/// apre il suo modulo. Osserva l'elenco degli spot, quindi dopo una
+/// apre la sua scheda. Osserva l'elenco degli spot, quindi dopo una
 /// modifica (anche di categoria o ambiente) si aggiorna da solo.
 class SpotFiltratiScreen extends ConsumerWidget {
   const SpotFiltratiScreen({super.key, required this.titolo, required this.filtro});
@@ -446,7 +446,7 @@ class SpotFiltratiScreen extends ConsumerWidget {
                     ? const Tooltip(message: 'Battuto', child: Icon(Icons.check_circle_outline))
                     : null,
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => ModificaSpotScreen(nome: s.nome)),
+                  MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: s.nome)),
                 ),
               );
             },
