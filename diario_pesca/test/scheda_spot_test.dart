@@ -6,6 +6,7 @@ import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/screens/scheda_pescata_screen.dart';
 import 'package:diario_pesca/ui/mappa/mappa_del_tratto.dart';
+import 'package:diario_pesca/ui/screens/cataloghi/territorio_cataloghi_screen.dart';
 import 'package:diario_pesca/ui/screens/scheda_spot_screen.dart';
 import 'package:diario_pesca/ui/state/mappa_state.dart';
 import 'package:diario_pesca/ui/state/pescate_state.dart';
@@ -14,6 +15,12 @@ import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Elenco finto degli spot: niente database.
+class _SpotFinti extends ElencoSpotNotifier {
+  @override
+  Future<List<Spot>> build() async => const [_valbrina];
+}
 
 /// Elenco finto delle pescate: niente database.
 class _PescateFinte extends ElencoPescateNotifier {
@@ -58,6 +65,7 @@ Widget _app({Spot? spot = _valbrina, List<Pescata>? pescate, Widget? home}) => P
         dettaglioPescataProvider.overrideWith((ref, id) => Completer<Pescata?>().future),
         // Nessuna tessera scaricata durante i test
         tessereAttiveProvider.overrideWithValue(false),
+        elencoSpotProvider.overrideWith(_SpotFinti.new),
       ],
       retry: (tentativo, errore) => null,
       child: MaterialApp(home: home ?? const SchedaSpotScreen(nome: 'Valbrina')),
@@ -209,6 +217,18 @@ void main() {
       expect(find.byType(SchedaSpotScreen), findsNothing);
       final container = ProviderScope.containerOf(tester.element(find.text('Apri la scheda')));
       expect(container.read(spotDaMostrareProvider), 'Valbrina');
+    });
+
+    testWidgets('dagli spot filtrati dei Cataloghi si apre la scheda, non la modifica', (tester) async {
+      await tester.pumpWidget(_app(
+        home: SpotFiltratiScreen(titolo: 'Valle', filtro: (s) => s.categoriaNome == 'Valle'),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Valbrina'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SchedaSpotScreen), findsOneWidget);
+      expect(find.text('Le tue pescate qui'), findsOneWidget);
     });
 
     testWidgets('uno spot che non esiste più lo dice', (tester) async {

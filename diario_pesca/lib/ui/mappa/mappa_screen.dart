@@ -12,6 +12,7 @@ import '../../models/territorio/spot.dart';
 import '../../services/posizione_service.dart';
 import '../screens/modulo_spot_screen.dart';
 import '../screens/registra_pescata_screen.dart';
+import '../screens/scheda_spot_screen.dart';
 import '../state/dipendenze.dart';
 import '../state/mappa_state.dart';
 import '../state/memoria_ui.dart';
@@ -612,6 +613,16 @@ class _SchedaSpot extends StatelessWidget {
                   },
                   icon: const Icon(Icons.add),
                   label: const Text('Registra pescata qui'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    navigatore.pop();
+                    navigatore.push(MaterialPageRoute<void>(
+                      builder: (_) => SchedaSpotScreen(nome: spot.nome),
+                    ));
+                  },
+                  icon: const Icon(Icons.info_outline),
+                  label: const Text('Dettagli'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () {
