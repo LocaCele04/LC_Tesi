@@ -12,16 +12,43 @@ import 'colori_mappa.dart';
 /// d'uso di OpenStreetMap.
 const _pacchettoApp = 'com.example.diario_pesca';
 
-/// Centro della mappa quando non c'è ancora nessuno spot (valli bergamasche).
-final centroPredefinito = LatLng(45.85, 9.72);
-const zoomPredefinito = 10.0;
+/// Centro della mappa quando non c'è ancora nessuno spot: una vista
+/// neutra del Nord Italia, da cui l'utente si sposta sulla sua zona.
+final centroPredefinito = LatLng(45.4, 10.0);
+const zoomPredefinito = 7.0;
 const zoomMassimo = 19.0;
 
 LatLng latLng(Coordinata c) => LatLng(c.latitudine, c.longitudine);
 
-/// Tessere della mappa di sfondo. Le tessere scaricate restano in una cache
-/// sul telefono (cache integrata di flutter_map, attiva di default): le
-/// zone già viste si vedono anche senza rete.
+/// Per quanto tempo una tessera salvata si usa senza riscaricarla. Senza
+/// questa impostazione vale la durata indicata dal server, spesso pochi
+/// giorni; strade e sentieri cambiano di rado, e una mappa di qualche
+/// settimana fa va benissimo. Usare più a lungo le tessere salvate alleggerisce
+/// anche i server gratuiti, come chiede la loro politica d'uso.
+const durataTessere = Duration(days: 30);
+
+/// Tessere già caricate tenute in memoria fuori dallo schermo (anelli di
+/// tessere intorno alla vista; flutter_map ne tiene 2). Tornando su una zona
+/// appena lasciata riappare subito, senza riscaricare nulla. Non si caricano
+/// invece tessere in anticipo: moltiplicherebbe i download dai server.
+const tessereTenute = 4;
+
+/// Colore della mappa mentre le tessere caricano: un tono chiaro come i
+/// terreni di OpenStreetMap, invece del grigio dei quadrati vuoti.
+const coloreAttesaTessere = Color(0xFFF2EFE9);
+
+/// Configura la cache delle tessere: va chiamata una volta, in `main`,
+/// prima che si apra una mappa. flutter_map usa sempre la stessa cache
+/// (creata alla prima richiesta), quindi la configurazione vale per tutte
+/// le mappe dell'app. La cache sta nella cartella di cache del telefono,
+/// fino a 1 GB; Android può svuotarla se lo spazio scarseggia.
+void configuraCacheTessere() {
+  BuiltInMapCachingProvider.getOrCreateInstance(overrideFreshAge: durataTessere);
+}
+
+/// Tessere della mappa di sfondo. Le tessere scaricate restano nella cache
+/// sul telefono (vedi [configuraCacheTessere]): le zone già viste si
+/// caricano subito e si vedono anche senza rete.
 Widget stratoSfondo(Sfondo sfondo) => switch (sfondo) {
       Sfondo.topografica => TileLayer(
           urlTemplate: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
@@ -29,12 +56,14 @@ Widget stratoSfondo(Sfondo sfondo) => switch (sfondo) {
           userAgentPackageName: _pacchettoApp,
           maxNativeZoom: 17,
           maxZoom: zoomMassimo,
+          keepBuffer: tessereTenute,
         ),
       Sfondo.stradale => TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: _pacchettoApp,
           maxNativeZoom: 19,
           maxZoom: zoomMassimo,
+          keepBuffer: tessereTenute,
         ),
     };
 
@@ -112,8 +141,9 @@ Marker segnaPosizione(Coordinata posizione) => Marker(
     );
 
 /// Inquadratura iniziale: tutti i [punti] se ce ne sono almeno due
-/// diversi, altrimenti il punto o il centro predefinito.
-({CameraFit? adatta, LatLng centro, double zoom}) inquadratura(List<Coordinata> punti) {
+/// diversi (con [margine] pixel attorno), altrimenti il punto o il centro
+/// predefinito.
+({CameraFit? adatta, LatLng centro, double zoom}) inquadratura(List<Coordinata> punti, {double margine = 48}) {
   if (punti.isEmpty) return (adatta: null, centro: centroPredefinito, zoom: zoomPredefinito);
   final primo = latLng(punti.first);
   final tuttiUguali = punti.every(
@@ -123,7 +153,7 @@ Marker segnaPosizione(Coordinata posizione) => Marker(
   return (
     adatta: CameraFit.coordinates(
       coordinates: [for (final p in punti) latLng(p)],
-      padding: const EdgeInsets.all(48),
+      padding: EdgeInsets.all(margine),
       maxZoom: 16,
     ),
     centro: primo,

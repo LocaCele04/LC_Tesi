@@ -44,8 +44,8 @@ void main() {
         ambiente: 'Torrente',
         categoriaNome: 'Valle',
         coordinate: [
-          Coordinata(ordine: 0, latitudine: 45.7612, longitudine: 9.6401),
-          Coordinata(ordine: 1, latitudine: 45.7650, longitudine: 9.6450),
+          Coordinata(ordine: 0, latitudine: 44.2612, longitudine: 8.1401),
+          Coordinata(ordine: 1, latitudine: 44.2650, longitudine: 8.1450),
         ],
       ),
     );
@@ -87,8 +87,8 @@ void main() {
       expect(url.path, '/v1/forecast');
       // Modello scelto da Open-Meteo (ICON-D2 a 2 km sulle Alpi)
       expect(url.queryParameters.containsKey('models'), isFalse);
-      expect(url.queryParameters['latitude'], '45.7612');
-      expect(url.queryParameters['longitude'], '9.6401');
+      expect(url.queryParameters['latitude'], '44.2612');
+      expect(url.queryParameters['longitude'], '8.1401');
       // 30 giorni prima e il giorno stesso, più un giorno di margine per lato
       expect(url.queryParameters['start_date'], '2025-12-10');
       expect(url.queryParameters['end_date'], '2026-01-11');
@@ -96,10 +96,12 @@ void main() {
       expect(url.queryParameters['timeformat'], 'unixtime');
       expect(url.queryParameters['daily'], contains('precipitation_sum'));
       expect(url.queryParameters['hourly'], contains('pressure_msl'));
+      expect(url.queryParameters['daily'], contains('weather_code'));
+      expect(url.queryParameters['hourly'], contains('weather_code'));
 
       final meteo = await meteoRepo.getMeteoPescata(pescata.id!);
       expect(meteo.stato, StatoMeteo.scaricato);
-      expect(meteo.cella?.latitudine, 45.75);
+      expect(meteo.cella?.latitudine, 44.25);
       expect(meteo.cella?.elevazione, 820);
       expect(meteo.giorni.length, 31);
       expect(meteo.giorni.first.data, DateTime(2025, 12, 11));
@@ -107,6 +109,8 @@ void main() {
       expect(meteo.giorni.first.pioggiaMm, 1);
       expect(meteo.giorni.first.pressioneMedia, 1015);
       expect(meteo.giorni.first.direzioneVento, 180);
+      expect(meteo.giorni.first.codiceMeteo, 61);
+      expect(meteo.ore.first.codiceMeteo, 3);
       expect(meteo.ore.length, MeteoRepository.oreRichieste(data).length);
       // Nell'archivio orario si salvano solo le ore che servono
       expect(await db.query('MeteoOrario'), hasLength(meteo.ore.length));
@@ -133,7 +137,7 @@ void main() {
           nome: 'Valbrina alta',
           ambiente: 'Torrente',
           categoriaNome: 'Valle',
-          coordinate: [Coordinata(ordine: 0, latitudine: 45.7701, longitudine: 9.6420)],
+          coordinate: [Coordinata(ordine: 0, latitudine: 44.2701, longitudine: 8.1420)],
         ),
       );
       final bassa = await salvaPescata(DateTime(2026, 1, 10));
@@ -142,7 +146,7 @@ void main() {
       );
 
       final esito = await servizio(
-        risposta: (r) => rispostaOpenMeteo(r, quota: (lat) => lat > 45.765 ? 1180.0 : 820.0),
+        risposta: (r) => rispostaOpenMeteo(r, quota: (lat) => lat > 44.265 ? 1180.0 : 820.0),
       ).aggiornaStorico();
       expect(esito.completate, 2);
       expect(esito.chiamate, 2);
@@ -239,21 +243,21 @@ void main() {
 
   group('MeteoService - Previsioni', () {
     test('getPrevisioni restituisce le previsioni dei prossimi giorni senza salvarle', () async {
-      final previsioni = await servizio().getPrevisioni(45.7612, 9.6401, giorni: 3);
+      final previsioni = await servizio().getPrevisioni(44.2612, 8.1401, giorni: 3);
 
       final url = chiamate.single.url;
       expect(url.host, 'api.open-meteo.com');
       expect(url.queryParameters['forecast_days'], '3');
       expect(url.queryParameters.containsKey('start_date'), isFalse);
 
-      expect(previsioni.cella.latitudine, 45.75);
+      expect(previsioni.cella.latitudine, 44.25);
       expect(previsioni.giorni.length, 3);
       expect(previsioni.giorni.first.data, DateTime(2026, 2, 20));
       expect(previsioni.ore.length, 72);
       expect(await db.query('MeteoGiornaliero'), isEmpty);
 
       await expectLater(
-        () => servizio().getPrevisioni(45.7612, 9.6401, giorni: 0),
+        () => servizio().getPrevisioni(44.2612, 8.1401, giorni: 0),
         throwsArgumentError,
       );
     });

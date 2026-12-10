@@ -57,7 +57,8 @@ class ObiettiviRepository {
     final righe = await db.rawQuery('''
       SELECT o.*,
              c.id AS c_id, c.specie_nome AS c_specie_nome,
-             c.nome AS c_nome, c.descrizione AS c_descrizione
+             c.nome AS c_nome, c.descrizione AS c_descrizione,
+             c.attiva AS c_attiva
       FROM Obiettivo o
       LEFT JOIN Caratteristica c ON c.id = o.caratteristica_id
       $whereSql
@@ -71,6 +72,7 @@ class ObiettiviRepository {
               specieNome: riga['c_specie_nome'] as String,
               nome: riga['c_nome'] as String,
               descrizione: riga['c_descrizione'] as String?,
+              attiva: riga['c_attiva'] == 1,
             )
           : null;
       return DbMappers.obiettivoFromMap(riga, caratteristica: caratt);

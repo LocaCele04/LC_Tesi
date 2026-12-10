@@ -148,6 +148,51 @@ class PescateRepository {
     };
   }
 
+  /// Id delle pescate in cui è stata usata l'esca [escaId] (per la scheda
+  /// dell'esca).
+  Future<Set<int>> getIdPescateConEsca(int escaId) async {
+    final db = await _dbHelper.database;
+    final righe = await db.query('Pescata_Esca', columns: ['pescata_id'], where: 'esca_id = ?', whereArgs: [escaId]);
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
+  /// Id delle pescate che hanno almeno una foto (per l'icona nell'elenco).
+  Future<Set<int>> getPescateConFoto() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('SELECT DISTINCT pescata_id FROM Foto WHERE pescata_id IS NOT NULL');
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
+  /// Percorsi di tutti i file usati dalle foto (foto e anteprime, di
+  /// pescate, catture ed esche): gli altri file della cartella sono orfani.
+  Future<Set<String>> getPercorsiFoto() async {
+    final db = await _dbHelper.database;
+    final righe = await db.query('Foto', columns: ['percorso', 'percorsoThumbnail']);
+    return {
+      for (final r in righe) ...[r['percorso'] as String, r['percorsoThumbnail'] as String],
+    };
+  }
+
+  /// Icone dei valori delle condizioni scelti in ogni pescata (id → nomi
+  /// delle icone), nell'ordine delle condizioni del modulo; i valori senza
+  /// icona non compaiono, e nemmeno le pescate senza nessuna icona.
+  Future<Map<int, List<String>>> getIconeCondizioni() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT pc.pescata_id, v.icona
+      FROM Pescata_Condizione pc
+      INNER JOIN ValoreCondizione v ON v.id = pc.valore_id
+      INNER JOIN Condizione c ON c.id = pc.condizione_id
+      WHERE v.icona IS NOT NULL
+      ORDER BY pc.pescata_id, c.ordine, c.nome
+    ''');
+    final icone = <int, List<String>>{};
+    for (final r in righe) {
+      icone.putIfAbsent(r['pescata_id'] as int, () => []).add(r['icona'] as String);
+    }
+    return icone;
+  }
+
   /// Elenco catture memorabili filtrabili per pescata, specie o esca, complete
   /// di esca (con relative foto), caratteristiche e foto.
   Future<List<CatturaMemorabile>> getCattureMemorabili({

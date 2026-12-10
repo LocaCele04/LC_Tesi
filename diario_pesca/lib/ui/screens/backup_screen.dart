@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../data/database_helper.dart';
 import '../../services/backup_service.dart';
 import '../state/catalogo_state.dart';
+import '../state/cataloghi_state.dart';
 import '../state/dipendenze.dart';
 import '../state/mappa_state.dart';
 import '../state/pescate_state.dart';
@@ -205,6 +206,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       ..invalidate(caratteristicheProvider)
       ..invalidate(condizioniPerFormProvider)
       ..invalidate(nomiCondizioniProvider);
+    // Cataloghi completi e quante pescate usano ogni elemento.
+    ricaricaCataloghi(ref);
   }
 
   @override

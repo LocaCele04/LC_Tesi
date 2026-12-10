@@ -12,11 +12,13 @@ import '../../models/territorio/spot.dart';
 import '../../services/posizione_service.dart';
 import '../screens/modulo_spot_screen.dart';
 import '../screens/registra_pescata_screen.dart';
+import '../screens/scheda_spot_screen.dart';
 import '../state/dipendenze.dart';
 import '../state/mappa_state.dart';
 import '../state/memoria_ui.dart';
 import '../state/spot_state.dart';
 import '../widgets/etichette.dart';
+import '../widgets/scelta_spot.dart';
 import 'colori_mappa.dart';
 import 'disegna_tratto_screen.dart';
 import 'modulo_divieto_screen.dart';
@@ -49,6 +51,9 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
 
   /// Letta all'inizio: in `dispose` non si può più usare `ref`.
   late final MemoriaUi _memoria;
+
+  /// La mappa è disegnata e il controller si può usare.
+  bool _pronta = false;
 
   @override
   void initState() {
@@ -90,6 +95,64 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
     final zoom = _memoria.leggi(ChiaviMemoria.zoom);
     if (lat is! double || lon is! double || zoom is! double) return null;
     return (centro: LatLng(lat, lon), zoom: zoom);
+  }
+
+  /// Centra la mappa sullo spot chiesto da un'altra schermata (vedi
+  /// [spotDaMostrareProvider]), poi azzera la richiesta. Se la mappa non è
+  /// ancora pronta (aperta per la prima volta, dati in caricamento) lo fa
+  /// appena lo diventa.
+  void _mostraSpotRichiesto() {
+    if (!mounted) return;
+    final nome = ref.read(spotDaMostrareProvider);
+    final tutti = ref.read(spotSullaMappaProvider).value;
+    if (nome == null || !_pronta || tutti == null) return;
+    ref.read(spotDaMostrareProvider.notifier).fatto();
+    for (final s in tutti) {
+      if (s.nome == nome) _centraSu(s);
+    }
+  }
+
+  /// Cerca uno spot per nome, categoria o ambiente (lo stesso pannello della
+  /// scelta dello spot nella pescata): la mappa si centra sullo spot e si
+  /// apre il suo pannello, come toccandone la linea.
+  Future<void> _cercaSpot() async {
+    final tutti = ref.read(spotSullaMappaProvider).value;
+    if (tutti == null) return;
+    final scelto = await scegliSpot(context, tutti);
+    if (scelto == null || !mounted) return;
+    _centraSu(scelto, conPannello: true);
+    _apri(scelto);
+  }
+
+  /// Inquadra il tratto di [spot]. Con [conPannello] lascia libera la parte
+  /// bassa della mappa, dove si apre il pannello dello spot. Se lo spot non
+  /// ha punti o è nascosto dai filtri lo dice, e per i filtri offre di
+  /// toglierli.
+  void _centraSu(Spot spot, {bool conPannello = false}) {
+    final messaggi = ScaffoldMessenger.of(context)..clearSnackBars();
+    final punti = spot.coordinate;
+    if (punti.isEmpty) {
+      messaggi.showSnackBar(SnackBar(content: Text('"${spot.nome}" non ha punti sulla mappa.')));
+      return;
+    }
+    final altezza = MediaQuery.sizeOf(context).height;
+    final sotto = conPannello ? (altezza * 0.4).clamp(48.0, 320.0) : 48.0;
+    _controller.fitCamera(CameraFit.coordinates(
+      coordinates: [for (final p in punti) latLng(p)],
+      padding: EdgeInsets.fromLTRB(48, 48, 48, sotto),
+      // Un solo punto non ha un'estensione: lo zoom lo decide il massimo.
+      maxZoom: punti.length == 1 ? 15 : 16,
+    ));
+    final vista = ref.read(vistaMappaProvider);
+    if (!vista.mostra(spot)) {
+      messaggi.showSnackBar(SnackBar(
+        content: Text('"${spot.nome}" è nascosto dai filtri.'),
+        action: SnackBarAction(
+          label: 'Togli i filtri',
+          onPressed: ref.read(vistaMappaProvider.notifier).azzeraFiltri,
+        ),
+      ));
+    }
   }
 
   void _apriDaTocco(LayerHitNotifier<Object> notifier) {
@@ -177,11 +240,21 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
     // viene ricreata (e non perde l'inquadratura) dopo ogni salvataggio.
     final datiSpot = ref.watch(spotSullaMappaProvider);
     final datiDivieti = ref.watch(divietiProvider);
+    ref.listen<String?>(spotDaMostrareProvider, (_, nome) {
+      // Dopo il fotogramma: prima la schermata principale passa alla
+      // sezione Mappa, poi la mappa si sposta.
+      if (nome != null) WidgetsBinding.instance.addPostFrameCallback((_) => _mostraSpotRichiesto());
+    });
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mappa'),
         actions: [
+          IconButton(
+            tooltip: 'Cerca uno spot',
+            onPressed: _cercaSpot,
+            icon: const Icon(Icons.search),
+          ),
           PopupMenuButton<Colorazione>(
             tooltip: 'Colora per',
             icon: const Icon(Icons.palette_outlined),
@@ -266,6 +339,9 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
 
   Widget _mappa(BuildContext context, VistaMappa vista, List<Spot> tutti, List<Divieto> divieti) {
     final spot = tutti.where(vista.mostra).toList();
+    // Colori delle categorie calcolati su tutti gli spot: un filtro non li cambia.
+    final categorie = coloriCategorie(tutti.map((s) => s.categoriaNome));
+    final ambienti = coloriAmbienti(tutti.map((s) => s.ambiente));
     final linee = spot.where((s) => s.coordinate.length >= 2);
     final puntiSingoli = spot.where((s) => s.coordinate.length == 1);
     final divietiVisibili = vista.mostraDivieti ? divieti : const <Divieto>[];
@@ -286,13 +362,18 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
             initialCenter: iniziale.centro,
             initialZoom: iniziale.zoom,
             maxZoom: zoomMassimo,
+            backgroundColor: coloreAttesaTessere,
             onMapEvent: _inquadraturaCambiata,
+            onMapReady: () {
+              _pronta = true;
+              _mostraSpotRichiesto();
+            },
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
           ),
           children: [
-            stratoSfondo(vista.sfondo),
+            if (ref.watch(tessereAttiveProvider)) stratoSfondo(vista.sfondo),
             GestureDetector(
               onTap: () => _apriDaTocco(_toccoDivieti),
               child: PolylineLayer<Object>(
@@ -309,7 +390,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
                 hitNotifier: _toccoSpot,
                 polylines: [
                   for (final s in linee)
-                    lineaSpot(s.coordinate, coloreSpot(s, vista.colorazione), valore: s),
+                    lineaSpot(s.coordinate, coloreSpot(s, vista.colorazione, categorie: categorie, ambienti: ambienti), valore: s),
                 ],
               ),
             ),
@@ -333,7 +414,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
                     height: 20,
                     child: GestureDetector(
                       onTap: () => _apri(s),
-                      child: Segnaposto(colore: coloreSpot(s, vista.colorazione)),
+                      child: Segnaposto(colore: coloreSpot(s, vista.colorazione, categorie: categorie, ambienti: ambienti)),
                     ),
                   ),
                 if (_posizione != null) segnaPosizione(_posizione!),
@@ -347,7 +428,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
           top: 12,
           child: _Legenda(
             titolo: vista.colorazione.etichetta,
-            voci: legenda(vista.colorazione, spot),
+            voci: legenda(vista.colorazione, spot, categorie: categorie, ambienti: ambienti),
             divieti: divietiVisibili.isNotEmpty,
             aperta: _legendaAperta,
             alterna: () => setState(() => _legendaAperta = !_legendaAperta),
@@ -572,6 +653,16 @@ class _SchedaSpot extends StatelessWidget {
                   },
                   icon: const Icon(Icons.add),
                   label: const Text('Registra pescata qui'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    navigatore.pop();
+                    navigatore.push(MaterialPageRoute<void>(
+                      builder: (_) => SchedaSpotScreen(nome: spot.nome),
+                    ));
+                  },
+                  icon: const Icon(Icons.info_outline),
+                  label: const Text('Dettagli'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () {

@@ -75,7 +75,7 @@ I provider non dipendono dalla posizione delle schermate né dal `BuildContext`.
 Ogni provider può essere **sostituito** (`overrides`) senza toccare il codice dell'app:
 
 * i test dello stato sostituiscono solo `databaseHelperProvider` con un database in memoria e verificano tutta la catena notifier → repository → SQLite (`test/spot_state_test.dart`);
-* i test delle schermate sostituiscono direttamente il provider di stato con dati finti, senza database (`test/elenco_spot_screen_test.dart`);
+* i test delle schermate sostituiscono direttamente il provider di stato con dati finti, senza database (`test/elenco_pescate_screen_test.dart`);
 * `ProviderContainer.test()` crea un contenitore che viene eliminato da solo alla fine di ogni test.
 
 ### G. Gestione della memoria
@@ -96,7 +96,7 @@ lib/ui/
 │   ├── modulo_spot_state.dart     # Bozza del modulo dello spot
 │   └── bozza_non_valida.dart      # Errore comune dei moduli
 ├── screens/
-│   ├── elenco_spot_screen.dart
+│   ├── elenco_pescate_screen.dart
 │   ├── modulo_spot_screen.dart
 │   └── registra_pescata_screen.dart
 └── widgets/

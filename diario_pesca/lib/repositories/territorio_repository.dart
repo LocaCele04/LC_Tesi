@@ -156,9 +156,42 @@ class TerritorioRepository {
     );
   }
 
-  Future<void> eliminaCategoria(String nome) async {
+  /// Elimina una categoria. Se è usata da qualche spot l'eliminazione è
+  /// bloccata (ON DELETE RESTRICT), a meno di indicare [spostaSpotIn]: gli
+  /// spot passano prima a quella categoria, tutto in un'unica transazione.
+  Future<void> eliminaCategoria(String nome, {String? spostaSpotIn}) async {
     final db = await _dbHelper.database;
-    await db.delete('Categoria', where: 'nome = ?', whereArgs: [nome]);
+    await db.transaction((txn) async {
+      if (spostaSpotIn != null) {
+        await txn.update(
+          'Spot',
+          {'categoria_nome': spostaSpotIn},
+          where: 'categoria_nome = ?',
+          whereArgs: [nome],
+        );
+      }
+      await txn.delete('Categoria', where: 'nome = ?', whereArgs: [nome]);
+    });
+  }
+
+  /// Numero di spot per categoria (nome → spot); le categorie senza spot
+  /// non compaiono.
+  Future<Map<String, int>> spotPerCategoria() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery(
+      'SELECT categoria_nome AS chiave, COUNT(*) AS n FROM Spot GROUP BY categoria_nome',
+    );
+    return {for (final r in righe) r['chiave'] as String: r['n'] as int};
+  }
+
+  /// Numero di spot per ambiente (nome → spot); gli ambienti senza spot
+  /// non compaiono.
+  Future<Map<String, int>> spotPerAmbiente() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery(
+      'SELECT ambiente AS chiave, COUNT(*) AS n FROM Spot GROUP BY ambiente',
+    );
+    return {for (final r in righe) r['chiave'] as String: r['n'] as int};
   }
 
   /// Aggiunge un nuovo ambiente. Un nome già presente, anche con maiuscole

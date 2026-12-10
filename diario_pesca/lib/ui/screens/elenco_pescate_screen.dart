@@ -6,8 +6,10 @@ import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import '../state/pescate_state.dart';
 import '../widgets/etichette.dart';
+import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'backup_screen.dart';
+import 'cataloghi/cataloghi_screen.dart';
 import 'importa_screen.dart';
 import 'registra_pescata_screen.dart';
 import 'scheda_pescata_screen.dart';
@@ -57,10 +59,15 @@ class ElencoPescateScreen extends ConsumerWidget {
           PopupMenuButton<String>(
             onSelected: (voce) => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => voce == 'importa' ? const ImportaScreen() : const BackupScreen(),
+                builder: (_) => switch (voce) {
+                  'cataloghi' => const CataloghiScreen(),
+                  'importa' => const ImportaScreen(),
+                  _ => const BackupScreen(),
+                },
               ),
             ),
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'cataloghi', child: Text('Cataloghi')),
               PopupMenuItem(value: 'backup', child: Text('Backup e ripristino')),
               // Import dello storico: solo con `flutter run`, non nell'app
               // distribuita (vedi REQ-FUN-19).
@@ -120,6 +127,39 @@ String descriviEsitoMeteo(EsitoAggiornamentoMeteo esito) {
   return '${frase[0].toUpperCase()}${frase.substring(1)}.';
 }
 
+/// Pescate dello stesso giorno, ordinate per fascia oraria: nello stesso
+/// giorno si pescano spesso più tratti, e ognuno è una pescata a sé.
+class GiornataDiPesca {
+  GiornataDiPesca(this.data, List<Pescata> pescate)
+      : pescate = [...pescate]
+          ..sort((a, b) {
+            final perFascia = a.fasciaOraria.index.compareTo(b.fasciaOraria.index);
+            return perFascia != 0 ? perFascia : (a.id ?? 0).compareTo(b.id ?? 0);
+          });
+
+  final DateTime data;
+  final List<Pescata> pescate;
+
+  /// Raggruppa per giorno un elenco già ordinato per data (dal più recente),
+  /// mantenendo l'ordine dei giorni.
+  static List<GiornataDiPesca> raggruppa(List<Pescata> pescate) {
+    final giorni = <GiornataDiPesca>[];
+    var inCorso = <Pescata>[];
+    DateTime? giorno;
+    for (final p in pescate) {
+      final data = DateTime(p.data.year, p.data.month, p.data.day);
+      if (data != giorno) {
+        if (giorno != null) giorni.add(GiornataDiPesca(giorno, inCorso));
+        giorno = data;
+        inCorso = [];
+      }
+      inCorso.add(p);
+    }
+    if (giorno != null) giorni.add(GiornataDiPesca(giorno, inCorso));
+    return giorni;
+  }
+}
+
 class _Elenco extends ConsumerWidget {
   const _Elenco({required this.pescate});
 
@@ -127,29 +167,82 @@ class _Elenco extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Totali e meteo arrivano da query separate: finché non ci sono, le
-    // righe si mostrano senza.
     final totali = ref.watch(totaliCattureProvider).value ?? const {};
     final senzaMeteo = ref.watch(pescateSenzaMeteoProvider).value ?? const {};
+    final icone = ref.watch(iconeCondizioniProvider).value ?? const <int, List<String>>{};
+    final conFoto = ref.watch(pescateConFotoProvider).value ?? const <int>{};
 
     final righe = <Widget>[];
     String? meseCorrente;
-    for (final p in pescate) {
-      final mese = formattaMese(p.data);
+    for (final giornata in GiornataDiPesca.raggruppa(pescate)) {
+      final mese = formattaMese(giornata.data);
       if (mese != meseCorrente) {
         meseCorrente = mese;
         righe.add(_TitoloMese(mese));
       }
-      righe.add(_RigaPescata(
-        pescata: p,
-        totale: totali[p.id] ?? 0,
-        meteoDaScaricare: senzaMeteo.contains(p.id),
+      righe.add(_Giornata(
+        giornata: giornata,
+        totali: totali,
+        senzaMeteo: senzaMeteo,
+        icone: icone,
+        conFoto: conFoto,
       ));
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 88),
       children: righe,
+    );
+  }
+}
+
+/// Un giorno di pesca: intestazione con data, numero di tratti e catture
+/// totali, e sotto una riga per ogni tratto pescato.
+class _Giornata extends StatelessWidget {
+  const _Giornata({
+    required this.giornata,
+    required this.totali,
+    required this.senzaMeteo,
+    required this.icone,
+    required this.conFoto,
+  });
+
+  final GiornataDiPesca giornata;
+  final Map<int, int> totali;
+  final Set<int> senzaMeteo;
+  final Map<int, List<String>> icone;
+  final Set<int> conFoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tratti = giornata.pescate.length;
+    final catture = giornata.pescate.fold<int>(0, (somma, p) => somma + (totali[p.id] ?? 0));
+    final data = formattaData(giornata.data);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              '${data[0].toUpperCase()}${data.substring(1)} · '
+              '${tratti == 1 ? '1 tratto' : '$tratti tratti'} · '
+              '${catture == 1 ? '1 cattura' : '$catture catture'}',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          for (final p in giornata.pescate)
+            _RigaPescata(
+              pescata: p,
+              totale: totali[p.id] ?? 0,
+              meteoDaScaricare: senzaMeteo.contains(p.id),
+              icone: icone[p.id] ?? const [],
+              haFoto: conFoto.contains(p.id),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -176,18 +269,45 @@ class _RigaPescata extends StatelessWidget {
     required this.pescata,
     required this.totale,
     required this.meteoDaScaricare,
+    required this.icone,
+    this.haFoto = false,
   });
 
   final Pescata pescata;
   final int totale;
   final bool meteoDaScaricare;
 
+  /// Icone delle condizioni osservate (es. il sole per "Meteo: Sereno").
+  final List<String> icone;
+
+  /// La pescata ha almeno una foto: icona della macchina fotografica.
+  final bool haFoto;
+
   @override
   Widget build(BuildContext context) {
     final colori = Theme.of(context).colorScheme;
     return ListTile(
-      title: Text('${formattaData(pescata.data)} · ${etichettaFascia(pescata.fasciaOraria)}'),
-      subtitle: Text(pescata.spotNome ?? 'Spot eliminato'),
+      // La data è nell'intestazione della giornata.
+      title: Text(pescata.spotNome ?? 'Spot eliminato'),
+      subtitle: Row(
+        children: [
+          Text(etichettaFascia(pescata.fasciaOraria)),
+          for (final nome in icone)
+            if (iconaValore(nome) != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(iconaValore(nome), size: 16, color: colori.onSurfaceVariant),
+              ),
+          if (haFoto)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                message: 'Con foto',
+                child: Icon(Icons.photo_camera_outlined, size: 16, color: colori.onSurfaceVariant),
+              ),
+            ),
+        ],
+      ),
       leading: meteoDaScaricare
           ? Tooltip(
               message: 'Meteo da scaricare',

@@ -1,10 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'ui/mappa/strati_mappa.dart';
 import 'ui/screens/home_screen.dart';
+import 'ui/state/dipendenze.dart';
 import 'ui/state/memoria_ui.dart';
 
 Future<void> main() async {
@@ -19,10 +25,19 @@ Future<void> main() async {
 
   // Sezione aperta e vista della mappa dell'ultimo utilizzo.
   final memoria = await MemoriaUiSulTelefono.carica();
+  // Prima di qualsiasi mappa: le tessere salvate durano 30 giorni.
+  configuraCacheTessere();
+  // Cartella delle foto, nei documenti dell'app (REQ-DES-03): il database
+  // registra i percorsi relativi a questa cartella.
+  final documenti = await getApplicationDocumentsDirectory();
+  final cartellaFoto = Directory(p.join(documenti.path, 'foto'));
 
   runApp(
     ProviderScope(
-      overrides: [memoriaUiProvider.overrideWithValue(memoria)],
+      overrides: [
+        memoriaUiProvider.overrideWithValue(memoria),
+        cartellaFotoProvider.overrideWithValue(cartellaFoto),
+      ],
       // Nessun nuovo tentativo automatico dopo un errore: un errore del
       // database non si risolve riprovando, il meteo gestisce già i propri
       // errori e l'utente ha il pulsante "Riprova" (vedi

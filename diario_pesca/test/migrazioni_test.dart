@@ -85,6 +85,161 @@ void main() {
       }
     });
 
+    test('la versione 4 toglie la colonna icona lasciata dalla prima stesura della versione 3', () async {
+      final nuovo = await databaseNuovo();
+      // Database v3 con la colonna `icona` e un valore usato in una pescata
+      // (dati di fantasia).
+      await creaDaFotografia(percorso, 3);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.execute('ALTER TABLE ValoreCondizione ADD COLUMN icona TEXT');
+      await vecchio.execute("UPDATE ValoreCondizione SET icona = 'vecchia'");
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      final pescata = await vecchio.insert('Pescata', {'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});
+      final sereno = (await vecchio.rawQuery("SELECT id, condizione_id FROM ValoreCondizione WHERE nome = 'Sereno'")).single;
+      await vecchio.insert('Pescata_Condizione', {
+        'pescata_id': pescata,
+        'condizione_id': sereno['condizione_id'],
+        'valore_id': sereno['id'],
+      });
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      // La 4 ha tolto la colonna con i suoi valori; la 6 l'ha rimessa vuota e
+      // ha dato le icone solo ai valori di base del Meteo.
+      final icone = await db.rawQuery('SELECT DISTINCT icona FROM ValoreCondizione WHERE icona IS NOT NULL');
+      expect(icone.map((r) => r['icona']), isNot(contains('vecchia')));
+      // La pescata tiene il suo valore e la chiave esterna funziona ancora.
+      expect((await db.query('Pescata_Condizione')).single['valore_id'], sereno['id']);
+      await expectLater(
+        db.delete('ValoreCondizione', where: 'id = ?', whereArgs: [sereno['id']]),
+        throwsA(isA<DatabaseException>()),
+      );
+      // Tolti i dati di prova, il database è identico a uno nuovo.
+      await db.delete('Pescata');
+      await db.delete('Spot');
+      await db.delete('Categoria');
+      expect((await descriviDatabase(db))['schema'], nuovo['schema']);
+      await db.close();
+    });
+
+    test('la versione 5 svuota l\'archivio meteo scaricato senza codice del tempo', () async {
+      await creaDaFotografia(percorso, 4);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      final pescata = await vecchio.insert('Pescata', {'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});
+      final cella = await vecchio.insert('CellaMeteo', {'latitudine': 44.25, 'longitudine': 8.125, 'elevazione': 820.0});
+      // Un giorno con il codice e uno senza (scaricato prima della versione 3).
+      await vecchio.insert('MeteoGiornaliero', {'cella_id': cella, 'data': '2026-02-09', 'pioggia_mm': 1.0});
+      await vecchio.insert('MeteoGiornaliero', {'cella_id': cella, 'data': '2026-02-10', 'pioggia_mm': 0.0, 'codice_meteo': 3});
+      await vecchio.insert('MeteoOrario', {'cella_id': cella, 'data_ora': '2026-02-10T05:00', 'temperatura': 4.0});
+      await vecchio.insert('PescataMeteo', {
+        'pescata_id': pescata,
+        'cella_id': cella,
+        'data': '2026-02-10',
+        'latitudine': 44.2612,
+        'longitudine': 8.1401,
+      });
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      expect(await db.query('PescataMeteo'), isEmpty);
+      expect(await db.query('MeteoGiornaliero'), isEmpty);
+      expect(await db.query('MeteoOrario'), isEmpty);
+      // La pescata e la cella restano.
+      expect(await db.query('Pescata'), hasLength(1));
+      expect(await db.query('CellaMeteo'), hasLength(1));
+      await db.close();
+    });
+
+    test('la versione 5 non tocca un archivio meteo che ha già il codice del tempo', () async {
+      await creaDaFotografia(percorso, 4);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      final cella = await vecchio.insert('CellaMeteo', {'latitudine': 44.25, 'longitudine': 8.125, 'elevazione': 820.0});
+      await vecchio.insert('MeteoGiornaliero', {'cella_id': cella, 'data': '2026-02-10', 'codice_meteo': 61});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      expect(await db.query('MeteoGiornaliero'), hasLength(1));
+      await db.close();
+    });
+
+    test('la versione 6 toglie Plumbeo e Ventoso solo se mai usati e dà le icone al Meteo', () async {
+      await creaDaFotografia(percorso, 5);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      Future<void> usa(int pescata, String valore) async {
+        final v = (await vecchio.rawQuery(
+          "SELECT v.id, v.condizione_id FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id "
+          "WHERE c.nome = 'Meteo' AND v.nome = ?",
+          [valore],
+        )).single;
+        await vecchio.insert('Pescata', {'id': pescata, 'data': '2026-02-1$pescata', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});
+        await vecchio.insert('Pescata_Condizione', {
+          'pescata_id': pescata,
+          'condizione_id': v['condizione_id'],
+          'valore_id': v['id'],
+        });
+      }
+
+      // Dati di fantasia: una pescata con Plumbeo e una con Pioggia.
+      await usa(1, 'Plumbeo');
+      await usa(2, 'Pioggia');
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      final meteo = await db.rawQuery(
+        "SELECT v.nome, v.ordine, v.icona FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id "
+        "WHERE c.nome = 'Meteo' ORDER BY v.ordine",
+      );
+      expect(meteo.map((r) => (r['nome'], r['ordine'], r['icona'])), [
+        ('Sereno', 0, 'sole'),
+        ('Velato', 1, 'velato'),
+        ('Variabile', 2, 'variabile'),
+        ('Coperto', 3, 'coperto'),
+        ('Plumbeo', 4, null), // usato: resta
+        ('Pioggia', 5, 'pioggia'),
+      ]);
+      // Le pescate hanno ancora i loro valori.
+      final usati = await db.rawQuery(
+        'SELECT pc.pescata_id, v.nome FROM Pescata_Condizione pc '
+        'JOIN ValoreCondizione v ON v.id = pc.valore_id ORDER BY pc.pescata_id',
+      );
+      expect(usati.map((r) => r['nome']), ['Plumbeo', 'Pioggia']);
+      await db.close();
+    });
+
+    test('la versione 6 rinumera i valori rimasti e le pescate li seguono', () async {
+      await creaDaFotografia(percorso, 5);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});
+      final pioggia = (await vecchio.rawQuery(
+        "SELECT v.id, v.condizione_id FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id "
+        "WHERE c.nome = 'Meteo' AND v.nome = 'Pioggia'",
+      )).single;
+      await vecchio.insert('Pescata_Condizione', {
+        'pescata_id': 1,
+        'condizione_id': pioggia['condizione_id'],
+        'valore_id': pioggia['id'],
+      });
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      final nuovoId = (await db.rawQuery(
+        "SELECT v.id FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id "
+        "WHERE c.nome = 'Meteo' AND v.nome = 'Pioggia'",
+      )).single['id'];
+      // Plumbeo è stato tolto: Pioggia prende il suo numero, come in un database nuovo.
+      expect(nuovoId, (pioggia['id'] as int) - 1);
+      expect((await db.query('Pescata_Condizione')).single['valore_id'], nuovoId);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      await db.close();
+    });
+
     test('le versioni dei passaggi vanno da 2 alla versione attuale, senza buchi', () {
       expect(
         migrazioni.keys.toList()..sort(),
@@ -109,8 +264,8 @@ void main() {
         await db.insert('Coordinata', {
           'spot_nome': 'Valbrina',
           'ordine': i,
-          'latitudine': 45.76 + i / 1000,
-          'longitudine': 9.64,
+          'latitudine': 44.26 + i / 1000,
+          'longitudine': 8.14,
         });
       }
       await db.insert('Pescata', {'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});

@@ -20,7 +20,7 @@ Progettazione di un'applicazione locale per dispositivi mobili per fornire a tut
 
 Non serve installare Flutter: ogni versione pubblicata ha il file di installazione nella pagina **Releases** del repository.
 
-1. Dal telefono Android apri la pagina *Releases* e scarica il file `.apk` dell'ultima versione (es. `diario-pesca-v0.1.1.apk`).
+1. Dal telefono Android apri la pagina *Releases* e scarica il file `.apk` dell'ultima versione (es. `diario-pesca-v0.2.0.apk`).
 2. Apri il file scaricato. La prima volta Android chiede di consentire l'installazione da quella app (Chrome, File…): attiva *Consenti da questa fonte* e torna indietro.
 3. Tocca *Installa*. Play Protect può avvisare che l'app non viene dal Play Store: scegli *Installa comunque*.
 

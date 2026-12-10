@@ -12,7 +12,11 @@ import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
 import '../widgets/etichette.dart';
+import '../widgets/foto_widgets.dart';
+import '../widgets/icone.dart';
+import '../widgets/scelta_spot.dart';
 import '../widgets/vista_asincrona.dart';
+import 'cataloghi/modulo_esca_screen.dart';
 import 'modulo_spot_screen.dart';
 
 /// Modulo per registrare una nuova pescata ([REQ-FUN-06] e [REQ-FUN-07]):
@@ -149,6 +153,12 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
               textCapitalization: TextCapitalization.sentences,
               onChanged: modulo.impostaNote,
             ),
+            const _Titolo('Foto'),
+            SezioneFoto(
+              foto: bozza.foto,
+              onAggiunte: modulo.aggiungiFoto,
+              onTogli: modulo.togliFoto,
+            ),
             const SizedBox(height: 32),
             FilledButton.icon(
               onPressed: _salvataggioInCorso ? null : _salva,
@@ -203,26 +213,23 @@ class _SceltaSpot extends ConsumerWidget {
           if (spot.isEmpty) {
             return const Text('Nessuno spot salvato: creane uno con il pulsante qui sotto.');
           }
-          Spot? scelto;
-          for (final s in spot) {
-            if (s.nome == spotNome) scelto = s;
-          }
-          return DropdownMenu<Spot>(
-            // Ricostruito quando lo spot viene scelto da fuori (spot nuovo).
-            key: ValueKey('spot-$spotNome'),
-            expandedInsets: EdgeInsets.zero,
-            label: const Text('Spot'),
-            hintText: 'Scrivi per cercare',
-            enableFilter: true,
-            requestFocusOnTap: true,
-            menuHeight: 320,
-            initialSelection: scelto,
-            dropdownMenuEntries: [
-              for (final s in spot) DropdownMenuEntry(value: s, label: s.nome),
-            ],
-            onSelected: (s) {
+          // Un campo che apre il pannello di ricerca: con molti spot il menu a
+          // tendina era lento (vedi scegliSpot).
+          return InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () async {
+              final s = await scegliSpot(context, spot, attuale: spotNome);
               if (s != null) ref.read(moduloPescataProvider(apertura).notifier).impostaSpot(s.nome, s.ambiente);
             },
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Spot',
+                border: OutlineInputBorder(),
+                suffixIcon: Icon(Icons.search),
+              ),
+              isEmpty: spotNome == null,
+              child: Text(spotNome ?? ''),
+            ),
           );
         }),
         Align(
@@ -296,6 +303,7 @@ class _Condizioni extends ConsumerWidget {
               children: [
                 for (final v in c.valori)
                   ChoiceChip(
+                    avatar: iconaValore(v.icona) == null ? null : Icon(iconaValore(v.icona), size: 18),
                     label: Text(v.nome),
                     selected: bozza.valori[c.id]?.id == v.id,
                     onSelected: (_) =>
@@ -323,10 +331,15 @@ class _Esche extends ConsumerStatefulWidget {
 class _EscheState extends ConsumerState<_Esche> {
   String _filtro = '';
 
+  /// Apre il modulo completo dell'esca (nome, descrizione, foto) senza
+  /// salvarla: l'esca entra nel catalogo solo salvando la pescata.
   Future<void> _nuovaEsca(List<Esca> catalogo) async {
-    final nome = await chiediNome(context, titolo: 'Nuova esca', etichetta: 'Nome dell\'esca');
-    if (nome != null) {
-      ref.read(moduloPescataProvider(widget.apertura).notifier).aggiungiEscaNuova(nome, catalogo);
+    final nuoveInBozza = ref.read(moduloPescataProvider(widget.apertura)).esche.where((e) => e.isNuovo);
+    final esca = await Navigator.of(context).push<Esca>(MaterialPageRoute(
+      builder: (_) => ModuloEscaScreen(esistenti: [...catalogo, ...nuoveInBozza], soloBozza: true),
+    ));
+    if (esca != null && mounted) {
+      ref.read(moduloPescataProvider(widget.apertura).notifier).aggiungiEscaNuova(esca, catalogo);
     }
   }
 
@@ -351,9 +364,10 @@ class _EscheState extends ConsumerState<_Esche> {
     final bozza = ref.watch(moduloPescataProvider(widget.apertura));
     return sezioneAsincrona<List<Esca>>(ref.watch(escheProvider), (catalogo) {
       // Le esche scritte ora (non ancora nel catalogo) compaiono per prime.
+      // Quelle nascoste nei cataloghi restano solo se già selezionate.
       final tutte = [
         ...bozza.esche.where((e) => e.isNuovo),
-        ...catalogo,
+        ...catalogo.where((e) => e.attiva || bozza.contieneEsca(e)),
       ];
       final filtro = _filtro.trim().toLowerCase();
       final visibili = filtro.isEmpty
@@ -507,7 +521,10 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
                       initialSelection: specieNome,
                       dropdownMenuEntries: [
                         for (final n in nuoveSpecie) DropdownMenuEntry(value: n, label: '$n (nuova)'),
-                        for (final s in specie) DropdownMenuEntry(value: s.nome, label: s.nome),
+                        for (final s in specie)
+                          // Una specie nascosta resta solo se è quella della riga.
+                          if (s.attiva || s.nome == specieNome)
+                            DropdownMenuEntry(value: s.nome, label: s.nome),
                       ],
                       onSelected: (nome) {
                         if (nome != null && nome != specieNome) _scegliSpecie(nome);
@@ -540,7 +557,12 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
               onChanged: (testo) => modulo.impostaTotale(chiave, int.tryParse(testo.trim()) ?? 0),
             ),
             if (specieNome != null)
-              sezioneAsincrona(ref.watch(caratteristicheProvider(specieNome)), (caratteristiche) {
+              sezioneAsincrona(ref.watch(caratteristicheProvider(specieNome)), (tutte) {
+                // Le caratteristiche nascoste restano solo se hanno già un conteggio.
+                final caratteristiche = [
+                  for (final c in tutte)
+                    if (c.attiva || (cattura.dettagli[c] ?? 0) != 0) c,
+                ];
                 if (caratteristiche.isEmpty) {
                   return const Padding(
                     padding: EdgeInsets.only(top: 8),

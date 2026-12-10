@@ -172,3 +172,24 @@ class VistaMappaNotifier extends Notifier<VistaMappa> {
     return visibile ? ({...nascosti}..remove(chiave)) : {...nascosti, chiave};
   }
 }
+
+/// Spot che un'altra schermata chiede di mostrare sulla mappa (per esempio
+/// toccando la piccola mappa nella scheda dello spot). La schermata
+/// principale apre la sezione Mappa, la mappa si centra sullo spot e poi
+/// azzera la richiesta con [SpotDaMostrareNotifier.fatto].
+final spotDaMostrareProvider = NotifierProvider<SpotDaMostrareNotifier, String?>(
+  SpotDaMostrareNotifier.new,
+);
+
+class SpotDaMostrareNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void mostra(String nome) => state = nome;
+
+  void fatto() => state = null;
+}
+
+/// Se scaricare le tessere di sfondo. Nei test si spegne: nessuna
+/// richiesta in rete, le mappe mostrano solo linee e segnaposto.
+final tessereAttiveProvider = Provider<bool>((ref) => true);

@@ -3,6 +3,7 @@ import 'package:diario_pesca/models/catalogo/caratteristica.dart';
 import 'package:diario_pesca/models/catalogo/esca.dart';
 import 'package:diario_pesca/models/catalogo/specie.dart';
 import 'package:diario_pesca/models/enums.dart';
+import 'package:diario_pesca/models/foto.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
@@ -45,7 +46,7 @@ void main() {
       const Spot(nome: 'Valbrina', ambiente: 'Torrente', categoriaNome: 'Valle'),
     );
     await territorio.salvaSpotConCoordinate(
-      const Spot(nome: 'Piazza3', ambiente: 'Torrente', categoriaNome: 'Valle'),
+      const Spot(nome: 'Riva Bassa', ambiente: 'Torrente', categoriaNome: 'Valle'),
     );
     await territorio.salvaSpotConCoordinate(
       const Spot(nome: 'Lago Smeraldo', ambiente: 'Lago', categoriaNome: 'Valle'),
@@ -128,7 +129,7 @@ void main() {
       expect(bozza().valori, isEmpty);
 
       m.impostaValore(livello, morbida);
-      m.impostaSpot('Piazza3', 'Torrente');
+      m.impostaSpot('Riva Bassa', 'Torrente');
       expect(bozza().valori, hasLength(1));
       m.impostaSpot('Lago Smeraldo', 'Lago');
       expect(bozza().valori, isEmpty);
@@ -140,12 +141,12 @@ void main() {
       final m = modulo();
       final catalogo = await container.read(escheProvider.future);
 
-      final esistente = m.aggiungiEscaNuova('  gomma VERDE 7 cm ', catalogo);
+      final esistente = m.aggiungiEscaNuova(const Esca(nome: '  gomma VERDE 7 cm '), catalogo);
       expect(esistente.id, isNotNull);
-      final nuova = m.aggiungiEscaNuova('Streamer nero', catalogo);
+      final nuova = m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero'), catalogo);
       expect(nuova.isNuovo, isTrue);
       // La stessa esca nuova scritta due volte non si duplica
-      m.aggiungiEscaNuova('streamer nero', catalogo);
+      m.aggiungiEscaNuova(const Esca(nome: 'streamer nero'), catalogo);
       expect(bozza().esche.map((e) => e.nome), ['Gomma verde 7 cm', 'Streamer nero']);
 
       m.alternaEsca(esistente);
@@ -226,8 +227,51 @@ void main() {
         ..impostaSpot('Valbrina', 'Torrente')
         ..fissaComeIniziale();
       expect(m.modificato, isFalse);
-      m.impostaSpot('Piazza3', 'Torrente');
+      m.impostaSpot('Riva Bassa', 'Torrente');
       expect(m.modificato, isTrue);
+    });
+  });
+
+  group('Modulo pescata - Foto', () {
+    const prima = Foto(percorso: 'a.jpg', percorsoThumbnail: 'anteprime/a.jpg');
+    const seconda = Foto(percorso: 'b.jpg', percorsoThumbnail: 'anteprime/b.jpg');
+
+    test('aggiungere e togliere foto modifica il modulo', () {
+      final m = modulo();
+      m.aggiungiFoto(const [prima, seconda]);
+      expect(bozza().foto, [prima, seconda]);
+      expect(m.modificato, isTrue);
+
+      m.togliFoto(prima);
+      expect(bozza().foto, [seconda]);
+      m.togliFoto(seconda);
+      expect(bozza().foto, isEmpty);
+      expect(m.modificato, isFalse);
+    });
+
+    test('le foto si salvano con la pescata e si ritrovano riaprendola', () async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaData(DateTime(2026, 2, 18));
+      m.impostaFascia(FasciaOraria.alba);
+      m.aggiungiFoto(const [prima, seconda]);
+
+      final salvata = await m.salva();
+      final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      expect(completa!.foto.map((f) => f.percorso), ['a.jpg', 'b.jpg']);
+      expect(completa.foto.map((f) => f.percorsoThumbnail), ['anteprime/a.jpg', 'anteprime/b.jpg']);
+
+      // Riaprendo la pescata le foto sono nella bozza, e il modulo non è
+      // modificato finché non se ne toglie una.
+      final apertura = (pescata: completa, ambiente: 'Torrente');
+      container.listen(moduloPescataProvider(apertura), (_, _) {});
+      final riaperto = container.read(moduloPescataProvider(apertura).notifier);
+      final fotoRiaperte = container.read(moduloPescataProvider(apertura)).foto;
+      expect(fotoRiaperte, hasLength(2));
+      expect(riaperto.modificato, isFalse);
+      riaperto.togliFoto(fotoRiaperte.first);
+      expect(container.read(moduloPescataProvider(apertura)).foto.map((f) => f.percorso), ['b.jpg']);
+      expect(riaperto.modificato, isTrue);
     });
   });
 
@@ -246,8 +290,9 @@ void main() {
       m.impostaValore(livello, livello.valori.firstWhere((v) => v.nome == 'Normale'));
       m.impostaTempAcqua('7');
       final catalogo = await container.read(escheProvider.future);
-      m.aggiungiEscaNuova('Gomma verde 7 cm', catalogo);
-      m.aggiungiEscaNuova('Streamer nero', catalogo);
+      m.aggiungiEscaNuova(const Esca(nome: 'Gomma verde 7 cm'), catalogo);
+      // Esca nuova scritta con il modulo completo: descrizione compresa
+      m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero', descrizione: 'Coda di marabù'), catalogo);
       m.aggiungiCattura();
       m.aggiungiCattura();
       final righe = bozza().catture;
@@ -269,6 +314,8 @@ void main() {
       expect(completa.note, 'Acqua bella dopo la pioggia');
       expect(completa.valoriCondizioni.single.nome, 'Normale');
       expect(completa.esche.map((e) => e.nome), containsAll(['Gomma verde 7 cm', 'Streamer nero']));
+      // L'esca nuova entra nel catalogo con la sua descrizione
+      expect(completa.esche.singleWhere((e) => e.nome == 'Streamer nero').descrizione, 'Coda di marabù');
       final trota = completa.riepiloghiSpecie.firstWhere((r) => r.specieNome == 'Trota');
       expect(trota.quantita, 7);
       expect(trota.dettagli.single.quantita, 5);

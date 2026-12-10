@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.1.1+2
+version: 0.2.0+3
 
 environment:
   sdk: ^3.11.1
@@ -48,6 +48,13 @@ dependencies:
   shared_preferences: ^2.5.3
   # Archivio ZIP del backup (database e foto).
   archive: ^4.0.7
+  # Foto delle pescate: scelta dalla galleria o scatto con la fotocamera,
+  # già ridotte a 1600 px sul lato lungo.
+  image_picker: ^1.1.2
+  # Anteprime piccole (320 px) per elenchi e miniature.
+  flutter_image_compress: ^2.3.0
+  # Cartella dei documenti dell'app, dove si salvano le foto.
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:

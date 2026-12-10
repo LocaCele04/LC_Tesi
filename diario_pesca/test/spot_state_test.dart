@@ -62,8 +62,8 @@ void main() {
     ambiente: 'Torrente',
     categoriaNome: 'Valle',
     coordinate: [
-      Coordinata(ordine: 0, latitudine: 45.7612, longitudine: 9.6401),
-      Coordinata(ordine: 1, latitudine: 45.7650, longitudine: 9.6450),
+      Coordinata(ordine: 0, latitudine: 44.2612, longitudine: 8.1401),
+      Coordinata(ordine: 1, latitudine: 44.2650, longitudine: 8.1450),
     ],
   );
 

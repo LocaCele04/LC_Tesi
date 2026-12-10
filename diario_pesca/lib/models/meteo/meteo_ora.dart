@@ -12,6 +12,11 @@ class MeteoOra {
   final double? raffica;
   final int? direzioneVento;
 
+  /// Codice WMO del tempo (`weather_code` di Open-Meteo): 0 sereno,
+  /// 1–3 nuvoloso, 45–48 nebbia, 51–67 pioggia, 71–77 neve, 80–82 rovesci,
+  /// 95–99 temporale. Vedi `tempoDaCodice` per descrizione e icona.
+  final int? codiceMeteo;
+
   const MeteoOra({
     this.cellaId,
     required this.dataOra,
@@ -21,6 +26,7 @@ class MeteoOra {
     this.vento,
     this.raffica,
     this.direzioneVento,
+    this.codiceMeteo,
   });
 
   MeteoOra copyWith({
@@ -32,6 +38,7 @@ class MeteoOra {
     double? vento,
     double? raffica,
     int? direzioneVento,
+    int? codiceMeteo,
   }) {
     return MeteoOra(
       cellaId: cellaId ?? this.cellaId,
@@ -42,6 +49,7 @@ class MeteoOra {
       vento: vento ?? this.vento,
       raffica: raffica ?? this.raffica,
       direzioneVento: direzioneVento ?? this.direzioneVento,
+      codiceMeteo: codiceMeteo ?? this.codiceMeteo,
     );
   }
 
@@ -60,7 +68,8 @@ class MeteoOra {
           other.pressione == pressione &&
           other.vento == vento &&
           other.raffica == raffica &&
-          other.direzioneVento == direzioneVento;
+          other.direzioneVento == direzioneVento &&
+          other.codiceMeteo == codiceMeteo;
 
   @override
   int get hashCode => Object.hash(
@@ -72,5 +81,6 @@ class MeteoOra {
         vento,
         raffica,
         direzioneVento,
+        codiceMeteo,
       );
 }

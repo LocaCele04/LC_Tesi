@@ -6,15 +6,21 @@ import '../../models/meteo/meteo_giorno.dart';
 import '../../models/meteo/meteo_pescata.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
+import '../../services/vento.dart';
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/pescate_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/etichette.dart';
+import '../widgets/foto_widgets.dart';
+import '../widgets/icone.dart';
+import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
 import 'elenco_pescate_screen.dart';
+import 'cataloghi/scheda_esca_screen.dart';
 import 'registra_pescata_screen.dart';
+import 'scheda_spot_screen.dart';
 
 /// Scheda di una pescata: spot, data e fascia, catture per specie con le
 /// caratteristiche, condizioni, temperature, esche, meteo e note. Dalla
@@ -107,7 +113,7 @@ class _Contenuto extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Text(pescata.spotNome ?? 'Spot eliminato', style: testo.headlineSmall),
+        _NomeSpot(nome: pescata.spotNome),
         const SizedBox(height: 4),
         Text(
           '${formattaData(pescata.data)} · ${etichettaFascia(pescata.fasciaOraria)}',
@@ -135,13 +141,17 @@ class _Contenuto extends ConsumerWidget {
           Text('Totale: $totale', style: testo.bodySmall),
         ],
         if (pescata.valoriCondizioni.isNotEmpty) ...[
-          const _Titolo('Condizioni'),
+          // Annotate dal pescatore, compreso il meteo visto sul posto.
+          const _Titolo('Condizioni osservate'),
           Wrap(
             spacing: 8,
             runSpacing: 4,
             children: [
               for (final v in pescata.valoriCondizioni)
-                Chip(label: Text('${nomiCondizioni[v.condizioneId] ?? 'Condizione'}: ${v.nome}')),
+                Chip(
+                  avatar: iconaValore(v.icona) == null ? null : Icon(iconaValore(v.icona), size: 18),
+                  label: Text('${nomiCondizioni[v.condizioneId] ?? 'Condizione'}: ${v.nome}'),
+                ),
             ],
           ),
         ],
@@ -154,16 +164,75 @@ class _Contenuto extends ConsumerWidget {
           Wrap(
             spacing: 8,
             runSpacing: 4,
-            children: [for (final e in pescata.esche) Chip(label: Text(e.nome))],
+            // Toccando un'esca si apre la sua scheda.
+            children: [
+              for (final e in pescata.esche)
+                ActionChip(
+                  label: Text(e.nome),
+                  onPressed: e.id == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => SchedaEscaScreen(id: e.id!)),
+                          ),
+                ),
+            ],
           ),
         ],
-        const _Titolo('Meteo'),
+        // Dati scaricati: distinti dalla condizione "Meteo" scelta dal pescatore.
+        Row(
+          children: [
+            const Expanded(child: _Titolo('Meteo da Open-Meteo')),
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: IconButton(
+                tooltip: 'Cosa significano questi dati',
+                icon: const Icon(Icons.info_outline),
+                onPressed: () => mostraSpiegazioneMeteo(context),
+              ),
+            ),
+          ],
+        ),
         _Meteo(pescata: pescata),
         if (pescata.note != null) ...[
           const _Titolo('Note'),
           Text(pescata.note!),
         ],
+        if (pescata.foto.isNotEmpty) ...[
+          const _Titolo('Foto'),
+          AnteprimeFoto(foto: pescata.foto),
+        ],
       ],
+    );
+  }
+}
+
+/// Nome dello spot in cima alla scheda: toccandolo si apre la scheda dello
+/// spot. Uno spot eliminato non si apre.
+class _NomeSpot extends StatelessWidget {
+  const _NomeSpot({required this.nome});
+
+  final String? nome;
+
+  @override
+  Widget build(BuildContext context) {
+    final stile = Theme.of(context).textTheme.headlineSmall;
+    final nome = this.nome;
+    if (nome == null) return Text('Spot eliminato', style: stile);
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
+      ),
+      child: Row(
+        children: [
+          Flexible(child: Text(nome, style: stile)),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Apri la scheda dello spot',
+            child: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -263,36 +332,67 @@ class _MeteoScaricato extends ConsumerWidget {
       return valore == null ? '–' : '${formattaNumero(valore)} mm';
     }
 
-    final righe = <(String, String)>[
+    final cella = meteo.cella;
+    final periodo = cella == null
+        ? null
+        : periodoDellaFascia(pescata.fasciaOraria, pescata.data, cella.latitudine, cella.longitudine);
+    final ventoPescata = periodo == null ? null : ventoNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
+    final pressione = periodo == null ? null : pressioneNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
+
+    String velocita(double kmh) => '${formattaNumero(kmh, decimali: 0)} km/h';
+    String direzione(int? gradi) => gradi == null ? '' : ' da ${puntoCardinale(gradi)} (${nomeVento(gradi)})';
+    String ora(DateTime t) => '${t.hour}:${t.minute.toString().padLeft(2, '0')}';
+
+    // (etichetta, valore, nota sotto l'etichetta)
+    final righe = <(String, String, String?)>[
       if (giorno?.tempMin != null && giorno?.tempMax != null)
-        ('Temperatura', '${formattaNumero(giorno!.tempMin!)} / ${formattaNumero(giorno.tempMax!)} °C'),
-      if (giorno?.pioggiaMm != null) ('Pioggia nel giorno', '${formattaNumero(giorno!.pioggiaMm!)} mm'),
-      ('Pioggia nei 3 giorni prima', pioggia(3)),
-      ('Pioggia nei 7 giorni prima', pioggia(7)),
-      ('Pioggia nei 14 giorni prima', pioggia(14)),
-      // Valori massimi dell'intera giornata (a 10 m dal suolo), non solo
-      // delle ore di pesca.
-      if (giorno?.ventoMax != null)
         (
-          'Vento, massimo del giorno',
-          '${formattaNumero(giorno!.ventoMax!, decimali: 0)} km/h'
-              '${giorno.direzioneVento == null ? '' : ' da ${puntoCardinale(giorno.direzioneVento!)}'}',
+          'Temperatura dell\'aria',
+          '${formattaNumero(giorno!.tempMin!)} / ${formattaNumero(giorno.tempMax!)} °C',
+          'minima / massima del giorno',
         ),
-      if (giorno?.rafficaMax != null)
-        ('Raffiche, massimo del giorno', '${formattaNumero(giorno!.rafficaMax!, decimali: 0)} km/h'),
-      if (giorno?.pressioneMedia != null)
-        ('Pressione media', '${formattaNumero(giorno!.pressioneMedia!, decimali: 0)} hPa'),
+      if (giorno?.pioggiaMm != null) ('Pioggia caduta nel giorno', '${formattaNumero(giorno!.pioggiaMm!)} mm', null),
+      ('Pioggia nei 3 giorni prima', pioggia(3), null),
+      ('Pioggia nei 7 giorni prima', pioggia(7), null),
+      ('Pioggia nei 14 giorni prima', pioggia(14), null),
+      if (ventoPescata != null)
+        (
+          'Vento durante la pescata',
+          '${velocita(ventoPescata.velocita)}${direzione(ventoPescata.direzione)}',
+          'media delle ore di ${etichettaFascia(pescata.fasciaOraria).toLowerCase()}, '
+              '${ora(periodo!.inizio)}–${ora(periodo.fine)}',
+        ),
+      if (pressione != null)
+        (
+          'Pressione durante la pescata',
+          '${formattaNumero(pressione.valore, decimali: 0)} hPa'
+              '${pressione.variazione == null ? '' : ', ${andamentoPressione(pressione.variazione!)}'}',
+          pressione.variazione == null
+              ? null
+              : '${pressione.variazione! >= 0 ? '+' : '−'}'
+                  '${formattaNumero(pressione.variazione!.abs(), decimali: 0)} hPa rispetto a 24 ore prima',
+        ),
     ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (etichetta, valore) in righe)
+        for (final (etichetta, valore, nota) in righe)
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 6),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: Text(etichetta)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(etichetta),
+                      if (nota != null) Text(nota, style: testo.bodySmall),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Text(valore, style: testo.titleSmall),
               ],
             ),

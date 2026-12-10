@@ -139,8 +139,8 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
   * L'import nell'app dei dati raccolti prima del suo utilizzo (storico personale) è uno strumento di migrazione dei dati per lo sviluppatore: legge un file JSON preparato a partire dallo storico (formato `diario-pesca-import`), lo controlla e ne importa spot, divieti e pescate solo in un diario vuoto. La voce *Importa dati* compare solo nell'app avviata in modalità debug (`flutter run`) e non nella versione distribuita: gli altri utenti non hanno uno storico in quel formato e trasferiscono i dati con il backup ([REQ-FUN-14], [REQ-FUN-15]). Resta come rete di sicurezza finché il backup non è stato usato a lungo; il file dello storico contiene dati personali e non entra nel repository.
 
 * **[REQ-FUN-04]** - *Should have*
-  * **Descrizione**: Il sistema dovrebbe permettere all'utente di creare, rinominare ed eliminare categorie, che funzionano come cartelle per gli spot (es. le valli minori come *Val Stabina*, oppure zone come *Basso Brembo*).
-  * **Elaborazione**: Una categoria che contiene spot non può essere eliminata: l'utente deve prima spostarne gli spot in un'altra categoria.
+  * **Descrizione**: Il sistema dovrebbe permettere all'utente di creare, rinominare ed eliminare categorie, che funzionano come cartelle per gli spot (es. una valle laterale, oppure un tratto di fiume come *basso corso*).
+  * **Elaborazione**: Una categoria che contiene spot non può essere eliminata così com'è: eliminandola, l'app chiede in quale altra categoria spostarne gli spot e fa le due operazioni insieme. Le categorie si gestiscono dalla schermata *Cataloghi*, che mostra quanti spot ha ognuna; toccando una categoria (o un ambiente) si apre l'elenco dei suoi spot, da cui si apre il modulo di ciascuno.
   * **Output**: Possibilità di assegnare uno o più spot a una categoria e di spostarli da una categoria all'altra.
 
 * **[REQ-FUN-05]** - *Should have*
@@ -172,7 +172,7 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
 * **[REQ-FUN-09]** - *Could have*
   * **Descrizione**: Il sistema potrebbe permettere di gestire un catalogo delle esche utilizzate, utile per ricerche filtrate delle pescate o per statistiche (es. in quante pescate questa stagione ho usato la gomma). Non si registra la quantità di catture per ciascuna esca: sarebbe troppo dettagliato, poco rilevante e rallenterebbe molto la registrazione delle pescate.
   * **Input**: Nome esca, descrizione (es. amo adottato, lunghezza, peso), foto (opzionale).
-  * **Elaborazione**: Le informazioni di un'esca sono sempre modificabili; in una pescata si possono selezionare più esche, con possibilità di crearne una al momento.
+  * **Elaborazione**: Le informazioni di un'esca sono sempre modificabili; in una pescata si possono selezionare più esche, con possibilità di crearne una al momento. Il catalogo (schermata *Cataloghi*) mostra in quante pescate è stata usata ogni esca: un'esca mai usata si può eliminare, una già usata si può solo **nascondere**, così non compare più nei moduli ma resta nelle pescate in cui è stata usata e si può mostrare di nuovo. Lo stesso vale per specie e caratteristiche.
   * **Output / Risposta**: Catalogo esche.
 
 #### 3.2.3 Pianificazione
@@ -240,10 +240,12 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
     * nomi di condizioni e valori unici senza distinzione di maiuscole (all'interno della stessa condizione, per i valori);
     * l'ordine dei valori definisce la scala della condizione, usata da filtri e statistiche;
     * un valore usato in almeno una pescata non può essere eliminato ma solo disattivato; una condizione può essere eliminata solo se nessuno dei suoi valori è stato usato, altrimenti si disattiva;
+    * la condizione *Meteo* c'è sempre: non si può rinominare né eliminare, ed è l'unica i cui valori hanno un'icona, scelta da un insieme di simboli del tempo (sole, nuvola, pioggia, neve…), che compare accanto al nome nel modulo, nella scheda e nell'elenco delle pescate;
+    * l'ordine delle condizioni nel modulo della pescata si cambia trascinandole;
     * nel form di una pescata compaiono le condizioni attive collegate all'ambiente dello spot, più quelle che la pescata ha già compilato;
     * prima di cambiare l'ambiente di uno spot, l'app segnala le condizioni usate dalle sue pescate e non previste dal nuovo ambiente, proponendo di collegarle.
   * **Output**: Condizioni e valori disponibili nella registrazione delle pescate e nei filtri dello storico.
-  * **Valori iniziali**: *Livello* (Secca, Magra, Normale, Morbida, Piena), *Trasparenza* (Sporca, Velata, Chiara) e *Fondo* (Scuro, Normale, Pulito) collegate a Torrente e Fiume; *Meteo* (Sereno, Velato, Variabile, Coperto, Plumbeo, Pioggia, Ventoso) collegata a tutti gli ambienti di base.
+  * **Valori iniziali**: *Livello* (Secca, Magra, Normale, Morbida, Piena), *Trasparenza* (Sporca, Velata, Chiara) e *Fondo* (Scuro, Normale, Pulito) collegate a Torrente e Fiume; *Meteo* (Sereno, Velato, Variabile, Coperto, Pioggia, ognuno con la sua icona) collegata a tutti gli ambienti di base.
 
 ---
 
@@ -261,7 +263,8 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
   * un ambiente usato da almeno uno spot non può essere eliminato;
   * l'eliminazione di uno spot elimina il suo tratto e le sue pianificazioni, mentre le pescate svolte nello spot restano nello storico senza spot associato (è l'unico modo in cui una pescata può trovarsi senza spot, vedi [REQ-FUN-06]);
   * l'eliminazione di una pescata elimina riepiloghi, catture memorabili e foto collegate, compresi i file immagine sul dispositivo;
-  * una specie usata in almeno una pescata o cattura memorabile non può essere eliminata.
+  * una specie usata in almeno una pescata o cattura memorabile non può essere eliminata;
+  * un'esca o una caratteristica usata in almeno una pescata non può essere eliminata: si nasconde (vedi [REQ-FUN-09]). Il database da solo eliminerebbe i legami a cascata (`CASCADE`), perdendo dati delle pescate: il controllo lo fa il `CatalogoRepository` prima di eliminare.
 
 * **[REQ-DES-08]**: Il collegamento tra condizioni e ambienti guida soltanto il form di registrazione e non vincola i dati: il database non impone che le condizioni di una pescata siano previste dall'ambiente del suo spot. In questo modo cambiare l'ambiente di uno spot o i collegamenti di un ambiente non rende invalide né cancella le condizioni già registrate nelle pescate passate.
 
