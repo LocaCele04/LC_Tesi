@@ -3,6 +3,7 @@ import 'package:diario_pesca/models/catalogo/caratteristica.dart';
 import 'package:diario_pesca/models/catalogo/esca.dart';
 import 'package:diario_pesca/models/catalogo/specie.dart';
 import 'package:diario_pesca/models/enums.dart';
+import 'package:diario_pesca/models/foto.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
@@ -228,6 +229,49 @@ void main() {
       expect(m.modificato, isFalse);
       m.impostaSpot('Riva Bassa', 'Torrente');
       expect(m.modificato, isTrue);
+    });
+  });
+
+  group('Modulo pescata - Foto', () {
+    const prima = Foto(percorso: 'a.jpg', percorsoThumbnail: 'anteprime/a.jpg');
+    const seconda = Foto(percorso: 'b.jpg', percorsoThumbnail: 'anteprime/b.jpg');
+
+    test('aggiungere e togliere foto modifica il modulo', () {
+      final m = modulo();
+      m.aggiungiFoto(const [prima, seconda]);
+      expect(bozza().foto, [prima, seconda]);
+      expect(m.modificato, isTrue);
+
+      m.togliFoto(prima);
+      expect(bozza().foto, [seconda]);
+      m.togliFoto(seconda);
+      expect(bozza().foto, isEmpty);
+      expect(m.modificato, isFalse);
+    });
+
+    test('le foto si salvano con la pescata e si ritrovano riaprendola', () async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaData(DateTime(2026, 2, 18));
+      m.impostaFascia(FasciaOraria.alba);
+      m.aggiungiFoto(const [prima, seconda]);
+
+      final salvata = await m.salva();
+      final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      expect(completa!.foto.map((f) => f.percorso), ['a.jpg', 'b.jpg']);
+      expect(completa.foto.map((f) => f.percorsoThumbnail), ['anteprime/a.jpg', 'anteprime/b.jpg']);
+
+      // Riaprendo la pescata le foto sono nella bozza, e il modulo non è
+      // modificato finché non se ne toglie una.
+      final apertura = (pescata: completa, ambiente: 'Torrente');
+      container.listen(moduloPescataProvider(apertura), (_, _) {});
+      final riaperto = container.read(moduloPescataProvider(apertura).notifier);
+      final fotoRiaperte = container.read(moduloPescataProvider(apertura)).foto;
+      expect(fotoRiaperte, hasLength(2));
+      expect(riaperto.modificato, isFalse);
+      riaperto.togliFoto(fotoRiaperte.first);
+      expect(container.read(moduloPescataProvider(apertura)).foto.map((f) => f.percorso), ['b.jpg']);
+      expect(riaperto.modificato, isTrue);
     });
   });
 

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../data/archivio_foto.dart';
 import '../../data/database_helper.dart';
@@ -8,6 +11,7 @@ import '../../repositories/obiettivi_repository.dart';
 import '../../repositories/pescate_repository.dart';
 import '../../repositories/territorio_repository.dart';
 import '../../services/backup_service.dart';
+import '../../services/foto_service.dart';
 import '../../services/import_service.dart';
 import '../../services/meteo_service.dart';
 import '../../services/posizione_service.dart';
@@ -30,9 +34,21 @@ final databaseHelperProvider = Provider<DatabaseHelper>(
   (ref) => DatabaseHelper.instance,
 );
 
+/// Cartella delle foto dell'app. `main` la sostituisce con quella nei
+/// documenti dell'app (`foto/`); qui una cartella temporanea, per i test.
+final cartellaFotoProvider = Provider<Directory>(
+  (ref) => Directory(p.join(Directory.systemTemp.path, 'diario_pesca_foto')),
+);
+
 /// Accesso ai file delle foto sul dispositivo.
 final archivioFotoProvider = Provider<ArchivioFoto>(
-  (ref) => const ArchivioFoto(),
+  (ref) => ArchivioFoto(cartella: ref.watch(cartellaFotoProvider)),
+);
+
+/// Acquisizione delle foto (galleria e fotocamera). Nei test si sostituisce
+/// con una versione con una sorgente finta.
+final fotoServiceProvider = Provider<FotoService>(
+  (ref) => FotoService(cartella: ref.watch(cartellaFotoProvider)),
 );
 
 final catalogoRepositoryProvider = Provider<CatalogoRepository>(
@@ -86,9 +102,13 @@ final posizioneServiceProvider = Provider<PosizioneService>(
 );
 
 /// Backup e ripristino di tutti i dati.
-final backupServiceProvider = Provider<BackupService>(
-  (ref) => BackupService(dbHelper: ref.watch(databaseHelperProvider)),
-);
+final backupServiceProvider = Provider<BackupService>((ref) {
+  final cartella = ref.watch(cartellaFotoProvider);
+  return BackupService(
+    dbHelper: ref.watch(databaseHelperProvider),
+    cartellaFoto: () async => cartella,
+  );
+});
 
 /// Import dello storico da un file JSON. Strumento di migrazione dei dati
 /// per lo sviluppatrice: la voce di menu compare solo in modalità debug.

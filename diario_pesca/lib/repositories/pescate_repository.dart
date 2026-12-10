@@ -148,6 +148,23 @@ class PescateRepository {
     };
   }
 
+  /// Id delle pescate che hanno almeno una foto (per l'icona nell'elenco).
+  Future<Set<int>> getPescateConFoto() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('SELECT DISTINCT pescata_id FROM Foto WHERE pescata_id IS NOT NULL');
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
+  /// Percorsi di tutti i file usati dalle foto (foto e anteprime, di
+  /// pescate, catture ed esche): gli altri file della cartella sono orfani.
+  Future<Set<String>> getPercorsiFoto() async {
+    final db = await _dbHelper.database;
+    final righe = await db.query('Foto', columns: ['percorso', 'percorsoThumbnail']);
+    return {
+      for (final r in righe) ...[r['percorso'] as String, r['percorsoThumbnail'] as String],
+    };
+  }
+
   /// Icone dei valori delle condizioni scelti in ogni pescata (id → nomi
   /// delle icone), nell'ordine delle condizioni del modulo; i valori senza
   /// icona non compaiono, e nemmeno le pescate senza nessuna icona.

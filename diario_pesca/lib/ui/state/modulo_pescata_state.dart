@@ -6,6 +6,7 @@ import '../../models/catalogo/esca.dart';
 import '../../models/catalogo/specie.dart';
 import '../../models/catalogo/valore_condizione.dart';
 import '../../models/enums.dart';
+import '../../models/foto.dart';
 import '../../models/pescate/pescata.dart';
 import '../../models/pescate/riepilogo_caratteristica.dart';
 import '../../models/pescate/riepilogo_specie.dart';
@@ -53,7 +54,7 @@ class BozzaCattura {
 /// metà ("12,") non viene perso né trasformato.
 class BozzaPescata {
   /// Pescata che si sta modificando, `null` per una pescata nuova. Da qui
-  /// vengono id, foto e catture memorabili, che il modulo non modifica.
+  /// vengono id e catture memorabili, che il modulo non modifica.
   final Pescata? originale;
   final String? spotNome;
 
@@ -74,6 +75,10 @@ class BozzaPescata {
   final String tempAcqua;
   final String note;
 
+  /// Foto della pescata: quelle già salvate e quelle appena aggiunte, già
+  /// copiate nella cartella dell'app ma non ancora nel database.
+  final List<Foto> foto;
+
   const BozzaPescata({
     this.originale,
     this.spotNome,
@@ -86,6 +91,7 @@ class BozzaPescata {
     this.nuoveSpecie = const [],
     this.tempAcqua = '',
     this.note = '',
+    this.foto = const [],
   });
 
   /// Bozza per modificare [pescata], salvata in uno spot di [ambiente]
@@ -114,6 +120,7 @@ class BozzaPescata {
         ],
         tempAcqua: _testo(pescata.tempAcqua),
         note: pescata.note ?? '',
+        foto: pescata.foto,
       );
 
   bool get isNuova => originale == null;
@@ -143,6 +150,7 @@ class BozzaPescata {
           ].join('/'),
       tempAcqua.trim(),
       note.trim(),
+      'foto:${foto.map((f) => f.percorso).join(',')}',
     ].join('\u0001');
   }
 
@@ -157,6 +165,7 @@ class BozzaPescata {
     List<String>? nuoveSpecie,
     String? tempAcqua,
     String? note,
+    List<Foto>? foto,
   }) {
     return BozzaPescata(
       originale: originale,
@@ -170,6 +179,7 @@ class BozzaPescata {
       nuoveSpecie: nuoveSpecie ?? this.nuoveSpecie,
       tempAcqua: tempAcqua ?? this.tempAcqua,
       note: note ?? this.note,
+      foto: foto ?? this.foto,
     );
   }
 
@@ -221,7 +231,7 @@ class BozzaPescata {
     final noteTrim = note.trim();
     return Pescata(
       id: originale?.id,
-      foto: originale?.foto ?? const [],
+      foto: foto,
       cattureMemorabili: originale?.cattureMemorabili ?? const [],
       data: data,
       fasciaOraria: fasciaOraria!,
@@ -463,6 +473,15 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
 
 
   void impostaNote(String testo) => state = state.copyWith(note: testo);
+
+  /// Aggiunge in fondo le foto appena scelte o scattate.
+  void aggiungiFoto(List<Foto> nuove) => state = state.copyWith(foto: [...state.foto, ...nuove]);
+
+  /// Toglie una foto dalla pescata. Il file resta finché non si salva: se
+  /// la foto era già salvata lo cancella il repository dopo il salvataggio,
+  /// se era nuova lo cancella la pulizia all'avvio.
+  void togliFoto(Foto foto) =>
+      state = state.copyWith(foto: [for (final f in state.foto) if (f.percorso != foto.percorso) f]);
 
   /// Salva la pescata. Se la bozza non è valida lancia [BozzaNonValida]
   /// con l'elenco dei problemi; gli errori del database arrivano invariati.

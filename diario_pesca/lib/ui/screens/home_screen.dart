@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../mappa/mappa_screen.dart';
+import '../state/dipendenze.dart';
 import '../state/memoria_ui.dart';
 import 'elenco_pescate_screen.dart';
 import 'elenco_spot_screen.dart';
@@ -35,6 +36,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (salvata is int && salvata >= 0 && salvata < _numeroSezioni) {
       _sezione = salvata;
       _mappaAperta = salvata == _sezioneMappa;
+    }
+    _eliminaFotoOrfane();
+  }
+
+  /// Toglie dalla cartella le foto che nessuna pescata usa più, per esempio
+  /// quelle aggiunte a un modulo chiuso senza salvare. Avviene in silenzio:
+  /// se qualcosa va storto si riprova al prossimo avvio.
+  Future<void> _eliminaFotoOrfane() async {
+    try {
+      final usate = await ref.read(pescateRepositoryProvider).getPercorsiFoto();
+      await ref.read(fotoServiceProvider).eliminaOrfane(usate);
+    } catch (e) {
+      debugPrint('Pulizia delle foto non riuscita: $e');
     }
   }
 

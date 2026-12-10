@@ -121,7 +121,10 @@ void main() {
       expect(find.text('nuova'), findsOneWidget);
       expect(find.text('1 selezionate su 2'), findsOneWidget);
 
-      // Annullando, resta selezionata
+      // Annullando, resta selezionata. L'esca nuova sta in cima all'elenco
+      // delle esche, che può essere finita sotto la barra in alto: prima la
+      // si porta sullo schermo.
+      await _scorriFino(tester, find.text('Streamer nero'));
       await tester.tap(find.text('Streamer nero'));
       await tester.pumpAndSettle();
       expect(find.text('Scartare l\'esca "Streamer nero"?'), findsOneWidget);
@@ -130,6 +133,7 @@ void main() {
       expect(find.text('1 selezionate su 2'), findsOneWidget);
 
       // Confermando, viene scartata
+      await _scorriFino(tester, find.text('Streamer nero'));
       await tester.tap(find.text('Streamer nero'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Scarta'));
@@ -138,6 +142,7 @@ void main() {
       expect(find.text('0 selezionate su 1'), findsOneWidget);
 
       // Un'esca del catalogo si toglie senza domande
+      await _scorriFino(tester, find.text('Gomma verde'));
       await tester.tap(find.text('Gomma verde'));
       await tester.pump();
       await tester.tap(find.text('Gomma verde'));

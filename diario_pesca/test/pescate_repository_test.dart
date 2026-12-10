@@ -497,6 +497,20 @@ void main() {
         completa.riepiloghiSpecie.first.dettagli.single.caratteristica.nome,
         'Pinna bianca',
       );
+
+      // Icona nell'elenco: solo la pescata ha foto sue (l'esca e la
+      // cattura non contano).
+      expect(await pescateRepo.getPescateConFoto(), {pescata.id});
+      // Pulizia all'avvio: tutti i file usati, foto e anteprime di
+      // pescata, esca e cattura.
+      expect(await pescateRepo.getPercorsiFoto(), {
+        '/img/pescata.jpg',
+        '/img/thumb_pescata.jpg',
+        '/img/esca_jerk.jpg',
+        '/img/thumb_esca_jerk.jpg',
+        '/img/cattura.jpg',
+        '/img/thumb_cattura.jpg',
+      });
     });
 
     test('salvaCatturaMemorabile blocca caratteristiche appartenenti a specie diversa', () async {

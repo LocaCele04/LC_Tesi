@@ -13,6 +13,7 @@ import '../state/pescate_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/etichette.dart';
+import '../widgets/foto_widgets.dart';
 import '../widgets/icone.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
@@ -182,6 +183,10 @@ class _Contenuto extends ConsumerWidget {
         if (pescata.note != null) ...[
           const _Titolo('Note'),
           Text(pescata.note!),
+        ],
+        if (pescata.foto.isNotEmpty) ...[
+          const _Titolo('Foto'),
+          AnteprimeFoto(foto: pescata.foto),
         ],
       ],
     );

@@ -170,6 +170,7 @@ class _Elenco extends ConsumerWidget {
     final totali = ref.watch(totaliCattureProvider).value ?? const {};
     final senzaMeteo = ref.watch(pescateSenzaMeteoProvider).value ?? const {};
     final icone = ref.watch(iconeCondizioniProvider).value ?? const <int, List<String>>{};
+    final conFoto = ref.watch(pescateConFotoProvider).value ?? const <int>{};
 
     final righe = <Widget>[];
     String? meseCorrente;
@@ -179,7 +180,13 @@ class _Elenco extends ConsumerWidget {
         meseCorrente = mese;
         righe.add(_TitoloMese(mese));
       }
-      righe.add(_Giornata(giornata: giornata, totali: totali, senzaMeteo: senzaMeteo, icone: icone));
+      righe.add(_Giornata(
+        giornata: giornata,
+        totali: totali,
+        senzaMeteo: senzaMeteo,
+        icone: icone,
+        conFoto: conFoto,
+      ));
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -197,12 +204,14 @@ class _Giornata extends StatelessWidget {
     required this.totali,
     required this.senzaMeteo,
     required this.icone,
+    required this.conFoto,
   });
 
   final GiornataDiPesca giornata;
   final Map<int, int> totali;
   final Set<int> senzaMeteo;
   final Map<int, List<String>> icone;
+  final Set<int> conFoto;
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +239,7 @@ class _Giornata extends StatelessWidget {
               totale: totali[p.id] ?? 0,
               meteoDaScaricare: senzaMeteo.contains(p.id),
               icone: icone[p.id] ?? const [],
+              haFoto: conFoto.contains(p.id),
             ),
         ],
       ),
@@ -260,6 +270,7 @@ class _RigaPescata extends StatelessWidget {
     required this.totale,
     required this.meteoDaScaricare,
     required this.icone,
+    this.haFoto = false,
   });
 
   final Pescata pescata;
@@ -268,6 +279,9 @@ class _RigaPescata extends StatelessWidget {
 
   /// Icone delle condizioni osservate (es. il sole per "Meteo: Sereno").
   final List<String> icone;
+
+  /// La pescata ha almeno una foto: icona della macchina fotografica.
+  final bool haFoto;
 
   @override
   Widget build(BuildContext context) {
@@ -284,6 +298,14 @@ class _RigaPescata extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8),
                 child: Icon(iconaValore(nome), size: 16, color: colori.onSurfaceVariant),
               ),
+          if (haFoto)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                message: 'Con foto',
+                child: Icon(Icons.photo_camera_outlined, size: 16, color: colori.onSurfaceVariant),
+              ),
+            ),
         ],
       ),
       leading: meteoDaScaricare

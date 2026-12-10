@@ -12,6 +12,7 @@ import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
 import '../widgets/etichette.dart';
+import '../widgets/foto_widgets.dart';
 import '../widgets/icone.dart';
 import '../widgets/scelta_spot.dart';
 import '../widgets/vista_asincrona.dart';
@@ -150,6 +151,12 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
               onChanged: modulo.impostaNote,
+            ),
+            const _Titolo('Foto'),
+            SezioneFoto(
+              foto: bozza.foto,
+              onAggiunte: modulo.aggiungiFoto,
+              onTogli: modulo.togliFoto,
             ),
             const SizedBox(height: 32),
             FilledButton.icon(
