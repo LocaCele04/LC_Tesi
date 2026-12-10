@@ -41,3 +41,9 @@ const _puntiCardinali = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 /// Punto cardinale (in italiano) da cui arriva il vento, dai gradi
 /// meteorologici: 0 = nord, 90 = est, 180 = sud, 270 = ovest.
 String puntoCardinale(int gradi) => _puntiCardinali[((gradi % 360) / 45).round() % 8];
+
+String etichettaDifficolta(Difficolta difficolta) => switch (difficolta) {
+      Difficolta.bassa => 'Bassa',
+      Difficolta.media => 'Media',
+      Difficolta.alta => 'Alta',
+    };

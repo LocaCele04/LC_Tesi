@@ -5,6 +5,7 @@ import '../../models/territorio/spot.dart';
 import '../state/spot_state.dart';
 import '../widgets/vista_asincrona.dart';
 import 'modulo_spot_screen.dart';
+import 'scheda_spot_screen.dart';
 
 /// Elenco degli spot (scheda "Spot" della schermata principale). Osserva
 /// [elencoSpotProvider] e si ridisegna da sola quando gli spot cambiano;
@@ -79,7 +80,7 @@ class _RigaSpot extends StatelessWidget {
       title: Text(spot.nome),
       subtitle: Text('${spot.ambiente} · ${spot.categoriaNome}'),
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => ModificaSpotScreen(nome: spot.nome)),
+        MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: spot.nome)),
       ),
       trailing: spot.battuto
           ? const Tooltip(
