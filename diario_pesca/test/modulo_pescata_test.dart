@@ -141,12 +141,12 @@ void main() {
       final m = modulo();
       final catalogo = await container.read(escheProvider.future);
 
-      final esistente = m.aggiungiEscaNuova('  gomma VERDE 7 cm ', catalogo);
+      final esistente = m.aggiungiEscaNuova(const Esca(nome: '  gomma VERDE 7 cm '), catalogo);
       expect(esistente.id, isNotNull);
-      final nuova = m.aggiungiEscaNuova('Streamer nero', catalogo);
+      final nuova = m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero'), catalogo);
       expect(nuova.isNuovo, isTrue);
       // La stessa esca nuova scritta due volte non si duplica
-      m.aggiungiEscaNuova('streamer nero', catalogo);
+      m.aggiungiEscaNuova(const Esca(nome: 'streamer nero'), catalogo);
       expect(bozza().esche.map((e) => e.nome), ['Gomma verde 7 cm', 'Streamer nero']);
 
       m.alternaEsca(esistente);
@@ -290,8 +290,9 @@ void main() {
       m.impostaValore(livello, livello.valori.firstWhere((v) => v.nome == 'Normale'));
       m.impostaTempAcqua('7');
       final catalogo = await container.read(escheProvider.future);
-      m.aggiungiEscaNuova('Gomma verde 7 cm', catalogo);
-      m.aggiungiEscaNuova('Streamer nero', catalogo);
+      m.aggiungiEscaNuova(const Esca(nome: 'Gomma verde 7 cm'), catalogo);
+      // Esca nuova scritta con il modulo completo: descrizione compresa
+      m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero', descrizione: 'Coda di marabù'), catalogo);
       m.aggiungiCattura();
       m.aggiungiCattura();
       final righe = bozza().catture;
@@ -313,6 +314,8 @@ void main() {
       expect(completa.note, 'Acqua bella dopo la pioggia');
       expect(completa.valoriCondizioni.single.nome, 'Normale');
       expect(completa.esche.map((e) => e.nome), containsAll(['Gomma verde 7 cm', 'Streamer nero']));
+      // L'esca nuova entra nel catalogo con la sua descrizione
+      expect(completa.esche.singleWhere((e) => e.nome == 'Streamer nero').descrizione, 'Coda di marabù');
       final trota = completa.riepiloghiSpecie.firstWhere((r) => r.specieNome == 'Trota');
       expect(trota.quantita, 7);
       expect(trota.dettagli.single.quantita, 5);

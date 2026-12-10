@@ -12,13 +12,19 @@ import 'comuni_cataloghi.dart';
 /// nuova. [esistenti] serve a non ripetere un nome già usato. Salvando si
 /// chiude e restituisce l'esca salvata.
 ///
+/// Con [soloBozza] (esca nuova scritta nel modulo della pescata) non salva
+/// niente: restituisce l'esca senza id, che entra nel catalogo solo
+/// salvando la pescata e viene scartata se la si toglie dalla selezione,
+/// come le specie nuove.
+///
 /// Le foto aggiunte e poi abbandonate (uscita senza salvare) restano nella
 /// cartella fino alla pulizia all'avvio dell'app.
 class ModuloEscaScreen extends ConsumerStatefulWidget {
-  const ModuloEscaScreen({super.key, this.esca, required this.esistenti});
+  const ModuloEscaScreen({super.key, this.esca, required this.esistenti, this.soloBozza = false});
 
   final Esca? esca;
   final List<Esca> esistenti;
+  final bool soloBozza;
 
   @override
   ConsumerState<ModuloEscaScreen> createState() => _ModuloEscaScreenState();
@@ -57,6 +63,14 @@ class _ModuloEscaScreenState extends ConsumerState<ModuloEscaScreen> {
       return;
     }
     final descrizione = _descrizione.text.trim();
+    if (widget.soloBozza) {
+      Navigator.of(context).pop(Esca(
+        nome: nome,
+        descrizione: descrizione.isEmpty ? null : descrizione,
+        foto: _foto,
+      ));
+      return;
+    }
     setState(() => _salvataggio = true);
     Esca? salvata;
     final riuscito = await eseguiModifica(
@@ -131,10 +145,17 @@ class _ModuloEscaScreenState extends ConsumerState<ModuloEscaScreen> {
                   ]),
             ),
             const SizedBox(height: 32),
+            if (widget.soloBozza) ...[
+              Text(
+                'L\'esca entra nel catalogo solo salvando la pescata.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton.icon(
               onPressed: _salvataggio ? null : _salva,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Salva'),
+              icon: Icon(widget.soloBozza ? Icons.add : Icons.save_outlined),
+              label: Text(widget.soloBozza ? 'Aggiungi alla pescata' : 'Salva'),
             ),
           ],
         ),

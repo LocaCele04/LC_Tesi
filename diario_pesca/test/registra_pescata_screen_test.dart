@@ -113,8 +113,11 @@ void main() {
       await _scorriFino(tester, find.text('Nuova esca'));
       await tester.tap(find.text('Nuova esca'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Nome dell\'esca'), 'Streamer nero');
-      await tester.tap(find.text('Aggiungi'));
+      // Si apre il modulo completo dell'esca, che non la salva subito
+      expect(find.text('Dalla galleria'), findsOneWidget);
+      expect(find.text('L\'esca entra nel catalogo solo salvando la pescata.'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Nome'), 'Streamer nero');
+      await tester.tap(find.text('Aggiungi alla pescata'));
       await tester.pumpAndSettle();
       // L'esca nuova è selezionata e compare in cima, segnata come nuova
       expect(find.text('Streamer nero'), findsOneWidget);

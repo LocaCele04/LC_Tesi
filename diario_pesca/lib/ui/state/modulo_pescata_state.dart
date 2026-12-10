@@ -376,8 +376,8 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
   /// del catalogo ([esistenti], senza distinzione di maiuscole e spazi)
   /// seleziona quella invece di crearne un doppione; altrimenti l'esca nuova
   /// verrà creata al salvataggio. Restituisce l'esca selezionata.
-  Esca aggiungiEscaNuova(String nome, List<Esca> esistenti) {
-    final cercata = Esca(nome: nome.trim());
+  Esca aggiungiEscaNuova(Esca nuova, List<Esca> esistenti) {
+    final cercata = Esca(nome: nuova.nome.trim(), descrizione: nuova.descrizione, foto: nuova.foto);
     final esca = esistenti.firstWhere(
       (e) => _stessaEsca(e, cercata),
       orElse: () => cercata,

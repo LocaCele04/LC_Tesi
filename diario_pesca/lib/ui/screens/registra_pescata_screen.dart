@@ -16,6 +16,7 @@ import '../widgets/foto_widgets.dart';
 import '../widgets/icone.dart';
 import '../widgets/scelta_spot.dart';
 import '../widgets/vista_asincrona.dart';
+import 'cataloghi/modulo_esca_screen.dart';
 import 'modulo_spot_screen.dart';
 
 /// Modulo per registrare una nuova pescata ([REQ-FUN-06] e [REQ-FUN-07]):
@@ -330,10 +331,15 @@ class _Esche extends ConsumerStatefulWidget {
 class _EscheState extends ConsumerState<_Esche> {
   String _filtro = '';
 
+  /// Apre il modulo completo dell'esca (nome, descrizione, foto) senza
+  /// salvarla: l'esca entra nel catalogo solo salvando la pescata.
   Future<void> _nuovaEsca(List<Esca> catalogo) async {
-    final nome = await chiediNome(context, titolo: 'Nuova esca', etichetta: 'Nome dell\'esca');
-    if (nome != null) {
-      ref.read(moduloPescataProvider(widget.apertura).notifier).aggiungiEscaNuova(nome, catalogo);
+    final nuoveInBozza = ref.read(moduloPescataProvider(widget.apertura)).esche.where((e) => e.isNuovo);
+    final esca = await Navigator.of(context).push<Esca>(MaterialPageRoute(
+      builder: (_) => ModuloEscaScreen(esistenti: [...catalogo, ...nuoveInBozza], soloBozza: true),
+    ));
+    if (esca != null && mounted) {
+      ref.read(moduloPescataProvider(widget.apertura).notifier).aggiungiEscaNuova(esca, catalogo);
     }
   }
 
