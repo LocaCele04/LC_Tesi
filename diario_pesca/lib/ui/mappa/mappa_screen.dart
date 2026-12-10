@@ -18,6 +18,7 @@ import '../state/mappa_state.dart';
 import '../state/memoria_ui.dart';
 import '../state/spot_state.dart';
 import '../widgets/etichette.dart';
+import '../widgets/scelta_spot.dart';
 import 'colori_mappa.dart';
 import 'disegna_tratto_screen.dart';
 import 'modulo_divieto_screen.dart';
@@ -106,17 +107,51 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
     final tutti = ref.read(spotSullaMappaProvider).value;
     if (nome == null || !_pronta || tutti == null) return;
     ref.read(spotDaMostrareProvider.notifier).fatto();
-    final punti = [
-      for (final s in tutti)
-        if (s.nome == nome) ...s.coordinate,
-    ];
-    if (punti.isEmpty) return;
-    final dove = inquadratura(punti);
-    final adatta = dove.adatta;
-    if (adatta != null) {
-      _controller.fitCamera(adatta);
-    } else {
-      _controller.move(dove.centro, _controller.camera.zoom < dove.zoom ? dove.zoom : _controller.camera.zoom);
+    for (final s in tutti) {
+      if (s.nome == nome) _centraSu(s);
+    }
+  }
+
+  /// Cerca uno spot per nome, categoria o ambiente (lo stesso pannello della
+  /// scelta dello spot nella pescata): la mappa si centra sullo spot e si
+  /// apre il suo pannello, come toccandone la linea.
+  Future<void> _cercaSpot() async {
+    final tutti = ref.read(spotSullaMappaProvider).value;
+    if (tutti == null) return;
+    final scelto = await scegliSpot(context, tutti);
+    if (scelto == null || !mounted) return;
+    _centraSu(scelto, conPannello: true);
+    _apri(scelto);
+  }
+
+  /// Inquadra il tratto di [spot]. Con [conPannello] lascia libera la parte
+  /// bassa della mappa, dove si apre il pannello dello spot. Se lo spot non
+  /// ha punti o è nascosto dai filtri lo dice, e per i filtri offre di
+  /// toglierli.
+  void _centraSu(Spot spot, {bool conPannello = false}) {
+    final messaggi = ScaffoldMessenger.of(context)..clearSnackBars();
+    final punti = spot.coordinate;
+    if (punti.isEmpty) {
+      messaggi.showSnackBar(SnackBar(content: Text('"${spot.nome}" non ha punti sulla mappa.')));
+      return;
+    }
+    final altezza = MediaQuery.sizeOf(context).height;
+    final sotto = conPannello ? (altezza * 0.4).clamp(48.0, 320.0) : 48.0;
+    _controller.fitCamera(CameraFit.coordinates(
+      coordinates: [for (final p in punti) latLng(p)],
+      padding: EdgeInsets.fromLTRB(48, 48, 48, sotto),
+      // Un solo punto non ha un'estensione: lo zoom lo decide il massimo.
+      maxZoom: punti.length == 1 ? 15 : 16,
+    ));
+    final vista = ref.read(vistaMappaProvider);
+    if (!vista.mostra(spot)) {
+      messaggi.showSnackBar(SnackBar(
+        content: Text('"${spot.nome}" è nascosto dai filtri.'),
+        action: SnackBarAction(
+          label: 'Togli i filtri',
+          onPressed: ref.read(vistaMappaProvider.notifier).azzeraFiltri,
+        ),
+      ));
     }
   }
 
@@ -215,6 +250,11 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
       appBar: AppBar(
         title: const Text('Mappa'),
         actions: [
+          IconButton(
+            tooltip: 'Cerca uno spot',
+            onPressed: _cercaSpot,
+            icon: const Icon(Icons.search),
+          ),
           PopupMenuButton<Colorazione>(
             tooltip: 'Colora per',
             icon: const Icon(Icons.palette_outlined),
@@ -333,7 +373,7 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
             ),
           ),
           children: [
-            stratoSfondo(vista.sfondo),
+            if (ref.watch(tessereAttiveProvider)) stratoSfondo(vista.sfondo),
             GestureDetector(
               onTap: () => _apriDaTocco(_toccoDivieti),
               child: PolylineLayer<Object>(
