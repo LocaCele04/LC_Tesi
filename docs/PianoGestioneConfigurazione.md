@@ -60,6 +60,7 @@ Ogni funzionalità o correzione viene sviluppata su un ramo dedicato a partire d
 - `bugfix/nome_bug`: per correzione di errori (es. `bugfix/fix-db-migration`).
 - `docs/nome_doc`: per aggiornamenti alla documentazione/UML.
 - `hotfix/nome`: per correzioni urgenti.
+- `release/vX.Y.Z`: per preparare un rilascio (es. `release/v0.2.0`). Contiene solo l'aggiornamento del numero di versione in `pubspec.yaml` e dei documenti che lo citano; si unisce su `dev` e poi `dev` si unisce su `main`, dove si mette il tag (vedi §3.3 e §3.4).
 
 ## 3.3 Semantic Versioning (Tagging)
 Al raggiungimento di milestone significative o consegne per il docente, verrà creato un tag nel formato `vX.Y.Z`:
@@ -67,10 +68,11 @@ Al raggiungimento di milestone significative o consegne per il docente, verrà c
 - **Y (Minor):** Nuove funzionalità aggiunte a un modulo.
 - **Z (Patch):** Bugfix o piccoli ritocchi.
 
-Il numero di versione del tag coincide con `version` in `pubspec.yaml` (es. `version: 0.1.1+2` per `v0.1.1`); il numero dopo il `+` è il codice di versione per Android e va **sempre aumentato**, altrimenti il telefono non accetta l'aggiornamento.
+Il numero di versione del tag coincide con `version` in `pubspec.yaml` (es. `version: 0.2.0+3` per `v0.2.0`); il numero dopo il `+` è il codice di versione per Android e va **sempre aumentato**, altrimenti il telefono non accetta l'aggiornamento.
 
 ## 3.4 Rilascio dell'APK
 Ogni tag su `main` è pubblicato come *Release* di GitHub con il file di installazione per Android allegato, così l'app si prova senza strumenti di sviluppo (istruzioni nel `README.md`):
+0. Da `dev` aggiornato si crea il ramo `release/vX.Y.Z`, si aggiorna `version` in `pubspec.yaml` e lo si unisce su `dev` con una PR; poi una PR da `dev` a `main`.
 1. Su `main` aggiornato, dalla cartella `diario_pesca`: `flutter build apk --release`.
 2. Il file prodotto è `build/app/outputs/flutter-apk/app-release.apk`; si rinomina in `diario-pesca-vX.Y.Z.apk`.
 3. Su GitHub: *Releases → Draft a new release*, tag `vX.Y.Z` su `main`, descrizione delle novità, e l'APK trascinato nel riquadro *Attach binaries*.
@@ -124,6 +126,7 @@ seguendo questa naming convention:
 - feature/nome_feature , per nuove funzionalità (ad es. feature/login_page).
 - bugfix/nome_bug , per correzioni (ad es. bugfix/fix_login_page).
 - hotfix/nome , per correzioni urgenti (ad es. hotfix/deploy_error).  
+- release/vX.Y.Z , per preparare un rilascio (ad es. release/v0.2.0).
 
 Utilizzare nomi chiari e coerenti con ciò che il branch tratta, così da far
 capire e ricordare nell’immediato con cosa si ha a che fare.
