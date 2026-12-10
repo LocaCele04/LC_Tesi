@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../mappa/mappa_screen.dart';
 import '../state/dipendenze.dart';
+import '../state/mappa_state.dart';
 import '../state/memoria_ui.dart';
 import 'elenco_pescate_screen.dart';
 import 'elenco_spot_screen.dart';
@@ -62,6 +63,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Un'altra schermata ha chiesto di mostrare uno spot sulla mappa: si
+    // apre la sezione Mappa, che si centra da sola sullo spot.
+    ref.listen<String?>(spotDaMostrareProvider, (_, nome) {
+      if (nome != null && _sezione != _sezioneMappa) _apriSezione(_sezioneMappa);
+    });
     return Scaffold(
       body: IndexedStack(
         index: _sezione,

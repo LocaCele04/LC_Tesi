@@ -5,7 +5,9 @@ import 'package:diario_pesca/models/pescate/pescata.dart';
 import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/screens/scheda_pescata_screen.dart';
+import 'package:diario_pesca/ui/mappa/mappa_del_tratto.dart';
 import 'package:diario_pesca/ui/screens/scheda_spot_screen.dart';
+import 'package:diario_pesca/ui/state/mappa_state.dart';
 import 'package:diario_pesca/ui/state/pescate_state.dart';
 import 'package:diario_pesca/ui/state/scheda_spot_state.dart';
 import 'package:diario_pesca/ui/state/spot_state.dart';
@@ -46,7 +48,7 @@ const _valbrina = Spot(
   coordinate: [Coordinata(latitudine: 45.1, longitudine: 9.1, ordine: 0)],
 );
 
-Widget _app({Spot? spot = _valbrina, List<Pescata>? pescate}) => ProviderScope(
+Widget _app({Spot? spot = _valbrina, List<Pescata>? pescate, Widget? home}) => ProviderScope(
       overrides: [
         elencoPescateProvider.overrideWith(() => _PescateFinte(pescate ?? _pescate)),
         totaliCattureProvider.overrideWith((ref) async => _totali),
@@ -54,9 +56,11 @@ Widget _app({Spot? spot = _valbrina, List<Pescata>? pescate}) => ProviderScope(
         // La scheda della pescata resta in caricamento: qui interessa solo
         // che si apra.
         dettaglioPescataProvider.overrideWith((ref, id) => Completer<Pescata?>().future),
+        // Nessuna tessera scaricata durante i test
+        tessereAttiveProvider.overrideWithValue(false),
       ],
       retry: (tentativo, errore) => null,
-      child: const MaterialApp(home: SchedaSpotScreen(nome: 'Valbrina')),
+      child: MaterialApp(home: home ?? const SchedaSpotScreen(nome: 'Valbrina')),
     );
 
 /// Lista principale della scheda. Va indicata: anche il link del
@@ -99,6 +103,17 @@ void main() {
     });
   });
 
+  group('Spot da mostrare sulla mappa', () {
+    test('la richiesta resta finché la mappa non la esegue', () {
+      final container = ProviderContainer.test();
+      expect(container.read(spotDaMostrareProvider), isNull);
+      container.read(spotDaMostrareProvider.notifier).mostra('Valbrina');
+      expect(container.read(spotDaMostrareProvider), 'Valbrina');
+      container.read(spotDaMostrareProvider.notifier).fatto();
+      expect(container.read(spotDaMostrareProvider), isNull);
+    });
+  });
+
   group('SchedaSpotScreen', () {
     testWidgets('mostra i dati dello spot e le sue pescate, senza modificarle', (tester) async {
       await tester.pumpWidget(_app());
@@ -106,27 +121,29 @@ void main() {
 
       expect(find.text('Valbrina'), findsOneWidget);
       expect(find.text('Valle · Torrente'), findsOneWidget);
-      expect(find.text('7,5'), findsOneWidget);
-      expect(find.text('Media'), findsOneWidget);
-      expect(find.text('Accessibile'), findsOneWidget);
-      expect(find.text('840 m'), findsOneWidget);
-      expect(find.text('Salto alto dopo il ponte'), findsOneWidget);
-      expect(find.text('Meglio con acqua velata'), findsOneWidget);
-      // Nessun campo da compilare: è in sola lettura
-      expect(find.byType(TextField), findsNothing);
       expect(find.byTooltip('Modifica'), findsOneWidget);
       expect(find.text('Registra pescata qui'), findsOneWidget);
 
-      // Il riepilogo sta in cima, prima delle informazioni, su righe
-      // separate ognuna con la sua etichetta
+      // Il riepilogo sta in cima, prima della mappa e delle informazioni,
+      // su righe separate ognuna con la sua etichetta
       expect(
         tester.getTopLeft(find.text('Le tue pescate qui')).dy,
-        lessThan(tester.getTopLeft(find.text('Informazioni')).dy),
+        lessThan(tester.getTopLeft(find.byType(MappaDelTratto)).dy),
       );
       expect(find.text('3 in 2 giornate'), findsOneWidget);
       expect(find.text('Ultima giornata'), findsOneWidget);
       expect(find.text('Catture in tutto'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
+
+      // Le informazioni, sotto la mappa: si scorre fino alle note
+      await tester.scrollUntilVisible(find.text('Meglio con acqua velata'), 200, scrollable: _lista);
+      expect(find.text('7,5'), findsOneWidget);
+      expect(find.text('Media'), findsOneWidget);
+      expect(find.text('Accessibile'), findsOneWidget);
+      expect(find.text('840 m'), findsOneWidget);
+      expect(find.text('Salto alto dopo il ponte'), findsOneWidget);
+      // Nessun campo da compilare: è in sola lettura
+      expect(find.byType(TextField), findsNothing);
 
       // L'elenco delle pescate sta in fondo: solo quelle dello spot
       await tester.scrollUntilVisible(find.text('Sabato 3/10/2026'), 200, scrollable: _lista);
@@ -163,6 +180,35 @@ void main() {
       expect(find.text('Nessun punto: meteo non disponibile'), findsOneWidget);
       expect(find.text('Non ci hai ancora pescato.'), findsOneWidget);
       expect(find.text('Elenco delle pescate'), findsNothing);
+      // Senza punti non c'è niente da mostrare sulla mappa
+      expect(find.byType(MappaDelTratto), findsNothing);
+    });
+
+    testWidgets('toccando la piccola mappa si torna alla schermata principale e si chiede la mappa', (tester) async {
+      // Schermata principale finta, da cui si apre la scheda
+      await tester.pumpWidget(_app(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SchedaSpotScreen(nome: 'Valbrina')),
+              ),
+              child: const Text('Apri la scheda'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('Apri la scheda'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MappaDelTratto), findsOneWidget);
+      expect(find.text('Apri sulla mappa'), findsOneWidget);
+
+      await tester.tap(find.byType(MappaDelTratto));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SchedaSpotScreen), findsNothing);
+      final container = ProviderScope.containerOf(tester.element(find.text('Apri la scheda')));
+      expect(container.read(spotDaMostrareProvider), 'Valbrina');
     });
 
     testWidgets('uno spot che non esiste più lo dice', (tester) async {

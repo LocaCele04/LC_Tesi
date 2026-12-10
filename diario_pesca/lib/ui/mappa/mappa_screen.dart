@@ -50,6 +50,9 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
   /// Letta all'inizio: in `dispose` non si può più usare `ref`.
   late final MemoriaUi _memoria;
 
+  /// La mappa è disegnata e il controller si può usare.
+  bool _pronta = false;
+
   @override
   void initState() {
     super.initState();
@@ -90,6 +93,30 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
     final zoom = _memoria.leggi(ChiaviMemoria.zoom);
     if (lat is! double || lon is! double || zoom is! double) return null;
     return (centro: LatLng(lat, lon), zoom: zoom);
+  }
+
+  /// Centra la mappa sullo spot chiesto da un'altra schermata (vedi
+  /// [spotDaMostrareProvider]), poi azzera la richiesta. Se la mappa non è
+  /// ancora pronta (aperta per la prima volta, dati in caricamento) lo fa
+  /// appena lo diventa.
+  void _mostraSpotRichiesto() {
+    if (!mounted) return;
+    final nome = ref.read(spotDaMostrareProvider);
+    final tutti = ref.read(spotSullaMappaProvider).value;
+    if (nome == null || !_pronta || tutti == null) return;
+    ref.read(spotDaMostrareProvider.notifier).fatto();
+    final punti = [
+      for (final s in tutti)
+        if (s.nome == nome) ...s.coordinate,
+    ];
+    if (punti.isEmpty) return;
+    final dove = inquadratura(punti);
+    final adatta = dove.adatta;
+    if (adatta != null) {
+      _controller.fitCamera(adatta);
+    } else {
+      _controller.move(dove.centro, _controller.camera.zoom < dove.zoom ? dove.zoom : _controller.camera.zoom);
+    }
   }
 
   void _apriDaTocco(LayerHitNotifier<Object> notifier) {
@@ -177,6 +204,11 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
     // viene ricreata (e non perde l'inquadratura) dopo ogni salvataggio.
     final datiSpot = ref.watch(spotSullaMappaProvider);
     final datiDivieti = ref.watch(divietiProvider);
+    ref.listen<String?>(spotDaMostrareProvider, (_, nome) {
+      // Dopo il fotogramma: prima la schermata principale passa alla
+      // sezione Mappa, poi la mappa si sposta.
+      if (nome != null) WidgetsBinding.instance.addPostFrameCallback((_) => _mostraSpotRichiesto());
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -291,6 +323,10 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
             maxZoom: zoomMassimo,
             backgroundColor: coloreAttesaTessere,
             onMapEvent: _inquadraturaCambiata,
+            onMapReady: () {
+              _pronta = true;
+              _mostraSpotRichiesto();
+            },
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),

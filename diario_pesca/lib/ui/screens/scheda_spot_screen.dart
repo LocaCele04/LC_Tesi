@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/enums.dart';
 import '../../models/pescate/pescata.dart';
 import '../../models/territorio/spot.dart';
+import '../mappa/mappa_del_tratto.dart';
+import '../state/mappa_state.dart';
 import '../state/pescate_state.dart';
 import '../state/scheda_spot_state.dart';
 import '../state/spot_state.dart';
@@ -105,6 +107,10 @@ class _Contenuto extends StatelessWidget {
         // spot. L'elenco delle pescate, più lungo, sta in fondo.
         const _Titolo('Le tue pescate qui'),
         _RiepilogoPescate(nome: spot.nome),
+        if (spot.coordinate.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          MappaDelTratto(spot: spot, onTocco: () => mostraSullaMappa(context, spot.nome)),
+        ],
         const _Titolo('Informazioni'),
         _Riga('Voto', spot.voto == null ? 'Senza voto' : formattaNumero(spot.voto!)),
         _Riga('Difficoltà', spot.difficolta == null ? 'Non indicata' : etichettaDifficolta(spot.difficolta!)),
@@ -144,6 +150,13 @@ class _Contenuto extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Chiede alla mappa grande di centrarsi sullo spot e torna alla schermata
+/// principale, che apre la sezione Mappa (vedi [spotDaMostrareProvider]).
+void mostraSullaMappa(BuildContext context, String nome) {
+  ProviderScope.containerOf(context, listen: false).read(spotDaMostrareProvider.notifier).mostra(nome);
+  Navigator.of(context).popUntil((route) => route.isFirst);
 }
 
 /// Le tre righe del riepilogo, una per dato: su una riga sola il totale
