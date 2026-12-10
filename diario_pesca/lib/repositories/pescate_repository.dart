@@ -148,6 +148,14 @@ class PescateRepository {
     };
   }
 
+  /// Id delle pescate in cui è stata usata l'esca [escaId] (per la scheda
+  /// dell'esca).
+  Future<Set<int>> getIdPescateConEsca(int escaId) async {
+    final db = await _dbHelper.database;
+    final righe = await db.query('Pescata_Esca', columns: ['pescata_id'], where: 'esca_id = ?', whereArgs: [escaId]);
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
   /// Id delle pescate che hanno almeno una foto (per l'icona nell'elenco).
   Future<Set<int>> getPescateConFoto() async {
     final db = await _dbHelper.database;

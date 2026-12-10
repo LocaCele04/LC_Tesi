@@ -165,6 +165,10 @@ void main() {
         ),
       );
 
+      // Scheda dell'esca: dopo l'aggiornamento resta solo la prima
+      expect(await pescateRepo.getIdPescateConEsca(esca1.id!), {salvata.id});
+      expect(await pescateRepo.getIdPescateConEsca(esca2.id!), isEmpty);
+
       // Rilettura: valori nell'ordine delle condizioni (Livello, Trasparenza, Fondo, Meteo)
       final completa = await pescateRepo.getPescataCompleta(salvata.id!);
       expect(

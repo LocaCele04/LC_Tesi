@@ -172,7 +172,7 @@ class _RiepilogoPescate extends ConsumerWidget {
     final totali = ref.watch(totaliCattureProvider).value ?? const <int, int>{};
     return sezioneAsincrona<List<Pescata>>(pescate, (pescate) {
       if (pescate.isEmpty) return const Text('Non ci hai ancora pescato.');
-      final riepilogo = RiepilogoSpot.da(pescate, totali);
+      final riepilogo = RiepilogoPescate.da(pescate, totali);
       return Column(
         children: [
           _Riga('Pescate', testoPescate(riepilogo)),
@@ -217,7 +217,7 @@ class _ElencoPescate extends ConsumerWidget {
 
 /// Numero di pescate, con le giornate solo se sono meno (più tratti lo
 /// stesso giorno): es. "5" oppure "5 in 4 giornate".
-String testoPescate(RiepilogoSpot r) {
+String testoPescate(RiepilogoPescate r) {
   if (r.giornate == r.pescate) return '${r.pescate}';
   return '${r.pescate} in ${r.giornate == 1 ? '1 giornata' : '${r.giornate} giornate'}';
 }

@@ -79,7 +79,7 @@ void main() {
   group('Scheda spot - Riepilogo', () {
     test('conta pescate, giornate diverse, ultima giornata e catture', () {
       final valbrina = _pescate.where((p) => p.spotNome == 'Valbrina').toList();
-      final r = RiepilogoSpot.da(valbrina, _totali);
+      final r = RiepilogoPescate.da(valbrina, _totali);
       expect(r.pescate, 3);
       expect(r.giornate, 2); // alba e sera del 14/11 sono la stessa giornata
       expect(r.ultima, DateTime(2026, 11, 14));
@@ -88,11 +88,11 @@ void main() {
     });
 
     test('al singolare e senza pescate', () {
-      final una = RiepilogoSpot.da([_pescate[3]], const {1: 1});
+      final una = RiepilogoPescate.da([_pescate[3]], const {1: 1});
       expect(testoPescate(una), '1');
       expect(una.catture, 1);
 
-      final nessuna = RiepilogoSpot.da(const [], const {});
+      final nessuna = RiepilogoPescate.da(const [], const {});
       expect(nessuna.ultima, isNull);
       expect(nessuna.catture, 0);
     });

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/pescate/pescata.dart';
+import 'dipendenze.dart';
 import 'pescate_state.dart';
 
 /// Pescate fatte in uno spot, dalla più recente, per la scheda dello spot.
@@ -13,25 +14,26 @@ final pescateDelloSpotProvider = FutureProvider.autoDispose.family<List<Pescata>
   },
 );
 
-/// Riepilogo delle pescate in uno spot: quante, in quante giornate
-/// diverse, l'ultima e le catture in tutto.
-class RiepilogoSpot {
-  const RiepilogoSpot({
+/// Riepilogo di un gruppo di pescate (quelle di uno spot o quelle con
+/// un'esca): quante, in quante giornate diverse, l'ultima e le catture in
+/// tutto.
+class RiepilogoPescate {
+  const RiepilogoPescate({
     required this.pescate,
     required this.giornate,
     required this.ultima,
     required this.catture,
   });
 
-  /// [pescate] dello spot e [totali] delle catture per id della pescata
+  /// [pescate] del gruppo e [totali] delle catture per id della pescata
   /// (le pescate senza catture non ci sono).
-  factory RiepilogoSpot.da(List<Pescata> pescate, Map<int, int> totali) {
+  factory RiepilogoPescate.da(List<Pescata> pescate, Map<int, int> totali) {
     final giorni = {for (final p in pescate) DateTime(p.data.year, p.data.month, p.data.day)};
     DateTime? ultima;
     for (final g in giorni) {
       if (ultima == null || g.isAfter(ultima)) ultima = g;
     }
-    return RiepilogoSpot(
+    return RiepilogoPescate(
       pescate: pescate.length,
       giornate: giorni.length,
       ultima: ultima,
@@ -49,3 +51,14 @@ class RiepilogoSpot {
   final DateTime? ultima;
   final int catture;
 }
+
+/// Pescate in cui è stata usata un'esca (per id), dalla più recente, per la
+/// scheda dell'esca. Come per lo spot, le pescate vengono dall'elenco già
+/// caricato; dal database si leggono solo gli id dei legami con l'esca.
+final pescateConEscaProvider = FutureProvider.autoDispose.family<List<Pescata>, int>(
+  (ref, escaId) async {
+    final tutte = await ref.watch(elencoPescateProvider.future);
+    final ids = await ref.watch(pescateRepositoryProvider).getIdPescateConEsca(escaId);
+    return [for (final p in tutte) if (ids.contains(p.id)) p];
+  },
+);

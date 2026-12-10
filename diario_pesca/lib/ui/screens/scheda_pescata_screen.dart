@@ -18,6 +18,7 @@ import '../widgets/icone.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
 import 'elenco_pescate_screen.dart';
+import 'cataloghi/scheda_esca_screen.dart';
 import 'registra_pescata_screen.dart';
 import 'scheda_spot_screen.dart';
 
@@ -163,7 +164,18 @@ class _Contenuto extends ConsumerWidget {
           Wrap(
             spacing: 8,
             runSpacing: 4,
-            children: [for (final e in pescata.esche) Chip(label: Text(e.nome))],
+            // Toccando un'esca si apre la sua scheda.
+            children: [
+              for (final e in pescata.esche)
+                ActionChip(
+                  label: Text(e.nome),
+                  onPressed: e.id == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => SchedaEscaScreen(id: e.id!)),
+                          ),
+                ),
+            ],
           ),
         ],
         // Dati scaricati: distinti dalla condizione "Meteo" scelta dal pescatore.

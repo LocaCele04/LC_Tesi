@@ -9,11 +9,12 @@ import '../../widgets/dialoghi.dart';
 import '../../widgets/vista_asincrona.dart';
 import 'comuni_cataloghi.dart';
 import 'modulo_esca_screen.dart';
+import 'scheda_esca_screen.dart';
 
 /// Catalogo delle esche: aggiungere, modificare nome, descrizione e foto
 /// (nel [ModuloEscaScreen]), nascondere quelle che non si usano più,
 /// eliminare quelle mai usate. Ogni riga mostra la miniatura della prima
-/// foto.
+/// foto; toccandola si apre la scheda dell'esca ([SchedaEscaScreen]).
 class EscheScreen extends ConsumerWidget {
   const EscheScreen({super.key});
 
@@ -75,6 +76,9 @@ class EscheScreen extends ConsumerWidget {
             return VoceCatalogo(
               key: ValueKey('esca-${e.id}'),
               leading: MiniaturaEsca(esca: e),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => SchedaEscaScreen(id: e.id!)),
+              ),
               titolo: e.nome,
               righe: [e.descrizione ?? '', testoUtilizzo(n)],
               nascosta: !e.attiva,
