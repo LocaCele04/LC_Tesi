@@ -57,5 +57,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(scelto?.nome, 'Riva Bassa');
     });
+
+    test('prima i nomi, poi le categorie, infine gli ambienti', () {
+      // Dati di fantasia, in ordine alfabetico come nell'elenco
+      const elenco = [
+        Spot(nome: 'Abetina', ambiente: 'Torrente', categoriaNome: 'Val Taleggio'),
+        Spot(nome: 'Borgo Giovine', ambiente: 'Torrente', categoriaNome: 'Valle'),
+        Spot(nome: 'Giongo', ambiente: 'Torrente', categoriaNome: 'Valle'),
+        Spot(nome: 'Ponte', ambiente: 'Gionchiaia', categoriaNome: 'Valle'),
+        Spot(nome: 'Roccolo', ambiente: 'Torrente', categoriaNome: 'Val Taleggio'),
+        Spot(nome: 'Sasso', ambiente: 'Lago', categoriaNome: 'Valle'),
+      ];
+
+      expect(cercaSpot(elenco, ' GIO ').map((s) => s.nome), [
+        'Giongo', // il nome inizia con "gio"
+        'Borgo Giovine', // il nome contiene "gio"
+        'Abetina', 'Roccolo', // categoria Val Taleggio
+        'Ponte', // ambiente
+      ]);
+      expect(cercaSpot(elenco, ''), elenco);
+      expect(cercaSpot(elenco, 'xyz'), isEmpty);
+    });
   });
 }

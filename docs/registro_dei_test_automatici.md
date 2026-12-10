@@ -232,9 +232,9 @@ Verifica i calcoli sul vento, con coordinate di fantasia e orari confrontati in 
 * **Tempo nel periodo:** vince il codice più frequente e non il più intenso (tre ore serene e una di temporale danno sereno); a parità vince il più intenso; contano solo le ore del periodo; senza codici non c'è risultato.
 * **Pressione:** media nelle ore della pescata e variazione rispetto alle stesse ore del giorno prima (un calo di 6 hPa è *in calo*); senza le ore del giorno prima non c'è variazione; sotto i 3 hPa è *stabile*.
 
-## 29. `test/scelta_spot_test.dart` (2 test)
+## 29. `test/scelta_spot_test.dart` (3 test)
 
-Verifica il pannello per scegliere lo spot della pescata, con 301 spot di fantasia: costruisce solo le righe visibili (meno di 40, non 301) e segna lo spot già scelto; la ricerca trova per nome, categoria o ambiente, dice quando non trova niente, e toccando uno spot lo restituisce.
+Verifica il pannello per scegliere lo spot della pescata, con 301 spot di fantasia: costruisce solo le righe visibili (meno di 40, non 301) e segna lo spot già scelto; la ricerca trova per nome, categoria o ambiente, dice quando non trova niente, e toccando uno spot lo restituisce. I risultati sono in ordine di pertinenza: prima gli spot il cui nome inizia con il testo cercato, poi quelli che lo contengono nel nome, poi quelli della categoria e infine quelli dell'ambiente ("gio" propone "Giongo" prima degli spot della categoria "Val Taleggio"); maiuscole e spazi ai lati non contano.
 
 ## 30. `test/foto_service_test.dart` (6 test)
 
