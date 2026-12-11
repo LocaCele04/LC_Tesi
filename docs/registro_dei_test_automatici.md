@@ -48,7 +48,7 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 
 * **Spot obbligatorio:** verifica che una nuova pescata senza spot (o con nome vuoto) venga rifiutata e che non si possa togliere lo spot a una pescata esistente; verifica poi che, eliminando lo spot, la pescata resti nello storico con spot nullo (`ON DELETE SET NULL`) e sia ancora modificabile.
 
-* **Catture Memorabili e Dettaglio Completo:** verifica il salvataggio e il filtraggio delle catture con caratteristiche e foto, il cambio di specie in modifica, il blocco dell'associazione di caratteristiche appartenenti a una specie diversa, la creazione al volo di esche e caratteristiche nella stessa transazione della pescata (tramite `CatalogoRepository`) e la ricostruzione dell'intero aggregato `Pescata` tramite `getPescataCompleta`; le pescate in cui è usata un'esca (per la scheda dell'esca; dopo l'aggiornamento della pescata resta solo l'esca rimasta), le pescate con foto proprie (per l'icona nell'elenco) e l'insieme di tutti i file usati da foto e anteprime di pescate, catture ed esche (per la pulizia all'avvio).
+* **Catture Memorabili e Dettaglio Completo:** verifica il salvataggio e il filtraggio delle catture con caratteristiche e foto, il cambio di specie in modifica, il blocco dell'associazione di caratteristiche appartenenti a una specie diversa, la creazione al volo di esche e caratteristiche nella stessa transazione della pescata (tramite `CatalogoRepository`) e la ricostruzione dell'intero aggregato `Pescata` tramite `getPescataCompleta`; le pescate in cui è usata un'esca (per la scheda dell'esca; dopo l'aggiornamento della pescata resta solo l'esca rimasta), le pescate con catture memorabili (per la stella nell'elenco), le pescate con foto proprie (per l'icona nell'elenco) e l'insieme di tutti i file usati da foto e anteprime di pescate, catture ed esche (per la pulizia all'avvio).
 
 * **Riepiloghi Specie e Dettagli:** testa il salvataggio e l'aggiornamento dei riepiloghi con i dettagli per caratteristica attraverso `salvaPescata`, il rifiuto di un dettaglio superiore al totale, di una caratteristica di un'altra specie e della stessa specie ripetuta nella pescata, l'assenza di dati parziali dopo una transazione fallita e la rimozione dei riepiloghi; la creazione, nella stessa transazione, di una specie scritta al momento e il riuso di una esistente scritta con maiuscole e spazi diversi.
 
@@ -114,7 +114,7 @@ Questa suite verifica lo stato degli spot gestito con Riverpod (`lib/ui/state/sp
 
 Questa suite sostituisce quella dell'elenco degli spot, tolto insieme alla sezione Spot della barra in basso (gli spot si cercano dalla mappa e si consultano nella loro scheda). Verifica la sezione da aprire all'avvio: quella salvata per nome; la posizione numerica salvata dalle versioni con tre sezioni (2, la Mappa, resta la Mappa; 1, la vecchia sezione Spot, riparte dalle Pescate); nessun valore o un valore sconosciuto riparte dalle Pescate.
 
-## 11. `test/modulo_pescata_test.dart` (14 test)
+## 11. `test/modulo_pescata_test.dart` (17 test)
 
 Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNotifier` e `BozzaPescata`) senza interfaccia, sul database in memoria e con una data di "oggi" fissa (`orologioProvider`).
 
@@ -122,7 +122,7 @@ Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNot
 * **Compilazione:** verifica che le condizioni proposte dipendano dall'ambiente dello spot (tutte per il torrente, solo il meteo per il lago), che toccare di nuovo un valore lo tolga e che passare a uno spot di un altro ambiente tolga i valori scelti; che un'esca nuova con il nome di una esistente (maiuscole e spazi diversi) selezioni quella e che la stessa esca nuova non si duplichi; che cambiare la specie di una riga ne tolga le caratteristiche; che una specie scritta al momento scelga quella del catalogo o una già scritta (senza duplicarla), resti in sospeso finché una riga la usa, venga segnalata da `specieScartata` solo quando togliere o cambiare la riga la scarterebbe, e non entri nel catalogo prima del salvataggio.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato, che una riga di catture vuota (o riportata a zero) non conti come modifica mentre fascia oraria e totali sì, e che lo spot già scelto all'apertura (pescata aperta dalla mappa) non sia una modifica dell'utente, a differenza del cambio di spot.
 * **Foto:** verifica che aggiungere e togliere foto cambi la bozza e conti come modifica (togliendole tutte il modulo torna non modificato); che le foto si salvino con la pescata, con percorsi relativi di foto e anteprima, e che riaprendo la pescata siano nella bozza senza risultare una modifica.
-* **Catture memorabili:** verifica che le specie proponibili siano solo quelle con catture contate, con le loro caratteristiche contate; che aggiungere, sostituire e togliere una cattura memorabile cambi la bozza (togliendola il modulo torna com'era); che le catture memorabili si salvino con la pescata (specie, esca, caratteristica, foto, descrizione) senza cambiare i conteggi, anche con una specie e un'esca nate con la pescata (l'esca è proprio quella appena creata, non un doppione); che riaprendo la pescata siano nella bozza senza risultare una modifica e che togliendone una e salvando sparisca.
+* **Catture memorabili:** verifica che le specie proponibili siano solo quelle con catture contate, con le loro caratteristiche contate; che una specie le cui catture sono già tutte memorabili e una caratteristica già usata tante volte quante è contata non si propongano più, tranne per la memorabile che si sta modificando; che cambiando le catture dopo aver aggiunto le memorabili il salvataggio sia bloccato con messaggi chiari (più memorabili che catture, caratteristica non più contata, specie tolta dalle catture); che togliendo dalla pescata un'esca usata da una memorabile (anche un'esca nuova, che viene scartata) la memorabile resti, senza esca e con il resto dei suoi dati; che aggiungere, sostituire e togliere una cattura memorabile cambi la bozza (togliendola il modulo torna com'era); che le catture memorabili si salvino con la pescata (specie, esca, caratteristica, foto, descrizione) senza cambiare i conteggi, anche con una specie e un'esca nate con la pescata (l'esca è proprio quella appena creata, non un doppione); che riaprendo la pescata siano nella bozza senza risultare una modifica e che togliendone una e salvando sparisca.
 * **Salvataggio:** verifica che il salvataggio registri la pescata completa (spot, data, fascia, temperatura, note ripulite, valore della condizione, esca esistente ed esca nuova con la sua descrizione, riepiloghi con dettagli) e che subito dopo l'elenco delle pescate, lo stato *battuto* dello spot e il catalogo delle esche risultino aggiornati; che una specie nuova entri nel catalogo (e nel provider delle specie) solo salvando la pescata.
 
 ## 12. `test/registra_pescata_screen_test.dart` (4 test)
@@ -162,7 +162,7 @@ Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo 
 
 Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate, totali e meteo mancante preparati nel test):
 
-* le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora) e l'icona delle foto solo per le pescate che ne hanno, totale delle catture e l'icona del meteo da scaricare solo dove serve;
+* le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora) e le icone delle catture memorabili e delle foto solo per le pescate che ne hanno, totale delle catture e l'icona del meteo da scaricare solo dove serve;
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * senza pescate compare l'invito a registrarne una.
 
@@ -259,11 +259,13 @@ Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, 
 
 Verifica la scheda dell'esca senza database, con esche e pescate di fantasia: mostra nome, foto (senza la ✕), riepilogo (*Pescate* con le giornate, *Ultima giornata*), descrizione ed elenco delle pescate con spot e fascia (anche per uno spot eliminato), senza campi da compilare e con *Modifica*; toccando una pescata si apre la sua scheda; un'esca nascosta e mai usata lo dice e non ha l'elenco; un'esca che non esiste più lo dice; dal catalogo delle esche, toccando una riga si apre la scheda.
 
-## 34. `test/cattura_memorabile_test.dart` (4 test)
+## 34. `test/cattura_memorabile_test.dart` (6 test)
 
 Verifica la pagina e la scheda di una cattura memorabile senza database, con specie, caratteristiche ed esche di fantasia come le passa il modulo della pescata:
 
 * senza specie la cattura non si aggiunge e compare *Scegli la specie*; scelte specie, caratteristica (tra quelle contate per quella specie), esca (tra quelle della pescata) e descrizione, *Aggiungi alla pescata* restituisce la cattura al modulo con la descrizione ripulita;
-* riaprendo una cattura e cambiando specie, le caratteristiche scelte si tolgono (la nuova specie non ne ha di contate);
+* riaprendo una cattura e cambiando specie, le caratteristiche scelte si tolgono (la nuova specie non ne ha di contate); l'esca si sceglie toccandola e si toglie toccandola di nuovo, senza una voce *Nessuna*;
 * uscendo con modifiche si chiede conferma e, confermando, al modulo non torna niente;
-* la scheda in sola lettura mostra specie, spot e data, esca, caratteristiche e descrizione, senza campi da compilare.
+* la scheda in sola lettura mostra specie, spot e data, esca, caratteristiche e descrizione, senza campi da compilare, con *Modifica* ed *Elimina*;
+* la matita apre il modulo con la specie ancora sceglibile (la cattura che si modifica non conta tra quelle già memorabili) e salva solo quella cattura, con il suo id e la sua pescata;
+* il cestino chiede conferma, elimina la cattura e chiude la scheda.

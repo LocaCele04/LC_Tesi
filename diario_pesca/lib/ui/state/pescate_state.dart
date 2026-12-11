@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/meteo/meteo_pescata.dart';
+import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import 'catalogo_state.dart';
@@ -40,6 +41,23 @@ class ElencoPescateNotifier extends AsyncNotifier<List<Pescata>> {
     await future;
   }
 
+  /// Salva una cattura memorabile già legata alla sua pescata (modificata
+  /// dalla sua scheda), lasciando com'è il resto della pescata.
+  Future<CatturaMemorabile> salvaMemorabile(CatturaMemorabile cattura) async {
+    final salvata = await ref.read(pescateRepositoryProvider).salvaCatturaMemorabile(cattura);
+    _datiCambiati();
+    await future;
+    return salvata;
+  }
+
+  /// Elimina la cattura memorabile [id] dalla sua pescata, con le sue foto.
+  /// Le catture contate della pescata restano.
+  Future<void> eliminaMemorabile(int id) async {
+    await ref.read(pescateRepositoryProvider).eliminaCatturaMemorabile(id);
+    _datiCambiati();
+    await future;
+  }
+
   void _datiCambiati() {
     ref.invalidate(elencoSpotProvider);
     ref.invalidate(dettaglioSpotProvider);
@@ -72,6 +90,12 @@ final totaliCattureProvider = FutureProvider<Map<int, int>>((ref) async {
 final iconeCondizioniProvider = FutureProvider<Map<int, List<String>>>((ref) async {
   await ref.watch(elencoPescateProvider.future);
   return ref.watch(pescateRepositoryProvider).getIconeCondizioni();
+});
+
+/// Id delle pescate con almeno una cattura memorabile (stella nell'elenco).
+final pescateConMemorabiliProvider = FutureProvider<Set<int>>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  return ref.watch(pescateRepositoryProvider).getPescateConMemorabili();
 });
 
 /// Id delle pescate con almeno una foto (icona nell'elenco). Si ricalcola

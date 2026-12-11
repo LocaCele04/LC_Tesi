@@ -337,7 +337,7 @@ class _CattureMemorabili extends ConsumerWidget {
     final cattura = await Navigator.of(context).push<CatturaMemorabile>(MaterialPageRoute(
       builder: (_) => ModuloCatturaMemorabileScreen(
         cattura: indice == null ? null : bozza.memorabili[indice],
-        specie: bozza.specieCatturate,
+        specie: bozza.specieDisponibili(escludi: indice),
         esche: bozza.esche,
       ),
     ));
@@ -364,7 +364,8 @@ class _CattureMemorabili extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bozza = ref.watch(moduloPescataProvider(apertura));
-    final possibile = bozza.specieCatturate.isNotEmpty;
+    final possibile = bozza.specieDisponibili().isNotEmpty;
+    final conCatture = bozza.catture.any((c) => c.specieNome != null && c.totale > 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -387,7 +388,9 @@ class _CattureMemorabili extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Prima indica le catture: la cattura memorabile è una di quelle.',
+              conCatture
+                  ? 'Tutte le catture sono già memorabili: per aggiungerne un\'altra aumenta le catture.'
+                  : 'Prima indica le catture: la cattura memorabile è una di quelle.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -421,15 +424,30 @@ class _EscheState extends ConsumerState<_Esche> {
   }
 
   /// Seleziona o toglie un'esca. Togliere un'esca nuova, non ancora nel
-  /// catalogo, la scarta: prima si chiede conferma.
+  /// catalogo, la scarta; togliere un'esca usata da catture memorabili la
+  /// toglie anche da quelle. In questi casi prima si chiede conferma.
   Future<void> _alterna(Esca esca, bool selezionata) async {
+    final usi = selezionata ? ref.read(moduloPescataProvider(widget.apertura)).memorabiliConEsca(esca) : 0;
+    final sulleMemorabili = switch (usi) {
+      0 => '',
+      1 => ' È anche l\'esca di una cattura memorabile, che resterà senza esca.',
+      _ => ' È anche l\'esca di $usi catture memorabili, che resteranno senza esca.',
+    };
     if (esca.isNuovo && selezionata) {
       final conferma = await chiediConferma(
         context,
         titolo: 'Scartare l\'esca "${esca.nome}"?',
         messaggio: 'L\'esca "${esca.nome}" è nuova: entra nel catalogo solo salvando la pescata. '
-            'Togliendola dalla selezione viene scartata.',
+            'Togliendola dalla selezione viene scartata.$sulleMemorabili',
         conferma: 'Scarta',
+      );
+      if (!conferma) return;
+    } else if (usi > 0) {
+      final conferma = await chiediConferma(
+        context,
+        titolo: 'Togliere l\'esca "${esca.nome}"?',
+        messaggio: 'L\'esca verrà tolta dalla pescata.$sulleMemorabili',
+        conferma: 'Togli',
       );
       if (!conferma) return;
     }

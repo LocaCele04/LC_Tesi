@@ -53,7 +53,12 @@ class SchedaPescataScreen extends ConsumerWidget {
       context,
       titolo: 'Eliminare la pescata?',
       messaggio: 'La pescata del ${formattaData(pescata.data)} verrà eliminata con le sue '
-          'catture, condizioni e foto. L\'operazione non si può annullare.',
+          'catture, condizioni e foto'
+          '${switch (pescata.cattureMemorabili.length) {
+            0 => '',
+            1 => ' e con la sua cattura memorabile',
+            final n => ' e con le sue $n catture memorabili',
+          }}. L\'operazione non si può annullare.',
       conferma: 'Elimina',
     );
     if (!conferma) return;
@@ -148,13 +153,7 @@ class _Contenuto extends ConsumerWidget {
               cattura: m,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => SchedaCatturaMemorabileScreen(
-                    cattura: m,
-                    sottotitolo: [
-                      if (pescata.spotNome != null) pescata.spotNome!,
-                      formattaData(pescata.data),
-                    ].join(' · '),
-                  ),
+                  builder: (_) => SchedaCatturaMemorabileScreen(pescataId: pescata.id!, catturaId: m.id!),
                 ),
               ),
             ),

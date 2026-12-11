@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/catalogo/caratteristica.dart';
 import '../../models/catalogo/esca.dart';
 import '../../models/foto.dart';
 import '../../models/pescate/cattura_memorabile.dart';
+import '../../models/pescate/pescata.dart';
+import '../state/modulo_pescata_state.dart';
+import '../state/pescate_state.dart';
 import '../widgets/dialoghi.dart';
+import '../widgets/etichette.dart';
 import '../widgets/foto_widgets.dart';
+import '../widgets/vista_asincrona.dart';
 
 /// Una specie della pescata con le caratteristiche contate nelle sue
 /// catture: tra queste si sceglie quella della cattura memorabile.
@@ -15,10 +21,11 @@ typedef SpecieDellaPescata = ({String nome, List<Caratteristica> caratteristiche
 /// salva niente: restituisce la cattura alla bozza della pescata, che la
 /// salva insieme a sé.
 ///
-/// La specie si sceglie tra quelle delle catture della pescata ([specie]),
-/// l'esca tra quelle selezionate nella pescata ([esche]), le caratteristiche
-/// tra quelle contate per quella specie. Con [cattura] modifica una cattura
-/// già aggiunta.
+/// La specie si sceglie tra quelle delle catture della pescata ancora
+/// disponibili ([specie]: non quelle le cui catture sono già tutte
+/// memorabili), l'esca tra quelle selezionate nella pescata ([esche]), le
+/// caratteristiche tra quelle contate per quella specie e non ancora usate
+/// da altre memorabili. Con [cattura] modifica una cattura già aggiunta.
 class ModuloCatturaMemorabileScreen extends StatefulWidget {
   const ModuloCatturaMemorabileScreen({
     super.key,
@@ -121,6 +128,12 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
             Text('Specie', style: testo.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'Una cattura memorabile è una delle catture contate: compaiono le specie e le '
+              'caratteristiche non ancora usate da altre catture memorabili.',
+              style: testo.bodySmall,
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -153,16 +166,13 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
               spacing: 8,
               runSpacing: 4,
               children: [
-                ChoiceChip(
-                  label: const Text('Nessuna'),
-                  selected: _esca == null,
-                  onSelected: (_) => setState(() => _esca = null),
-                ),
+                // Come le caratteristiche: si tocca per sceglierla e di
+                // nuovo per toglierla. Al massimo un'esca, facoltativa.
                 for (final e in widget.esche)
-                  ChoiceChip(
+                  FilterChip(
                     label: Text(e.nome),
                     selected: _esca != null && _stessaEsca(_esca!, e),
-                    onSelected: (_) => setState(() => _esca = e),
+                    onSelected: (scelta) => setState(() => _esca = scelta ? e : null),
                   ),
               ],
             ),
@@ -177,7 +187,8 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
               const SizedBox(height: 8),
               if (disponibili.isEmpty)
                 Text(
-                  'Nessuna: compaiono le caratteristiche contate nelle catture di $_specie.',
+                  'Nessuna disponibile: compaiono le caratteristiche contate nelle catture di $_specie '
+                  'e non ancora usate da altre catture memorabili.',
                   style: testo.bodySmall,
                 )
               else
@@ -279,51 +290,140 @@ class RigaCatturaMemorabile extends StatelessWidget {
   }
 }
 
-/// Cattura memorabile in sola lettura, dalla scheda della pescata: foto,
-/// specie, esca, caratteristiche e descrizione. Si modifica dal modulo
-/// della pescata.
-class SchedaCatturaMemorabileScreen extends StatelessWidget {
-  const SchedaCatturaMemorabileScreen({super.key, required this.cattura, this.sottotitolo});
+/// Cattura memorabile in sola lettura, aperta dalla scheda della pescata:
+/// foto, specie, spot e data, esca, caratteristiche e descrizione. In alto
+/// la matita la modifica (con le stesse regole del modulo della pescata) e
+/// il cestino la toglie dalla pescata; le catture contate restano.
+class SchedaCatturaMemorabileScreen extends ConsumerWidget {
+  const SchedaCatturaMemorabileScreen({super.key, required this.pescataId, required this.catturaId});
+
+  final int pescataId;
+  final int catturaId;
+
+  Future<void> _modifica(BuildContext context, WidgetRef ref, Pescata pescata, int indice) async {
+    final messaggi = ScaffoldMessenger.of(context);
+    final bozza = BozzaPescata.da(pescata, null);
+    final modificata = await Navigator.of(context).push<CatturaMemorabile>(MaterialPageRoute(
+      builder: (_) => ModuloCatturaMemorabileScreen(
+        cattura: pescata.cattureMemorabili[indice],
+        specie: bozza.specieDisponibili(escludi: indice),
+        esche: pescata.esche,
+      ),
+    ));
+    if (modificata == null) return;
+    try {
+      await ref.read(elencoPescateProvider.notifier).salvaMemorabile(modificata.copyWith(pescataId: pescataId));
+      messaggi
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('Cattura memorabile salvata')));
+    } catch (e) {
+      messaggi
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text('Salvataggio non riuscito: $e')));
+    }
+  }
+
+  Future<void> _elimina(BuildContext context, WidgetRef ref, CatturaMemorabile cattura) async {
+    final messaggi = ScaffoldMessenger.of(context);
+    final navigatore = Navigator.of(context);
+    final conferma = await chiediConferma(
+      context,
+      titolo: 'Eliminare la cattura memorabile?',
+      messaggio: 'La cattura memorabile di ${cattura.specieNome} verrà tolta dalla pescata con le sue foto '
+          'e la descrizione. Le catture contate della pescata restano. L\'operazione non si può annullare.',
+      conferma: 'Elimina',
+    );
+    if (!conferma) return;
+    try {
+      await ref.read(elencoPescateProvider.notifier).eliminaMemorabile(cattura.id!);
+      messaggi
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('Cattura memorabile eliminata')));
+      navigatore.pop();
+    } catch (e) {
+      messaggi
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text('Eliminazione non riuscita: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dettaglio = ref.watch(dettaglioPescataProvider(pescataId));
+    final pescata = dettaglio.value;
+    final indice = pescata?.cattureMemorabili.indexWhere((c) => c.id == catturaId) ?? -1;
+    final cattura = indice < 0 ? null : pescata!.cattureMemorabili[indice];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cattura memorabile'),
+        actions: [
+          if (cattura != null) ...[
+            IconButton(
+              tooltip: 'Modifica',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _modifica(context, ref, pescata!, indice),
+            ),
+            IconButton(
+              tooltip: 'Elimina',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _elimina(context, ref, cattura),
+            ),
+          ],
+        ],
+      ),
+      body: VistaAsincrona<Pescata?>(
+        valore: dettaglio,
+        riprova: () => ref.invalidate(dettaglioPescataProvider(pescataId)),
+        dati: (_) => cattura == null
+            ? const Center(child: Text('La cattura memorabile non esiste più.'))
+            : _ContenutoCattura(
+                cattura: cattura,
+                sottotitolo: [
+                  if (pescata!.spotNome != null) pescata.spotNome!,
+                  formattaData(pescata.data),
+                ].join(' · '),
+              ),
+      ),
+    );
+  }
+}
+
+class _ContenutoCattura extends StatelessWidget {
+  const _ContenutoCattura({required this.cattura, required this.sottotitolo});
 
   final CatturaMemorabile cattura;
-
-  /// Spot e data della pescata, se si conoscono.
-  final String? sottotitolo;
+  final String sottotitolo;
 
   @override
   Widget build(BuildContext context) {
     final testo = Theme.of(context).textTheme;
     final descrizione = cattura.descrizione?.trim() ?? '';
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cattura memorabile')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          Text(cattura.specieNome, style: testo.headlineSmall),
-          if (sottotitolo != null) ...[
-            const SizedBox(height: 4),
-            Text(sottotitolo!, style: testo.titleMedium),
-          ],
-          if (cattura.foto.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            AnteprimeFoto(foto: cattura.foto),
-          ],
-          const SizedBox(height: 16),
-          Text('Esca: ${cattura.esca?.nome ?? 'non indicata'}'),
-          if (cattura.caratteristiche.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [for (final c in cattura.caratteristiche) Chip(label: Text(c.nome))],
-            ),
-          ],
-          if (descrizione.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(descrizione),
-          ],
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        Text(cattura.specieNome, style: testo.headlineSmall),
+        const SizedBox(height: 4),
+        Text(sottotitolo, style: testo.titleMedium),
+        if (cattura.foto.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          AnteprimeFoto(foto: cattura.foto),
         ],
-      ),
+        const SizedBox(height: 16),
+        Text('Esca: ${cattura.esca?.nome ?? 'non indicata'}'),
+        if (cattura.caratteristiche.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [for (final c in cattura.caratteristiche) Chip(label: Text(c.nome))],
+          ),
+        ],
+        if (descrizione.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(descrizione),
+        ],
+      ],
     );
   }
 }

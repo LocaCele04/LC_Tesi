@@ -279,16 +279,16 @@ void main() {
   group('Modulo pescata - Catture memorabili', () {
     test('si scelgono tra le specie catturate; aggiungerle e toglierle modifica il modulo', () {
       final m = modulo();
-      expect(bozza().specieCatturate, isEmpty);
+      expect(bozza().specieDisponibili(), isEmpty);
       m.aggiungiCattura();
       final riga = bozza().catture.single.chiave;
       m.impostaSpecie(riga, 'Trota');
       // Senza catture contate la specie non si può ancora scegliere
-      expect(bozza().specieCatturate, isEmpty);
+      expect(bozza().specieDisponibili(), isEmpty);
       m.impostaTotale(riga, 3);
       m.impostaDettaglio(riga, over30, 1);
-      expect(bozza().specieCatturate.single.nome, 'Trota');
-      expect(bozza().specieCatturate.single.caratteristiche.single.nome, 'Over 30');
+      expect(bozza().specieDisponibili().single.nome, 'Trota');
+      expect(bozza().specieDisponibili().single.caratteristiche.single.nome, 'Over 30');
 
       final firmaPrima = bozza().firma;
       m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
@@ -356,6 +356,84 @@ void main() {
       await riaperto.salva();
       final dopo = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
       expect(dopo!.cattureMemorabili.map((c) => c.specieNome), ['Trota']);
+    });
+  });
+
+  group('Modulo pescata - Controlli delle catture memorabili', () {
+    /// Bozza con 2 trote (1 "Over 30") e l'esca del catalogo selezionata.
+    Future<({int riga, Esca esca})> preparaTrote() async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaFascia(FasciaOraria.alba);
+      final esca = (await container.read(escheProvider.future)).single;
+      m.alternaEsca(esca);
+      m.aggiungiCattura();
+      final riga = bozza().catture.single.chiave;
+      m.impostaSpecie(riga, 'Trota');
+      m.impostaTotale(riga, 2);
+      m.impostaDettaglio(riga, over30, 1);
+      return (riga: riga, esca: esca);
+    }
+
+    test('specie e caratteristiche già usate da altre memorabili non si propongono più', () async {
+      await preparaTrote();
+      final m = modulo();
+      m.aggiungiMemorabile(CatturaMemorabile(specieNome: 'Trota', caratteristiche: [over30]));
+      // Resta una trota, ma senza "Over 30" (contata una volta, già usata)
+      expect(bozza().specieDisponibili().single.caratteristiche, isEmpty);
+      // Modificando quella memorabile, la sua caratteristica resta disponibile
+      expect(bozza().specieDisponibili(escludi: 0).single.caratteristiche.single.nome, 'Over 30');
+
+      m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
+      // 2 trote e 2 memorabili: non se ne aggiungono altre
+      expect(bozza().specieDisponibili(), isEmpty);
+      expect(bozza().specieDisponibili(escludi: 1).single.nome, 'Trota');
+      expect(bozza().errori(oggi: oggi), isEmpty);
+    });
+
+    test('cambiando le catture dopo le memorabili, il salvataggio dice cosa sistemare', () async {
+      final preparata = await preparaTrote();
+      final m = modulo();
+      m.aggiungiMemorabile(CatturaMemorabile(specieNome: 'Trota', esca: preparata.esca, caratteristiche: [over30]));
+      m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
+      expect(bozza().errori(oggi: oggi), isEmpty);
+
+      m.impostaTotale(preparata.riga, 1);
+      m.impostaDettaglio(preparata.riga, over30, 0);
+      expect(bozza().errori(oggi: oggi), [
+        'Le catture memorabili di Trota (2) sono più delle catture di Trota (1).',
+        '"Over 30" (Trota): 1 cattura memorabile ma 0 nelle catture.',
+      ]);
+      await expectLater(m.salva(), throwsA(isA<BozzaNonValida>()));
+
+      m.rimuoviCattura(preparata.riga);
+      expect(
+        bozza().errori(oggi: oggi),
+        contains('Ci sono catture memorabili di Trota, ma Trota non è più tra le catture: '
+            'aggiungila alle catture o togli le memorabili.'),
+      );
+    });
+  });
+
+  group('Modulo pescata - Esca delle catture memorabili', () {
+    test('togliendo un\'esca dalla pescata si toglie anche dalle memorabili che la usavano', () async {
+      final m = modulo();
+      final catalogo = await container.read(escheProvider.future);
+      final nuova = m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero'), catalogo);
+      m.aggiungiCattura();
+      final riga = bozza().catture.single.chiave;
+      m.impostaSpecie(riga, 'Trota');
+      m.impostaTotale(riga, 2);
+      m.aggiungiMemorabile(CatturaMemorabile(specieNome: 'Trota', esca: nuova, descrizione: 'Al tramonto'));
+      m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
+      expect(bozza().memorabiliConEsca(nuova), 1);
+
+      // Scartata l'esca nuova, la memorabile resta, senza esca
+      m.alternaEsca(nuova);
+      expect(bozza().esche, isEmpty);
+      expect(bozza().memorabili.map((c) => c.esca), [null, null]);
+      expect(bozza().memorabili.first.descrizione, 'Al tramonto');
+      expect(bozza().memorabiliConEsca(nuova), 0);
     });
   });
 

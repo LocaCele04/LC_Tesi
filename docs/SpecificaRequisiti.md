@@ -166,7 +166,7 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
 * **[REQ-FUN-08]** - *Should have*
   * **Descrizione**: Il sistema dovrebbe permettere all'utente di inserire, durante la registrazione di una pescata o in un secondo momento modificandola, una o più catture memorabili legate a quella pescata.
   * **Input**: Pescata di riferimento (da cui derivano data e spot), una o più foto, specie, esca usata e caratteristiche soddisfatte tra quelle definite per la specie.
-  * **Elaborazione**: Ridimensionamento e compressione delle fotografie come in [REQ-FUN-07]. La cattura memorabile è una delle catture già contate nel riepilogo della pescata e non ne modifica i conteggi (vedi [REQ-DES-06]): la specie si sceglie tra quelle catturate nella pescata, l'esca tra quelle usate nella pescata, le caratteristiche tra quelle contate per quella specie. La cattura memorabile si salva insieme alla pescata.
+  * **Elaborazione**: Ridimensionamento e compressione delle fotografie come in [REQ-FUN-07]. La cattura memorabile è una delle catture già contate nel riepilogo della pescata e non ne modifica i conteggi (vedi [REQ-DES-06]): la specie si sceglie tra quelle catturate nella pescata, l'esca tra quelle usate nella pescata, le caratteristiche tra quelle contate per quella specie. Le memorabili di una specie non possono essere più delle sue catture, e lo stesso vale per ogni caratteristica. La cattura memorabile si salva insieme alla pescata; dalla sua scheda si può anche modificare o eliminare da sola.
   * **Output / Risposta**: Cattura memorabile salvata e associata alla pescata, visibile in un'apposita sezione delle statistiche insieme alle altre catture da ricordare (vedi [INT-UI-04]).
 
 * **[REQ-FUN-09]** - *Could have*

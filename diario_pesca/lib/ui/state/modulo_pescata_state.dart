@@ -202,24 +202,45 @@ class BozzaPescata {
     );
   }
 
-  /// Specie delle catture con le caratteristiche contate per ciascuna: tra
-  /// queste si scelgono specie e caratteristiche di una cattura memorabile.
-  List<({String nome, List<Caratteristica> caratteristiche})> get specieCatturate => [
-        for (final c in catture)
-          if (c.specieNome != null && c.totale > 0)
-            (
-              nome: c.specieNome!,
-              caratteristiche: [
-                for (final d in c.dettagli.entries)
-                  if (d.value > 0) d.key,
-              ],
-            ),
-      ];
+  /// Specie e caratteristiche ancora disponibili per una cattura
+  /// memorabile. Ogni memorabile è una delle catture contate: una specie con
+  /// 2 catture e già 2 memorabili non si propone più, e lo stesso vale per
+  /// una caratteristica contata 1 volta e già usata da una memorabile. Con
+  /// [escludi] (la memorabile in posizione [escludi], che si sta
+  /// modificando) quella cattura non conta, così le sue scelte restano
+  /// disponibili.
+  List<({String nome, List<Caratteristica> caratteristiche})> specieDisponibili({int? escludi}) {
+    final altre = [
+      for (var i = 0; i < memorabili.length; i++)
+        if (i != escludi) memorabili[i],
+    ];
+    return [
+      for (final c in catture)
+        if (c.specieNome != null &&
+            c.totale > altre.where((m) => _stessoNome(m.specieNome, c.specieNome!)).length)
+          (
+            nome: c.specieNome!,
+            caratteristiche: [
+              for (final d in c.dettagli.entries)
+                if (d.value >
+                    altre
+                        .where((m) =>
+                            _stessoNome(m.specieNome, c.specieNome!) &&
+                            m.caratteristiche.any((k) => _stessoNome(k.nome, d.key.nome)))
+                        .length)
+                  d.key,
+            ],
+          ),
+    ];
+  }
 
   /// Somma delle catture di tutte le specie.
   int get totaleCatture => catture.fold(0, (somma, c) => somma + c.totale);
 
   bool contieneEsca(Esca esca) => esche.any((e) => _stessaEsca(e, esca));
+
+  /// Quante catture memorabili usano [esca].
+  int memorabiliConEsca(Esca esca) => memorabili.where((m) => m.esca != null && _stessaEsca(m.esca!, esca)).length;
 
   /// Problemi che impediscono il salvataggio, in parole per l'utente.
   /// Vuoto se la bozza si può salvare.
@@ -256,7 +277,62 @@ class BozzaPescata {
         }
       }
     }
+    _controllaMemorabili(problemi);
     return problemi;
+  }
+
+  /// Ogni cattura memorabile è una delle catture contate: la sua specie deve
+  /// essere tra le catture, le memorabili di una specie non possono essere
+  /// più delle sue catture, e lo stesso per ogni caratteristica; l'esca
+  /// deve essere tra quelle della pescata. Servono soprattutto quando si
+  /// cambiano le catture dopo aver aggiunto le memorabili.
+  void _controllaMemorabili(List<String> problemi) {
+    final specieMemorabili = <String>[];
+    for (final m in memorabili) {
+      if (!specieMemorabili.any((s) => _stessoNome(s, m.specieNome))) specieMemorabili.add(m.specieNome);
+    }
+    for (final specie in specieMemorabili) {
+      final diSpecie = memorabili.where((m) => _stessoNome(m.specieNome, specie)).toList();
+      BozzaCattura? riga;
+      for (final c in catture) {
+        if (c.specieNome != null && _stessoNome(c.specieNome!, specie)) riga = c;
+      }
+      if (riga == null || riga.totale < 1) {
+        problemi.add('Ci sono catture memorabili di $specie, ma $specie non è più tra le catture: '
+            'aggiungila alle catture o togli le memorabili.');
+        continue;
+      }
+      if (diSpecie.length > riga.totale) {
+        problemi.add('Le catture memorabili di $specie (${diSpecie.length}) sono più delle catture '
+            'di $specie (${riga.totale}).');
+      }
+      final nomiCaratteristiche = <String>[];
+      for (final m in diSpecie) {
+        for (final k in m.caratteristiche) {
+          if (!nomiCaratteristiche.any((n) => _stessoNome(n, k.nome))) nomiCaratteristiche.add(k.nome);
+        }
+      }
+      for (final nome in nomiCaratteristiche) {
+        final memorabiliConQuesta =
+            diSpecie.where((m) => m.caratteristiche.any((k) => _stessoNome(k.nome, nome))).length;
+        var contate = 0;
+        for (final d in riga.dettagli.entries) {
+          if (_stessoNome(d.key.nome, nome)) contate = d.value;
+        }
+        if (memorabiliConQuesta > contate) {
+          problemi.add('"$nome" ($specie): $memorabiliConQuesta '
+              '${memorabiliConQuesta == 1 ? 'cattura memorabile' : 'catture memorabili'} '
+              'ma $contate nelle catture.');
+        }
+      }
+    }
+    for (final m in memorabili) {
+      final esca = m.esca;
+      if (esca != null && !contieneEsca(esca)) {
+        problemi.add('L\'esca "${esca.nome}" della cattura memorabile di ${m.specieNome} '
+            'non è più tra le esche della pescata.');
+      }
+    }
   }
 
   /// Pescata da salvare. Da chiamare solo se [errori] è vuoto.
@@ -317,6 +393,8 @@ class BozzaPescata {
     return pulito.isEmpty ? null : double.tryParse(pulito);
   }
 }
+
+bool _stessoNome(String a, String b) => a.trim().toLowerCase() == b.trim().toLowerCase();
 
 bool _stessaEsca(Esca a, Esca b) => a.id != null && b.id != null
     ? a.id == b.id
@@ -396,12 +474,30 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     state = state.copyWith(valori: valori);
   }
 
-  /// Seleziona l'esca se non è selezionata, altrimenti la toglie.
+  /// Seleziona l'esca se non è selezionata, altrimenti la toglie. Un'esca
+  /// tolta dalla pescata si toglie anche dalle catture memorabili che la
+  /// usavano, che restano senza esca (l'esca di una memorabile è sempre una
+  /// di quelle della pescata).
   void alternaEsca(Esca esca) {
+    if (!state.contieneEsca(esca)) {
+      state = state.copyWith(esche: [...state.esche, esca]);
+      return;
+    }
     state = state.copyWith(
-      esche: state.contieneEsca(esca)
-          ? state.esche.where((e) => !_stessaEsca(e, esca)).toList()
-          : [...state.esche, esca],
+      esche: state.esche.where((e) => !_stessaEsca(e, esca)).toList(),
+      memorabili: [
+        for (final m in state.memorabili)
+          m.esca != null && _stessaEsca(m.esca!, esca)
+              ? CatturaMemorabile(
+                  id: m.id,
+                  pescataId: m.pescataId,
+                  specieNome: m.specieNome,
+                  descrizione: m.descrizione,
+                  caratteristiche: m.caratteristiche,
+                  foto: m.foto,
+                )
+              : m,
+      ],
     );
   }
 

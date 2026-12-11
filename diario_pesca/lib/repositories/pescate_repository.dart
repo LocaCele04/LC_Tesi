@@ -148,6 +148,14 @@ class PescateRepository {
     };
   }
 
+  /// Id delle pescate con almeno una cattura memorabile (per la stella
+  /// nell'elenco).
+  Future<Set<int>> getPescateConMemorabili() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('SELECT DISTINCT pescata_id FROM CatturaMemorabile');
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
   /// Id delle pescate in cui è stata usata l'esca [escaId] (per la scheda
   /// dell'esca).
   Future<Set<int>> getIdPescateConEsca(int escaId) async {
