@@ -1,6 +1,6 @@
 # Registro dei Test Automatici
 
-La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca.
+La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili.
 
 ## 1. `test/database_integrita_test.dart` (21 test)
 
@@ -114,7 +114,7 @@ Questa suite verifica lo stato degli spot gestito con Riverpod (`lib/ui/state/sp
 
 Questa suite sostituisce quella dell'elenco degli spot, tolto insieme alla sezione Spot della barra in basso (gli spot si cercano dalla mappa e si consultano nella loro scheda). Verifica la sezione da aprire all'avvio: quella salvata per nome; la posizione numerica salvata dalle versioni con tre sezioni (2, la Mappa, resta la Mappa; 1, la vecchia sezione Spot, riparte dalle Pescate); nessun valore o un valore sconosciuto riparte dalle Pescate.
 
-## 11. `test/modulo_pescata_test.dart` (12 test)
+## 11. `test/modulo_pescata_test.dart` (14 test)
 
 Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNotifier` e `BozzaPescata`) senza interfaccia, sul database in memoria e con una data di "oggi" fissa (`orologioProvider`).
 
@@ -122,14 +122,16 @@ Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNot
 * **Compilazione:** verifica che le condizioni proposte dipendano dall'ambiente dello spot (tutte per il torrente, solo il meteo per il lago), che toccare di nuovo un valore lo tolga e che passare a uno spot di un altro ambiente tolga i valori scelti; che un'esca nuova con il nome di una esistente (maiuscole e spazi diversi) selezioni quella e che la stessa esca nuova non si duplichi; che cambiare la specie di una riga ne tolga le caratteristiche; che una specie scritta al momento scelga quella del catalogo o una già scritta (senza duplicarla), resti in sospeso finché una riga la usa, venga segnalata da `specieScartata` solo quando togliere o cambiare la riga la scarterebbe, e non entri nel catalogo prima del salvataggio.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato, che una riga di catture vuota (o riportata a zero) non conti come modifica mentre fascia oraria e totali sì, e che lo spot già scelto all'apertura (pescata aperta dalla mappa) non sia una modifica dell'utente, a differenza del cambio di spot.
 * **Foto:** verifica che aggiungere e togliere foto cambi la bozza e conti come modifica (togliendole tutte il modulo torna non modificato); che le foto si salvino con la pescata, con percorsi relativi di foto e anteprima, e che riaprendo la pescata siano nella bozza senza risultare una modifica.
+* **Catture memorabili:** verifica che le specie proponibili siano solo quelle con catture contate, con le loro caratteristiche contate; che aggiungere, sostituire e togliere una cattura memorabile cambi la bozza (togliendola il modulo torna com'era); che le catture memorabili si salvino con la pescata (specie, esca, caratteristica, foto, descrizione) senza cambiare i conteggi, anche con una specie e un'esca nate con la pescata (l'esca è proprio quella appena creata, non un doppione); che riaprendo la pescata siano nella bozza senza risultare una modifica e che togliendone una e salvando sparisca.
 * **Salvataggio:** verifica che il salvataggio registri la pescata completa (spot, data, fascia, temperatura, note ripulite, valore della condizione, esca esistente ed esca nuova con la sua descrizione, riepiloghi con dettagli) e che subito dopo l'elenco delle pescate, lo stato *battuto* dello spot e il catalogo delle esche risultino aggiornati; che una specie nuova entri nel catalogo (e nel provider delle specie) solo salvando la pescata.
 
-## 12. `test/registra_pescata_screen_test.dart` (3 test)
+## 12. `test/registra_pescata_screen_test.dart` (4 test)
 
 Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot, specie ed esche sono sostituiti da dati preparati nel test.
 
 * salvando il modulo vuoto il pulsante smette di mostrare il salvataggio in corso e compare il dialogo con i problemi (spot e fascia oraria mancanti);
 * scegliere una fascia oraria la evidenzia, selezionare un'esca aggiorna il conteggio delle selezionate e aggiungere una specie con il suo totale aggiorna il totale della pescata;
+* senza catture contate *Aggiungi cattura memorabile* è disattivato e un testo spiega che la cattura memorabile è una delle catture;
 * *Nuova esca* apre il modulo completo dell'esca (con le foto e l'avviso che l'esca entra nel catalogo solo salvando la pescata); l'esca nuova compare selezionata e segnata come *nuova*; toglierla apre la richiesta di conferma (annullando resta, confermando viene scartata), mentre un'esca del catalogo si toglie senza domande.
 
 ## 13. `test/modulo_spot_test.dart` (9 test)
@@ -256,3 +258,12 @@ Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, 
 ## 33. `test/scheda_esca_test.dart` (5 test)
 
 Verifica la scheda dell'esca senza database, con esche e pescate di fantasia: mostra nome, foto (senza la ✕), riepilogo (*Pescate* con le giornate, *Ultima giornata*), descrizione ed elenco delle pescate con spot e fascia (anche per uno spot eliminato), senza campi da compilare e con *Modifica*; toccando una pescata si apre la sua scheda; un'esca nascosta e mai usata lo dice e non ha l'elenco; un'esca che non esiste più lo dice; dal catalogo delle esche, toccando una riga si apre la scheda.
+
+## 34. `test/cattura_memorabile_test.dart` (4 test)
+
+Verifica la pagina e la scheda di una cattura memorabile senza database, con specie, caratteristiche ed esche di fantasia come le passa il modulo della pescata:
+
+* senza specie la cattura non si aggiunge e compare *Scegli la specie*; scelte specie, caratteristica (tra quelle contate per quella specie), esca (tra quelle della pescata) e descrizione, *Aggiungi alla pescata* restituisce la cattura al modulo con la descrizione ripulita;
+* riaprendo una cattura e cambiando specie, le caratteristiche scelte si tolgono (la nuova specie non ne ha di contate);
+* uscendo con modifiche si chiede conferma e, confermando, al modulo non torna niente;
+* la scheda in sola lettura mostra specie, spot e data, esca, caratteristiche e descrizione, senza campi da compilare.

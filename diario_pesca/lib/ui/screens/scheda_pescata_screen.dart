@@ -17,6 +17,7 @@ import '../widgets/foto_widgets.dart';
 import '../widgets/icone.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
+import 'cattura_memorabile_screen.dart';
 import 'elenco_pescate_screen.dart';
 import 'cataloghi/scheda_esca_screen.dart';
 import 'registra_pescata_screen.dart';
@@ -139,6 +140,24 @@ class _Contenuto extends ConsumerWidget {
               ),
             ),
           Text('Totale: $totale', style: testo.bodySmall),
+        ],
+        if (pescata.cattureMemorabili.isNotEmpty) ...[
+          const _Titolo('Catture memorabili'),
+          for (final m in pescata.cattureMemorabili)
+            RigaCatturaMemorabile(
+              cattura: m,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SchedaCatturaMemorabileScreen(
+                    cattura: m,
+                    sottotitolo: [
+                      if (pescata.spotNome != null) pescata.spotNome!,
+                      formattaData(pescata.data),
+                    ].join(' · '),
+                  ),
+                ),
+              ),
+            ),
         ],
         if (pescata.valoriCondizioni.isNotEmpty) ...[
           // Annotate dal pescatore, compreso il meteo visto sul posto.

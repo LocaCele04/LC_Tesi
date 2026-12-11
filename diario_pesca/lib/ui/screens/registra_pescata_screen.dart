@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/catalogo/esca.dart';
 import '../../models/catalogo/specie.dart';
+import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/enums.dart';
 import '../../models/territorio/spot.dart';
 import '../state/catalogo_state.dart';
@@ -17,6 +18,7 @@ import '../widgets/icone.dart';
 import '../widgets/scelta_spot.dart';
 import '../widgets/vista_asincrona.dart';
 import 'cataloghi/modulo_esca_screen.dart';
+import 'cattura_memorabile_screen.dart';
 import 'modulo_spot_screen.dart';
 
 /// Modulo per registrare una nuova pescata ([REQ-FUN-06] e [REQ-FUN-07]):
@@ -141,6 +143,8 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
               '${bozza.totaleCatture == 1 ? 'cattura' : 'catture'}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            const _Titolo('Catture memorabili'),
+            _CattureMemorabili(widget.apertura),
             const _Titolo('Note'),
             TextFormField(
               initialValue: bozza.note,
@@ -316,6 +320,79 @@ class _Condizioni extends ConsumerWidget {
         ],
       );
     });
+  }
+}
+
+/// Catture memorabili della pescata: si aggiungono, si riaprono e si
+/// tolgono qui, e si salvano con la pescata. Specie ed esca si scelgono tra
+/// quelle già indicate nel modulo.
+class _CattureMemorabili extends ConsumerWidget {
+  const _CattureMemorabili(this.apertura);
+
+  final AperturaPescata? apertura;
+
+  Future<void> _apri(BuildContext context, WidgetRef ref, {int? indice}) async {
+    final bozza = ref.read(moduloPescataProvider(apertura));
+    final modulo = ref.read(moduloPescataProvider(apertura).notifier);
+    final cattura = await Navigator.of(context).push<CatturaMemorabile>(MaterialPageRoute(
+      builder: (_) => ModuloCatturaMemorabileScreen(
+        cattura: indice == null ? null : bozza.memorabili[indice],
+        specie: bozza.specieCatturate,
+        esche: bozza.esche,
+      ),
+    ));
+    if (cattura == null) return;
+    if (indice == null) {
+      modulo.aggiungiMemorabile(cattura);
+    } else {
+      modulo.sostituisciMemorabile(indice, cattura);
+    }
+  }
+
+  Future<void> _togli(BuildContext context, WidgetRef ref, int indice) async {
+    final cattura = ref.read(moduloPescataProvider(apertura)).memorabili[indice];
+    final conferma = await chiediConferma(
+      context,
+      titolo: 'Togliere la cattura memorabile?',
+      messaggio: 'La cattura memorabile di ${cattura.specieNome}, con le sue foto e la descrizione, '
+          'verrà tolta dalla pescata. Le catture contate restano.',
+      conferma: 'Togli',
+    );
+    if (conferma) ref.read(moduloPescataProvider(apertura).notifier).togliMemorabile(indice);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bozza = ref.watch(moduloPescataProvider(apertura));
+    final possibile = bozza.specieCatturate.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < bozza.memorabili.length; i++)
+          RigaCatturaMemorabile(
+            cattura: bozza.memorabili[i],
+            onTap: () => _apri(context, ref, indice: i),
+            azione: IconButton(
+              tooltip: 'Togli la cattura memorabile',
+              icon: const Icon(Icons.close),
+              onPressed: () => _togli(context, ref, i),
+            ),
+          ),
+        OutlinedButton.icon(
+          onPressed: possibile ? () => _apri(context, ref) : null,
+          icon: const Icon(Icons.star_outline),
+          label: const Text('Aggiungi cattura memorabile'),
+        ),
+        if (!possibile)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Prima indica le catture: la cattura memorabile è una di quelle.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
   }
 }
 

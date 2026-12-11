@@ -4,6 +4,7 @@ import 'package:diario_pesca/models/catalogo/esca.dart';
 import 'package:diario_pesca/models/catalogo/specie.dart';
 import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/foto.dart';
+import 'package:diario_pesca/models/pescate/cattura_memorabile.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
@@ -272,6 +273,89 @@ void main() {
       riaperto.togliFoto(fotoRiaperte.first);
       expect(container.read(moduloPescataProvider(apertura)).foto.map((f) => f.percorso), ['b.jpg']);
       expect(riaperto.modificato, isTrue);
+    });
+  });
+
+  group('Modulo pescata - Catture memorabili', () {
+    test('si scelgono tra le specie catturate; aggiungerle e toglierle modifica il modulo', () {
+      final m = modulo();
+      expect(bozza().specieCatturate, isEmpty);
+      m.aggiungiCattura();
+      final riga = bozza().catture.single.chiave;
+      m.impostaSpecie(riga, 'Trota');
+      // Senza catture contate la specie non si può ancora scegliere
+      expect(bozza().specieCatturate, isEmpty);
+      m.impostaTotale(riga, 3);
+      m.impostaDettaglio(riga, over30, 1);
+      expect(bozza().specieCatturate.single.nome, 'Trota');
+      expect(bozza().specieCatturate.single.caratteristiche.single.nome, 'Over 30');
+
+      final firmaPrima = bozza().firma;
+      m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
+      expect(bozza().memorabili, hasLength(1));
+      expect(bozza().firma, isNot(firmaPrima));
+
+      m.sostituisciMemorabile(0, const CatturaMemorabile(specieNome: 'Trota', descrizione: 'In corrente'));
+      expect(bozza().memorabili.single.descrizione, 'In corrente');
+      m.togliMemorabile(0);
+      expect(bozza().memorabili, isEmpty);
+      expect(bozza().firma, firmaPrima);
+    });
+
+    test('si salvano con la pescata, anche con specie ed esca nuove, e si ritrovano riaprendola', () async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaData(DateTime(2026, 2, 18));
+      m.impostaFascia(FasciaOraria.alba);
+      final catalogoEsche = await container.read(escheProvider.future);
+      final streamer = m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero'), catalogoEsche);
+      m.aggiungiCattura();
+      m.aggiungiCattura();
+      final righe = bozza().catture;
+      m.impostaSpecie(righe[0].chiave, 'Trota');
+      m.impostaTotale(righe[0].chiave, 4);
+      m.impostaDettaglio(righe[0].chiave, over30, 1);
+      // Specie scritta al momento: nasce salvando la pescata
+      final salmerino = m.aggiungiSpecieNuova(righe[1].chiave, 'Salmerino', const []);
+      m.impostaTotale(righe[1].chiave, 1);
+
+      m.aggiungiMemorabile(CatturaMemorabile(
+        specieNome: 'Trota',
+        esca: streamer,
+        caratteristiche: [over30],
+        descrizione: 'Sotto il ponte',
+        foto: const [Foto(percorso: 'trota.jpg', percorsoThumbnail: 'anteprime/trota.jpg')],
+      ));
+      m.aggiungiMemorabile(CatturaMemorabile(specieNome: salmerino));
+
+      final salvata = await m.salva();
+      final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      // Le catture contate restano 4 trote e 1 salmerino
+      expect(completa!.riepiloghiSpecie.firstWhere((r) => r.specieNome == 'Trota').quantita, 4);
+      final memorabili = completa.cattureMemorabili;
+      expect(memorabili, hasLength(2));
+      final trota = memorabili.firstWhere((c) => c.specieNome == 'Trota');
+      expect(trota.descrizione, 'Sotto il ponte');
+      expect(trota.caratteristiche.single.nome, 'Over 30');
+      expect(trota.foto.single.percorso, 'trota.jpg');
+      // L'esca è proprio quella nata con la pescata, non un doppione
+      expect(trota.esca!.id, completa.esche.single.id);
+      expect(memorabili.firstWhere((c) => c.specieNome != 'Trota').specieNome, 'Salmerino');
+
+      // Riaprendo la pescata le catture memorabili sono nella bozza
+      final apertura = (pescata: completa, ambiente: 'Torrente');
+      container.listen(moduloPescataProvider(apertura), (_, _) {});
+      final riaperto = container.read(moduloPescataProvider(apertura).notifier);
+      expect(container.read(moduloPescataProvider(apertura)).memorabili, hasLength(2));
+      expect(riaperto.modificato, isFalse);
+
+      // Togliendone una e salvando, sparisce
+      final memorabiliRiaperte = container.read(moduloPescataProvider(apertura)).memorabili;
+      riaperto.togliMemorabile(memorabiliRiaperte.indexWhere((c) => c.specieNome == 'Salmerino'));
+      expect(riaperto.modificato, isTrue);
+      await riaperto.salva();
+      final dopo = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      expect(dopo!.cattureMemorabili.map((c) => c.specieNome), ['Trota']);
     });
   });
 

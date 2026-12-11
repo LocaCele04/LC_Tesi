@@ -7,6 +7,7 @@ import '../../models/catalogo/specie.dart';
 import '../../models/catalogo/valore_condizione.dart';
 import '../../models/enums.dart';
 import '../../models/foto.dart';
+import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/pescate/pescata.dart';
 import '../../models/pescate/riepilogo_caratteristica.dart';
 import '../../models/pescate/riepilogo_specie.dart';
@@ -54,7 +55,7 @@ class BozzaCattura {
 /// metà ("12,") non viene perso né trasformato.
 class BozzaPescata {
   /// Pescata che si sta modificando, `null` per una pescata nuova. Da qui
-  /// vengono id e catture memorabili, che il modulo non modifica.
+  /// viene l'id.
   final Pescata? originale;
   final String? spotNome;
 
@@ -79,6 +80,11 @@ class BozzaPescata {
   /// copiate nella cartella dell'app ma non ancora nel database.
   final List<Foto> foto;
 
+  /// Catture memorabili: si aggiungono e si modificano qui e si salvano con
+  /// la pescata. Ognuna è una delle catture già contate nel riepilogo (4
+  /// trote di cui una memorabile restano 4 trote).
+  final List<CatturaMemorabile> memorabili;
+
   const BozzaPescata({
     this.originale,
     this.spotNome,
@@ -92,6 +98,7 @@ class BozzaPescata {
     this.tempAcqua = '',
     this.note = '',
     this.foto = const [],
+    this.memorabili = const [],
   });
 
   /// Bozza per modificare [pescata], salvata in uno spot di [ambiente]
@@ -121,6 +128,7 @@ class BozzaPescata {
         tempAcqua: _testo(pescata.tempAcqua),
         note: pescata.note ?? '',
         foto: pescata.foto,
+        memorabili: pescata.cattureMemorabili,
       );
 
   bool get isNuova => originale == null;
@@ -151,6 +159,15 @@ class BozzaPescata {
       tempAcqua.trim(),
       note.trim(),
       'foto:${foto.map((f) => f.percorso).join(',')}',
+      for (final m in memorabili)
+        [
+          'memorabile',
+          m.specieNome,
+          m.esca?.nome ?? '',
+          for (final c in m.caratteristiche) c.nome,
+          for (final f in m.foto) f.percorso,
+          m.descrizione ?? '',
+        ].join('/'),
     ].join('\u0001');
   }
 
@@ -166,6 +183,7 @@ class BozzaPescata {
     String? tempAcqua,
     String? note,
     List<Foto>? foto,
+    List<CatturaMemorabile>? memorabili,
   }) {
     return BozzaPescata(
       originale: originale,
@@ -180,8 +198,23 @@ class BozzaPescata {
       tempAcqua: tempAcqua ?? this.tempAcqua,
       note: note ?? this.note,
       foto: foto ?? this.foto,
+      memorabili: memorabili ?? this.memorabili,
     );
   }
+
+  /// Specie delle catture con le caratteristiche contate per ciascuna: tra
+  /// queste si scelgono specie e caratteristiche di una cattura memorabile.
+  List<({String nome, List<Caratteristica> caratteristiche})> get specieCatturate => [
+        for (final c in catture)
+          if (c.specieNome != null && c.totale > 0)
+            (
+              nome: c.specieNome!,
+              caratteristiche: [
+                for (final d in c.dettagli.entries)
+                  if (d.value > 0) d.key,
+              ],
+            ),
+      ];
 
   /// Somma delle catture di tutte le specie.
   int get totaleCatture => catture.fold(0, (somma, c) => somma + c.totale);
@@ -232,7 +265,7 @@ class BozzaPescata {
     return Pescata(
       id: originale?.id,
       foto: foto,
-      cattureMemorabili: originale?.cattureMemorabili ?? const [],
+      cattureMemorabili: memorabili,
       data: data,
       fasciaOraria: fasciaOraria!,
       spotNome: spotNome,
@@ -482,6 +515,28 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
   /// se era nuova lo cancella la pulizia all'avvio.
   void togliFoto(Foto foto) =>
       state = state.copyWith(foto: [for (final f in state.foto) if (f.percorso != foto.percorso) f]);
+
+  /// Aggiunge una cattura memorabile, che si salverà con la pescata.
+  void aggiungiMemorabile(CatturaMemorabile cattura) =>
+      state = state.copyWith(memorabili: [...state.memorabili, cattura]);
+
+  /// Sostituisce la cattura memorabile in posizione [indice] (modificata
+  /// nella sua pagina).
+  void sostituisciMemorabile(int indice, CatturaMemorabile cattura) => state = state.copyWith(
+        memorabili: [
+          for (var i = 0; i < state.memorabili.length; i++) i == indice ? cattura : state.memorabili[i],
+        ],
+      );
+
+  /// Toglie la cattura memorabile in posizione [indice]. Le sue foto
+  /// restano nella cartella fino al salvataggio (che cancella quelle non
+  /// più usate di una pescata già salvata) o alla pulizia all'avvio.
+  void togliMemorabile(int indice) => state = state.copyWith(
+        memorabili: [
+          for (var i = 0; i < state.memorabili.length; i++)
+            if (i != indice) state.memorabili[i],
+        ],
+      );
 
   /// Salva la pescata. Se la bozza non è valida lancia [BozzaNonValida]
   /// con l'elenco dei problemi; gli errori del database arrivano invariati.

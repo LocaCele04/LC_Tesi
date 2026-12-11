@@ -106,6 +106,19 @@ void main() {
       expect(find.text('Totale pescata: 3 catture'), findsOneWidget);
     });
 
+    testWidgets('la cattura memorabile si aggiunge solo dopo aver indicato le catture', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await _scorriFino(tester, find.text('Aggiungi cattura memorabile'));
+      final pulsante = find.ancestor(
+        of: find.text('Aggiungi cattura memorabile'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      );
+      expect(tester.widget<ButtonStyleButton>(pulsante).onPressed, isNull);
+      expect(find.text('Prima indica le catture: la cattura memorabile è una di quelle.'), findsOneWidget);
+    });
+
     testWidgets('togliere un\'esca nuova chiede conferma prima di scartarla', (tester) async {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
