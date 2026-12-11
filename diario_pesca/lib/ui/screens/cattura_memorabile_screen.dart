@@ -83,6 +83,27 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
 
   bool _haCaratteristica(Caratteristica c) => _caratteristiche.any((x) => _stessoNome(x.nome, c.nome));
 
+  /// Cambia specie. Le caratteristiche scelte sono della specie di prima e
+  /// si tolgono: se ce ne sono, prima si chiede conferma.
+  Future<void> _scegliSpecie(String nome) async {
+    if (nome == _specie) return;
+    if (_caratteristiche.isNotEmpty) {
+      final conferma = await chiediConferma(
+        context,
+        titolo: 'Cambiare la specie?',
+        messaggio: 'Le caratteristiche scelte (${_caratteristiche.map((c) => c.nome).join(', ')}) '
+            'sono di $_specie e verranno tolte.',
+        conferma: 'Cambia',
+      );
+      if (!conferma || !mounted) return;
+    }
+    setState(() {
+      _caratteristiche = const [];
+      _specie = nome;
+      _senzaSpecie = false;
+    });
+  }
+
   void _conferma() {
     final specie = _specie;
     if (specie == null) {
@@ -143,11 +164,7 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
                   ChoiceChip(
                     label: Text(s.nome),
                     selected: s.nome == _specie,
-                    onSelected: (_) => setState(() {
-                      if (s.nome != _specie) _caratteristiche = const [];
-                      _specie = s.nome;
-                      _senzaSpecie = false;
-                    }),
+                    onSelected: (_) => _scegliSpecie(s.nome),
                   ),
               ],
             ),

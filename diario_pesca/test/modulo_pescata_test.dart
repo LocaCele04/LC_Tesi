@@ -406,12 +406,50 @@ void main() {
       ]);
       await expectLater(m.salva(), throwsA(isA<BozzaNonValida>()));
 
+      // Gli stessi problemi si vedono subito nella sezione delle memorabili
+      expect(bozza().erroriMemorabili, hasLength(2));
+      expect(bozza().erroreDettaglio(preparata.riga, over30), isNull);
+    });
+
+    test('togliendo la riga o cambiandone la specie, le memorabili di quella specie si tolgono', () async {
+      final preparata = await preparaTrote();
+      final m = modulo();
+      m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
+      expect(bozza().memorabiliSenzaRiga(preparata.riga), 1);
+
+      // Con un'altra riga di trote la memorabile non resterebbe senza riga
+      m.aggiungiCattura();
+      final seconda = bozza().catture.last.chiave;
+      m.impostaSpecie(seconda, 'Trota');
+      expect(bozza().memorabiliSenzaRiga(preparata.riga), 0);
+      expect(bozza().erroreSpecie(seconda), 'C\'è già una riga con Trota');
+      m.rimuoviCattura(seconda);
+
+      // Cambiando specie la memorabile di trota si toglie
+      m.impostaSpecie(preparata.riga, 'Temolo');
+      expect(bozza().memorabili, isEmpty);
+
+      // E togliendo la riga lo stesso
+      m.impostaSpecie(preparata.riga, 'Trota');
+      m.impostaTotale(preparata.riga, 2);
+      m.aggiungiMemorabile(const CatturaMemorabile(specieNome: 'Trota'));
       m.rimuoviCattura(preparata.riga);
-      expect(
-        bozza().errori(oggi: oggi),
-        contains('Ci sono catture memorabili di Trota, ma Trota non è più tra le catture: '
-            'aggiungila alle catture o togli le memorabili.'),
-      );
+      expect(bozza().memorabili, isEmpty);
+      expect(bozza().errori(oggi: oggi), isEmpty);
+    });
+
+    test('errori da mostrare subito sotto i campi', () async {
+      final preparata = await preparaTrote();
+      final m = modulo();
+      expect(bozza().erroreTempAcqua, isNull);
+      m.impostaTempAcqua('50');
+      expect(bozza().erroreTempAcqua, 'La temperatura dell\'acqua deve essere tra 0 e 35 °C.');
+      m.impostaTempAcqua('');
+      expect(bozza().erroreTempAcqua, isNull);
+
+      m.impostaDettaglio(preparata.riga, over30, 3);
+      expect(bozza().erroreDettaglio(preparata.riga, over30), 'Più del totale (2)');
+      expect(bozza().errori(oggi: oggi), ['"Over 30" (Trota): 3 è più del totale (2).']);
     });
   });
 

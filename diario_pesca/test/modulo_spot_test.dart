@@ -100,6 +100,10 @@ void main() {
         'Il voto deve essere un numero tra 0 e 10.',
         'La lunghezza deve essere un numero di metri maggiore di 0.',
       ]);
+      // Gli stessi errori si vedono subito sotto i campi
+      expect(bozza().erroreNome(nomi), 'Esiste già uno spot chiamato "valbrina"');
+      expect(bozza().erroreVoto, 'Il voto deve essere un numero tra 0 e 10');
+      expect(bozza().erroreLunghezza, 'La lunghezza deve essere un numero di metri maggiore di 0');
       await expectLater(m.salva(), throwsA(isA<BozzaNonValida>()));
 
       m.impostaNome('Valbrina alta');

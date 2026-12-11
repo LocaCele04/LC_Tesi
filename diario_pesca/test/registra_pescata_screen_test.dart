@@ -106,6 +106,21 @@ void main() {
       expect(find.text('Totale pescata: 3 catture'), findsOneWidget);
     });
 
+    testWidgets('un valore sbagliato si segnala subito sotto il campo, senza aspettare il salvataggio', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final campo = find.widgetWithText(TextFormField, 'Gradi (°C), facoltativa');
+      await _scorriFino(tester, campo);
+      await tester.enterText(campo, '50');
+      await tester.pump();
+      expect(find.text('La temperatura dell\'acqua deve essere tra 0 e 35 °C.'), findsOneWidget);
+
+      await tester.enterText(campo, '12');
+      await tester.pump();
+      expect(find.text('La temperatura dell\'acqua deve essere tra 0 e 35 °C.'), findsNothing);
+    });
+
     testWidgets('la cattura memorabile si aggiunge solo dopo aver indicato le catture', (tester) async {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();

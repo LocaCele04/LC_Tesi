@@ -139,7 +139,11 @@ void main() {
       expect(find.text('Cattura memorabile'), findsOneWidget);
 
       await _tocca(tester, find.widgetWithText(ChoiceChip, 'Temolo'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      // Le caratteristiche scelte sono della trota: prima si chiede conferma
+      expect(find.text('Cambiare la specie?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Cambia'));
+      await tester.pumpAndSettle();
       expect(find.text('Nessuna disponibile: compaiono le caratteristiche contate nelle catture di Temolo '
           'e non ancora usate da altre catture memorabili.'), findsOneWidget);
       // L'esca si sceglie e si toglie toccandola di nuovo (non c'è "Nessuna")

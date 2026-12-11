@@ -239,6 +239,21 @@ class BozzaPescata {
 
   bool contieneEsca(Esca esca) => esche.any((e) => _stessaEsca(e, esca));
 
+  /// Catture memorabili di [specie] che resterebbero senza la loro specie
+  /// se la riga [chiave] venisse tolta o cambiasse specie (nessun'altra
+  /// riga ha la stessa specie).
+  int memorabiliSenzaRiga(int chiave) {
+    String? specie;
+    for (final c in catture) {
+      if (c.chiave == chiave) specie = c.specieNome;
+    }
+    if (specie == null) return 0;
+    final altraRiga =
+        catture.any((c) => c.chiave != chiave && c.specieNome != null && _stessoNome(c.specieNome!, specie!));
+    if (altraRiga) return 0;
+    return memorabili.where((m) => _stessoNome(m.specieNome, specie!)).length;
+  }
+
   /// Quante catture memorabili usano [esca].
   int memorabiliConEsca(Esca esca) => memorabili.where((m) => m.esca != null && _stessaEsca(m.esca!, esca)).length;
 
@@ -255,28 +270,68 @@ class BozzaPescata {
       problemi.add('La data non può essere nel futuro.');
     }
 
-    _controllaTemperatura(problemi, tempAcqua, 'dell\'acqua', 0, 35);
+    final temperatura = erroreTempAcqua;
+    if (temperatura != null) problemi.add(temperatura);
 
-    final specieViste = <String>{};
     for (var i = 0; i < catture.length; i++) {
       final c = catture[i];
       final nome = c.specieNome ?? 'specie n. ${i + 1}';
       if (c.specieNome == null) {
         problemi.add('Scegli la specie della riga ${i + 1} delle catture.');
-      } else if (!specieViste.add(c.specieNome!.toLowerCase())) {
+      } else if (erroreSpecie(c.chiave) != null) {
         problemi.add('${c.specieNome} compare due volte nelle catture.');
       }
       if (c.totale < 1) {
         problemi.add('Indica quante catture di $nome (o togli la riga).');
       }
       for (final d in c.dettagli.entries) {
-        if (d.value > c.totale) {
+        if (erroreDettaglio(c.chiave, d.key) != null) {
           problemi.add(
             '"${d.key.nome}" ($nome): ${d.value} è più del totale (${c.totale}).',
           );
         }
       }
     }
+    problemi.addAll(erroriMemorabili);
+    return problemi;
+  }
+
+  // Errori da mostrare subito sotto il campo, mentre si compila (vedi
+  // docs/scelta_architetturale_controlli_dei_moduli.md). Le stesse regole
+  // fermano anche il salvataggio, in [errori].
+
+  /// Temperatura dell'acqua scritta ma non valida; `null` se va bene o è
+  /// vuota.
+  String? get erroreTempAcqua {
+    final problemi = <String>[];
+    _controllaTemperatura(problemi, tempAcqua, 'dell\'acqua', 0, 35);
+    return problemi.isEmpty ? null : problemi.single;
+  }
+
+  /// La specie della riga [chiave] è già in una riga precedente.
+  String? erroreSpecie(int chiave) {
+    final indice = catture.indexWhere((c) => c.chiave == chiave);
+    if (indice < 0) return null;
+    final nome = catture[indice].specieNome;
+    if (nome == null) return null;
+    final ripetuta = catture.take(indice).any((c) => c.specieNome != null && _stessoNome(c.specieNome!, nome));
+    return ripetuta ? 'C\'è già una riga con $nome' : null;
+  }
+
+  /// Il conteggio della caratteristica [caratteristica] nella riga [chiave]
+  /// supera il totale della riga.
+  String? erroreDettaglio(int chiave, Caratteristica caratteristica) {
+    for (final c in catture) {
+      if (c.chiave != chiave) continue;
+      final valore = c.dettagli[caratteristica] ?? 0;
+      if (valore > c.totale) return 'Più del totale (${c.totale})';
+    }
+    return null;
+  }
+
+  /// Problemi delle catture memorabili rispetto alle catture contate.
+  List<String> get erroriMemorabili {
+    final problemi = <String>[];
     _controllaMemorabili(problemi);
     return problemi;
   }
@@ -523,11 +578,24 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     );
   }
 
+  /// Toglie la riga [chiave]. Le catture memorabili della sua specie, se
+  /// nessun'altra riga ha quella specie, si tolgono con lei: sono catture
+  /// di quella riga (la schermata chiede conferma prima).
   void rimuoviCattura(int chiave) {
     state = state.copyWith(
       catture: state.catture.where((c) => c.chiave != chiave).toList(),
     );
     _pulisciNuoveSpecie();
+    _togliMemorabiliSenzaRiga();
+  }
+
+  /// Toglie le catture memorabili la cui specie non è più in nessuna riga.
+  void _togliMemorabiliSenzaRiga() {
+    final rimaste = [
+      for (final m in state.memorabili)
+        if (state.catture.any((c) => c.specieNome != null && _stessoNome(c.specieNome!, m.specieNome))) m,
+    ];
+    if (rimaste.length != state.memorabili.length) state = state.copyWith(memorabili: rimaste);
   }
 
   /// Specie scritta al momento per la riga [chiave]. Se corrisponde a una
@@ -581,6 +649,7 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
           : BozzaCattura(chiave: c.chiave, specieNome: specieNome, totale: c.totale),
     );
     _pulisciNuoveSpecie();
+    _togliMemorabiliSenzaRiga();
   }
 
   void impostaTotale(int chiave, int totale) =>

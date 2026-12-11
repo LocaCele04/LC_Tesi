@@ -145,26 +145,43 @@ class BozzaSpot {
   /// [nomiEsistenti] sono i nomi degli spot già salvati.
   List<String> errori(Iterable<String> nomiEsistenti) {
     final problemi = <String>[];
-    final nomePulito = nome.trim();
-    if (nomePulito.isEmpty) {
-      problemi.add('Scrivi il nome dello spot.');
-    } else {
-      final cambiato = nomePulito.toLowerCase() != nomeOriginale?.toLowerCase();
-      final usato = nomiEsistenti.any((n) => n.toLowerCase() == nomePulito.toLowerCase());
-      if (cambiato && usato) problemi.add('Esiste già uno spot chiamato "$nomePulito".');
-    }
+    if (nome.trim().isEmpty) problemi.add('Scrivi il nome dello spot.');
+    final nomeUsato = erroreNome(nomiEsistenti);
+    if (nomeUsato != null) problemi.add('$nomeUsato.');
     if (categoriaNome == null) problemi.add('Scegli la categoria.');
     if (ambiente == null) problemi.add('Scegli l\'ambiente.');
-
-    if (voto.trim().isNotEmpty) {
-      final v = _numero(voto);
-      if (v == null || v < 0 || v > 10) problemi.add('Il voto deve essere un numero tra 0 e 10.');
-    }
-    if (coordinate.length < 2 && lunghezza.trim().isNotEmpty) {
-      final l = _numero(lunghezza);
-      if (l == null || l <= 0) problemi.add('La lunghezza deve essere un numero di metri maggiore di 0.');
-    }
+    final voto = erroreVoto;
+    if (voto != null) problemi.add('$voto.');
+    final lunghezza = erroreLunghezza;
+    if (lunghezza != null) problemi.add('$lunghezza.');
     return problemi;
+  }
+
+  // Errori da mostrare subito sotto il campo, mentre si compila (vedi
+  // docs/scelta_architetturale_controlli_dei_moduli.md). I campi
+  // obbligatori mancanti li segnala invece il salvataggio.
+
+  /// Il nome è già di un altro spot ([nomiEsistenti]).
+  String? erroreNome(Iterable<String> nomiEsistenti) {
+    final nomePulito = nome.trim();
+    if (nomePulito.isEmpty) return null;
+    final cambiato = nomePulito.toLowerCase() != nomeOriginale?.toLowerCase();
+    final usato = nomiEsistenti.any((n) => n.toLowerCase() == nomePulito.toLowerCase());
+    return cambiato && usato ? 'Esiste già uno spot chiamato "$nomePulito"' : null;
+  }
+
+  /// Voto scritto ma non valido.
+  String? get erroreVoto {
+    if (voto.trim().isEmpty) return null;
+    final v = _numero(voto);
+    return v == null || v < 0 || v > 10 ? 'Il voto deve essere un numero tra 0 e 10' : null;
+  }
+
+  /// Lunghezza scritta ma non valida (conta solo senza tratto disegnato).
+  String? get erroreLunghezza {
+    if (coordinate.length >= 2 || lunghezza.trim().isEmpty) return null;
+    final l = _numero(lunghezza);
+    return l == null || l <= 0 ? 'La lunghezza deve essere un numero di metri maggiore di 0' : null;
   }
 
   /// Spot da salvare. Da chiamare solo se [errori] è vuoto.

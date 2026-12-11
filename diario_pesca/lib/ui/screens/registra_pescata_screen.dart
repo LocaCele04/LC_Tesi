@@ -127,6 +127,7 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: modulo.impostaTempAcqua,
             ),
+            _ErroreCampo(bozza.erroreTempAcqua),
             const _Titolo('Esche usate'),
             _Esche(widget.apertura),
             const _Titolo('Catture'),
@@ -365,10 +366,13 @@ class _CattureMemorabili extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bozza = ref.watch(moduloPescataProvider(apertura));
     final possibile = bozza.specieDisponibili().isNotEmpty;
+    final problemi = bozza.erroriMemorabili;
     final conCatture = bozza.catture.any((c) => c.specieNome != null && c.totale > 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Se le catture sono cambiate dopo aver aggiunto le memorabili.
+        for (final p in problemi) _ErroreCampo(p),
         for (var i = 0; i < bozza.memorabili.length; i++)
           RigaCatturaMemorabile(
             cattura: bozza.memorabili[i],
@@ -395,6 +399,28 @@ class _CattureMemorabili extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Errore mostrato subito sotto un campo o una sezione, in rosso: il
+/// salvataggio resta possibile da tentare, ma lo bloccherebbe.
+class _ErroreCampo extends StatelessWidget {
+  const _ErroreCampo(this.testo, {this.visibile = true});
+
+  final String? testo;
+  final bool visibile;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = testo;
+    if (!visibile || t == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Text(
+        t,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+      ),
     );
   }
 }
@@ -548,21 +574,37 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
   int get chiave => widget.chiave;
   ModuloPescataNotifier get _modulo => ref.read(moduloPescataProvider(widget.apertura).notifier);
 
-  /// Se l'azione scarta una specie nuova non ancora salvata, chiede conferma.
-  Future<bool> _confermaScarto(String? scartata, String azione) async {
-    if (scartata == null) return true;
+  /// Prima di togliere la riga o cambiarne la specie, dice cosa si perde e
+  /// chiede conferma: una specie nuova non ancora salvata viene scartata,
+  /// le catture memorabili di quella specie vengono tolte, i conteggi delle
+  /// caratteristiche si azzerano (cambiando specie). Se non si perde niente
+  /// non chiede nulla.
+  Future<bool> _confermaPerdite({required bool cambio, String? altra}) async {
+    final bozza = ref.read(moduloPescataProvider(widget.apertura));
+    final riga = _trova(bozza.catture, chiave);
+    final specie = riga?.specieNome;
+    if (riga == null || specie == null) return true;
+    final scartata = _modulo.specieScartata(chiave, altra: altra);
+    final memorabili = bozza.memorabiliSenzaRiga(chiave);
+    final conteggi = cambio ? riga.dettagli.values.where((v) => v > 0).length : 0;
+    final perdite = [
+      if (scartata != null) 'la specie "$scartata", che è nuova, viene scartata',
+      if (memorabili == 1) 'la cattura memorabile di $specie viene tolta, con foto e descrizione',
+      if (memorabili > 1) 'le $memorabili catture memorabili di $specie vengono tolte, con foto e descrizione',
+      if (conteggi > 0) 'i conteggi delle caratteristiche di $specie si azzerano',
+    ];
+    if (perdite.isEmpty) return true;
     return chiediConferma(
       context,
-      titolo: 'Scartare la specie "$scartata"?',
-      messaggio: 'La specie "$scartata" è nuova: entra nel catalogo solo salvando la pescata '
-          'con una sua cattura. $azione la specie viene scartata.',
-      conferma: 'Scarta',
+      titolo: cambio ? 'Cambiare la specie della riga?' : 'Togliere la riga di $specie?',
+      messaggio: '${cambio ? 'Cambiando specie' : 'Togliendo la riga'} ${perdite.join('; ')}. '
+          'Finché non salvi la pescata puoi ancora uscire senza perdere niente.',
+      conferma: cambio ? 'Cambia' : 'Togli',
     );
   }
 
   Future<void> _scegliSpecie(String nome) async {
-    final scartata = _modulo.specieScartata(chiave, altra: nome);
-    if (await _confermaScarto(scartata, 'Scegliendo un\'altra specie')) {
+    if (await _confermaPerdite(cambio: true, altra: nome)) {
       _modulo.impostaSpecie(chiave, nome);
     } else if (mounted) {
       setState(() => _versioneMenu++);
@@ -570,15 +612,13 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
   }
 
   Future<void> _rimuovi() async {
-    final scartata = _modulo.specieScartata(chiave);
-    if (await _confermaScarto(scartata, 'Togliendo la riga')) _modulo.rimuoviCattura(chiave);
+    if (await _confermaPerdite(cambio: false)) _modulo.rimuoviCattura(chiave);
   }
 
   Future<void> _nuovaSpecie(List<Specie> catalogo) async {
     final nome = await chiediNome(context, titolo: 'Nuova specie', etichetta: 'Nome della specie');
     if (nome == null || !mounted) return;
-    final scartata = _modulo.specieScartata(chiave, altra: nome);
-    if (await _confermaScarto(scartata, 'Scegliendo un\'altra specie')) {
+    if (await _confermaPerdite(cambio: true, altra: nome)) {
       _modulo.aggiungiSpecieNuova(chiave, nome, catalogo);
     }
   }
@@ -592,6 +632,7 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
     // La riga è appena stata tolta: la scheda sta per sparire.
     if (cattura == null) return const SizedBox.shrink();
     final nuoveSpecie = ref.watch(moduloPescataProvider(apertura).select((b) => b.nuoveSpecie));
+    final bozza = ref.watch(moduloPescataProvider(apertura));
     final modulo = _modulo;
     final specieNome = cattura.specieNome;
     final catalogo = ref.watch(specieProvider).value ?? const <Specie>[];
@@ -613,6 +654,7 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
                       key: ValueKey('specie-$chiave-$specieNome-$_versioneMenu'),
                       expandedInsets: EdgeInsets.zero,
                       label: const Text('Specie'),
+                      errorText: bozza.erroreSpecie(chiave),
                       initialSelection: specieNome,
                       dropdownMenuEntries: [
                         for (final n in nuoveSpecie) DropdownMenuEntry(value: n, label: '$n (nuova)'),
@@ -674,7 +716,7 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
-                    for (final car in caratteristiche)
+                    for (final car in caratteristiche) ...[
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Row(
@@ -701,6 +743,9 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
                           ],
                         ),
                       ),
+                      _ErroreCampo('"${car.nome}": ${bozza.erroreDettaglio(chiave, car) ?? ''}',
+                          visibile: bozza.erroreDettaglio(chiave, car) != null),
+                    ],
                   ],
                 );
               }),
