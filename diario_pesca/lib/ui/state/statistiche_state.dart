@@ -1,0 +1,101 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../models/statistiche/filtro_statistiche.dart';
+import '../../models/statistiche/risultati_statistiche.dart';
+import 'dipendenze.dart';
+import 'pescate_state.dart';
+
+/// Filtro della schermata Statistiche. All'apertura dell'app è tutto lo
+/// storico; resta quello scelto finché l'app è aperta, anche passando ad
+/// altre sezioni.
+final filtroStatisticheProvider = NotifierProvider<FiltroStatisticheNotifier, FiltroStatistiche>(
+  FiltroStatisticheNotifier.new,
+);
+
+class FiltroStatisticheNotifier extends Notifier<FiltroStatistiche> {
+  @override
+  FiltroStatistiche build() => FiltroStatistiche.tuttoLoStorico;
+
+  /// [anno] o `null` per tutto lo storico.
+  void scegliAnno(int? anno) => state = anno == null ? state.copyWith(senzaAnno: true) : state.copyWith(anno: anno);
+
+  /// [ambiente] o `null` per tutti.
+  void scegliAmbiente(String? ambiente) =>
+      state = ambiente == null ? state.copyWith(senzaAmbiente: true) : state.copyWith(ambiente: ambiente);
+
+  /// [categoria] o `null` per tutte.
+  void scegliCategoria(String? categoria) =>
+      state = categoria == null ? state.copyWith(senzaCategoria: true) : state.copyWith(categoria: categoria);
+
+  /// Le specie scelte (vuoto per tutte).
+  void scegliSpecie(Set<String> specie) => state = state.copyWith(specie: Set.unmodifiable(specie));
+
+  /// Solo [specie]: toccando una specie nella sezione Specie la pagina
+  /// diventa la sua.
+  void soloSpecie(String specie) => scegliSpecie({specie});
+
+  /// Torna a tutto lo storico, senza filtri.
+  void azzera() => state = FiltroStatistiche.tuttoLoStorico;
+}
+
+/// Tutto quello che mostra la schermata Statistiche per il filtro scelto.
+class DatiStatistiche {
+  const DatiStatistiche({
+    required this.riepilogo,
+    required this.specie,
+    required this.andamento,
+    this.annoPrima,
+    this.confrontoParziale = false,
+  });
+
+  final RiepilogoGenerale riepilogo;
+
+  /// Lo stesso riepilogo per l'anno prima, se il filtro ha un anno.
+  final RiepilogoGenerale? annoPrima;
+
+  /// `true` se l'anno scelto è quello in corso: [annoPrima] arriva allo
+  /// stesso giorno dell'anno, così il confronto è alla pari.
+  final bool confrontoParziale;
+
+  final List<StatisticaSpecie> specie;
+  final List<AndamentoMese> andamento;
+}
+
+/// Anni con almeno una pescata, per il filtro. Si aggiorna con l'elenco
+/// delle pescate.
+final anniConPescateProvider = FutureProvider.autoDispose<List<int>>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  return ref.watch(statisticheServiceProvider).getAnniConPescate();
+});
+
+/// Dati delle statistiche per il filtro scelto. Dipende dall'elenco delle
+/// pescate, quindi si ricalcola da solo dopo ogni salvataggio o
+/// eliminazione.
+final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  final filtro = ref.watch(filtroStatisticheProvider);
+  final servizio = ref.watch(statisticheServiceProvider);
+  final oggi = ref.watch(orologioProvider)();
+
+  RiepilogoGenerale? annoPrima;
+  var parziale = false;
+  final anno = filtro.anno;
+  if (anno != null) {
+    parziale = anno == oggi.year;
+    annoPrima = await servizio.getRiepilogoGenerale(
+      filtro.copyWith(
+        anno: anno - 1,
+        // L'anno in corso non è finito: si confronta con l'anno prima fino
+        // allo stesso giorno.
+        finoA: parziale ? DateTime(anno - 1, oggi.month, oggi.day) : null,
+      ),
+    );
+  }
+  return DatiStatistiche(
+    riepilogo: await servizio.getRiepilogoGenerale(filtro),
+    annoPrima: annoPrima,
+    confrontoParziale: parziale,
+    specie: await servizio.getStatisticheSpecie(filtro),
+    andamento: await servizio.getAndamentoMensile(filtro),
+  );
+});

@@ -217,6 +217,14 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
   * **Output / Risposta**: Dati meteo consultabili nella scheda della pescata e utilizzabili nelle statistiche.
   * **Limiti noti**: i dati sono riferiti a una cella di circa 2 km; le temperature sono corrette per la quota del punto, ma vento e pioggia in fondo a una valle stretta possono scostarsi dal valore della cella. L'archivio è completo dalla metà del 2021: per le pescate più vecchie alcuni dati possono mancare.
 
+#### 3.2.4-bis Statistiche
+
+* **[REQ-FUN-20]** - *Should have*
+  * **Descrizione**: Il sistema dovrebbe mostrare statistiche sullo storico registrato, secondo un filtro scelto dall'utente.
+  * **Input**: Periodo (tutto lo storico, predefinito, oppure un anno), ambiente e categoria dello spot, una o più specie; ogni filtro è facoltativo.
+  * **Elaborazione**: L'unità è la **giornata di pesca**: più pescate (spot) nello stesso giorno sono un'uscita sola, senza catture solo se nessuno spot ha dato niente. Con una o più specie scelte una giornata conta se vi si cercava almeno una di quelle specie (le *specie cercate* della pescata, [REQ-FUN-06]); si contano tutte le catture delle specie scelte, ma una cattura vale per la media per giornata e per le giornate senza catture solo se la sua specie si cercava in quella pescata, mentre le altre (es. un persico preso mentre si cercavano lucci) si mostrano a parte. La regola è la stessa per una specie o per un gruppo di specie. Con un anno scelto si confronta con l'anno prima; per l'anno in corso, fino allo stesso giorno. I calcoli sono query di aggregazione sul database del telefono.
+  * **Output**: Riepilogo (giornate, pescate, catture, media per giornata, giornate senza catture e loro quota, catture non cercate, confronto con l'anno prima); catture per specie con le caratteristiche e le giornate in cui la specie è stata presa (toccando una specie il filtro passa a quella); andamento mese per mese con una linea per anno, in catture o in media per giornata.
+
 #### 3.2.5 Backup e Ripristino Dati
 
 * **[REQ-FUN-14]** - *Should have*

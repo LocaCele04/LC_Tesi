@@ -101,7 +101,7 @@ Questa suite verifica `MeteoService` senza accedere alla rete: un client HTTP si
 
 * **Previsioni:** verifica che `getPrevisioni` chieda i giorni indicati all'API delle previsioni, restituisca giorni e ore senza salvarli e rifiuti un numero di giorni non valido.
 
-## 8. `test/statistiche_service_test.dart` (9 test)
+## 8. `test/statistiche_service_test.dart` (10 test)
 
 Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche.
 
@@ -111,6 +111,7 @@ Questa suite verifica `StatisticheService`, il servizio di sola lettura per le s
   * il riepilogo conti le **giornate**: due spot nello stesso giorno sono un'uscita sola (5 giornate e 6 pescate), con media per giornata e quota di giornate senza catture;
   * il filtro per anno, anche fino a un certo giorno (per il confronto con lo stesso periodo dell'anno prima), e quelli per ambiente e categoria, anche combinati, contino solo le pescate giuste;
   * con il filtro per specie giornate e giornate senza catture contino solo le pescate in cui la specie si cercava: le uscite al lago non toccano le trote, i cappotti nel torrente sì; una trota presa per caso al lago conta tra le catture (anche nella sezione Specie e nell'andamento mensile, come cattura non cercata) ma non cambia giornate, media per giornata e cappotti;
+  * con più specie insieme valga la stessa regola: la giornata conta se se ne cercava almeno una, ogni cattura vale per la media solo se la sua specie si cercava in quella pescata (una trota al lago tra i cavedani e un cavedano nel torrente tra le trote sono non cercate, e il cappotto nel torrente resta un cappotto anche per il gruppo), la sezione Specie mostra le specie scelte con tutte le loro catture e il filtro non dipende dall'ordine delle specie;
   * una pescata il cui spot è stato eliminato conti nello storico ma non nei filtri sul luogo;
   * le statistiche per specie diano catture, giornate con almeno una cattura e caratteristiche, dalla specie più catturata, senza le specie mai prese nel filtro;
   * l'andamento mensile dia giornate e catture per ogni mese di ogni anno con almeno una giornata, anche filtrato per specie e anno.
@@ -288,3 +289,13 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 ## 35. `test/foto_widgets_test.dart` (3 test)
 
 Verifica il riordino delle foto nei moduli (pescata, esca, cattura memorabile), con percorsi di fantasia: tenendo premuta un'anteprima e trascinandola oltre le altre, l'elenco arriva nel nuovo ordine con le stesse foto; senza la funzione di riordino (nelle schede) o con una foto sola le anteprime non si spostano; la sezione *Foto* dei moduli spiega come spostarle quando ce n'è più di una.
+
+## 36. `test/statistiche_screen_test.dart` (5 test)
+
+Questa suite verifica la schermata `StatisticheScreen` senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
+
+* il riepilogo mostra giornate, catture, media per giornata senza le catture non cercate, giornate senza catture con la quota e la riga delle catture prese mentre si cercava altro; senza anno non c'è confronto; le specie mostrano le giornate in cui sono state prese e le caratteristiche; c'è il grafico dell'andamento con la scelta *Catture* / *Media per giornata*;
+* toccando una specie il filtro passa a quella (il riepilogo dice per quali specie conta le uscite) e compare *Azzera*, che riporta a tutte le specie;
+* dal pannello delle specie se ne scelgono più di una, le specie nascoste non si propongono e il chip mostra le specie scelte;
+* scegliendo l'anno in corso dal pannello del periodo compare il confronto con l'anno prima fino allo stesso giorno, con le variazioni e la media dell'anno prima;
+* senza pescate la schermata lo dice.
