@@ -56,8 +56,8 @@ class SchedaPescataScreen extends ConsumerWidget {
           'catture, condizioni e foto'
           '${switch (pescata.cattureMemorabili.length) {
             0 => '',
-            1 => ' e con la sua cattura memorabile',
-            final n => ' e con le sue $n catture memorabili',
+            1 => ' e con la sua cattura da ricordare',
+            final n => ' e con le sue $n catture da ricordare',
           }}. L\'operazione non si può annullare.',
       conferma: 'Elimina',
     );
@@ -147,7 +147,7 @@ class _Contenuto extends ConsumerWidget {
           Text('Totale: $totale', style: testo.bodySmall),
         ],
         if (pescata.cattureMemorabili.isNotEmpty) ...[
-          const _Titolo('Catture memorabili'),
+          const _Titolo('Catture da ricordare'),
           for (final m in pescata.cattureMemorabili)
             RigaCatturaMemorabile(
               cattura: m,

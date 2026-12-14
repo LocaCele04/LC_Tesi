@@ -135,7 +135,7 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
             await chiediConferma(
               context,
               titolo: 'Uscire senza salvare?',
-              messaggio: 'Le modifiche alla cattura memorabile andranno perse.',
+              messaggio: 'Le modifiche alla cattura da ricordare andranno perse.',
               conferma: 'Esci',
             )) {
           navigatore.pop();
@@ -143,7 +143,7 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.cattura == null ? 'Nuova cattura memorabile' : 'Cattura memorabile'),
+          title: Text(widget.cattura == null ? 'Nuova cattura da ricordare' : 'Cattura da ricordare'),
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -151,8 +151,8 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
             Text('Specie', style: testo.titleMedium),
             const SizedBox(height: 4),
             Text(
-              'Una cattura memorabile è una delle catture contate: compaiono le specie e le '
-              'caratteristiche non ancora usate da altre catture memorabili.',
+              'Una cattura da ricordare è una delle catture contate: compaiono le specie e le '
+              'caratteristiche non ancora usate da altre catture da ricordare.',
               style: testo.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -205,7 +205,7 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
               if (disponibili.isEmpty)
                 Text(
                   'Nessuna disponibile: compaiono le caratteristiche contate nelle catture di $_specie '
-                  'e non ancora usate da altre catture memorabili.',
+                  'e non ancora usate da altre catture da ricordare.',
                   style: testo.bodySmall,
                 )
               else
@@ -333,7 +333,7 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
       await ref.read(elencoPescateProvider.notifier).salvaMemorabile(modificata.copyWith(pescataId: pescataId));
       messaggi
         ..clearSnackBars()
-        ..showSnackBar(const SnackBar(content: Text('Cattura memorabile salvata')));
+        ..showSnackBar(const SnackBar(content: Text('Cattura da ricordare salvata')));
     } catch (e) {
       messaggi
         ..clearSnackBars()
@@ -346,8 +346,8 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
     final navigatore = Navigator.of(context);
     final conferma = await chiediConferma(
       context,
-      titolo: 'Eliminare la cattura memorabile?',
-      messaggio: 'La cattura memorabile di ${cattura.specieNome} verrà tolta dalla pescata con le sue foto '
+      titolo: 'Eliminare la cattura da ricordare?',
+      messaggio: 'La cattura da ricordare di ${cattura.specieNome} verrà tolta dalla pescata con le sue foto '
           'e la descrizione. Le catture contate della pescata restano. L\'operazione non si può annullare.',
       conferma: 'Elimina',
     );
@@ -356,7 +356,7 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
       await ref.read(elencoPescateProvider.notifier).eliminaMemorabile(cattura.id!);
       messaggi
         ..clearSnackBars()
-        ..showSnackBar(const SnackBar(content: Text('Cattura memorabile eliminata')));
+        ..showSnackBar(const SnackBar(content: Text('Cattura da ricordare eliminata')));
       navigatore.pop();
     } catch (e) {
       messaggi
@@ -374,7 +374,7 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cattura memorabile'),
+        title: const Text('Cattura da ricordare'),
         actions: [
           if (cattura != null) ...[
             IconButton(
@@ -394,7 +394,7 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
         valore: dettaglio,
         riprova: () => ref.invalidate(dettaglioPescataProvider(pescataId)),
         dati: (_) => cattura == null
-            ? const Center(child: Text('La cattura memorabile non esiste più.'))
+            ? const Center(child: Text('La cattura da ricordare non esiste più.'))
             : _ContenutoCattura(
                 cattura: cattura,
                 sottotitolo: [

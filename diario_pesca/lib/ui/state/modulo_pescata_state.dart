@@ -353,12 +353,12 @@ class BozzaPescata {
         if (c.specieNome != null && _stessoNome(c.specieNome!, specie)) riga = c;
       }
       if (riga == null || riga.totale < 1) {
-        problemi.add('Ci sono catture memorabili di $specie, ma $specie non è più tra le catture: '
-            'aggiungila alle catture o togli le memorabili.');
+        problemi.add('Ci sono catture da ricordare di $specie, ma $specie non è più tra le catture: '
+            'aggiungila alle catture o togli quelle da ricordare.');
         continue;
       }
       if (diSpecie.length > riga.totale) {
-        problemi.add('Le catture memorabili di $specie (${diSpecie.length}) sono più delle catture '
+        problemi.add('Le catture da ricordare di $specie (${diSpecie.length}) sono più delle catture '
             'di $specie (${riga.totale}).');
       }
       final nomiCaratteristiche = <String>[];
@@ -376,7 +376,7 @@ class BozzaPescata {
         }
         if (memorabiliConQuesta > contate) {
           problemi.add('"$nome" ($specie): $memorabiliConQuesta '
-              '${memorabiliConQuesta == 1 ? 'cattura memorabile' : 'catture memorabili'} '
+              '${memorabiliConQuesta == 1 ? 'cattura da ricordare' : 'catture da ricordare'} '
               'ma $contate nelle catture.');
         }
       }
@@ -384,7 +384,7 @@ class BozzaPescata {
     for (final m in memorabili) {
       final esca = m.esca;
       if (esca != null && !contieneEsca(esca)) {
-        problemi.add('L\'esca "${esca.nome}" della cattura memorabile di ${m.specieNome} '
+        problemi.add('L\'esca "${esca.nome}" della cattura da ricordare di ${m.specieNome} '
             'non è più tra le esche della pescata.');
       }
     }

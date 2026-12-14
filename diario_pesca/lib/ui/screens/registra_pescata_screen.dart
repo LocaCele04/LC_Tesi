@@ -144,7 +144,7 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
               '${bozza.totaleCatture == 1 ? 'cattura' : 'catture'}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const _Titolo('Catture memorabili'),
+            const _Titolo('Catture da ricordare'),
             _CattureMemorabili(widget.apertura),
             const _Titolo('Note'),
             TextFormField(
@@ -355,8 +355,8 @@ class _CattureMemorabili extends ConsumerWidget {
     final cattura = ref.read(moduloPescataProvider(apertura)).memorabili[indice];
     final conferma = await chiediConferma(
       context,
-      titolo: 'Togliere la cattura memorabile?',
-      messaggio: 'La cattura memorabile di ${cattura.specieNome}, con le sue foto e la descrizione, '
+      titolo: 'Togliere la cattura da ricordare?',
+      messaggio: 'La cattura da ricordare di ${cattura.specieNome}, con le sue foto e la descrizione, '
           'verrà tolta dalla pescata. Le catture contate restano.',
       conferma: 'Togli',
     );
@@ -379,7 +379,7 @@ class _CattureMemorabili extends ConsumerWidget {
             cattura: bozza.memorabili[i],
             onTap: () => _apri(context, ref, indice: i),
             azione: IconButton(
-              tooltip: 'Togli la cattura memorabile',
+              tooltip: 'Togli la cattura da ricordare',
               icon: const Icon(Icons.close),
               onPressed: () => _togli(context, ref, i),
             ),
@@ -387,15 +387,15 @@ class _CattureMemorabili extends ConsumerWidget {
         OutlinedButton.icon(
           onPressed: possibile ? () => _apri(context, ref) : null,
           icon: const Icon(Icons.star_outline),
-          label: const Text('Aggiungi cattura memorabile'),
+          label: const Text('Aggiungi cattura da ricordare'),
         ),
         if (!possibile)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               conCatture
-                  ? 'Tutte le catture sono già memorabili: per aggiungerne un\'altra aumenta le catture.'
-                  : 'Prima indica le catture: la cattura memorabile è una di quelle.',
+                  ? 'Tutte le catture sono già da ricordare: per aggiungerne un\'altra aumenta le catture.'
+                  : 'Prima indica le catture: la cattura da ricordare è una di quelle.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -457,8 +457,8 @@ class _EscheState extends ConsumerState<_Esche> {
     final usi = selezionata ? ref.read(moduloPescataProvider(widget.apertura)).memorabiliConEsca(esca) : 0;
     final sulleMemorabili = switch (usi) {
       0 => '',
-      1 => ' È anche l\'esca di una cattura memorabile, che resterà senza esca.',
-      _ => ' È anche l\'esca di $usi catture memorabili, che resteranno senza esca.',
+      1 => ' È anche l\'esca di una cattura da ricordare, che resterà senza esca.',
+      _ => ' È anche l\'esca di $usi catture da ricordare, che resteranno senza esca.',
     };
     if (esca.isNuovo && selezionata) {
       final conferma = await chiediConferma(
@@ -590,8 +590,8 @@ class _SchedaCatturaState extends ConsumerState<_SchedaCattura> {
     final conteggi = cambio ? riga.dettagli.values.where((v) => v > 0).length : 0;
     final perdite = [
       if (scartata != null) 'la specie "$scartata", che è nuova, viene scartata',
-      if (memorabili == 1) 'la cattura memorabile di $specie viene tolta, con foto e descrizione',
-      if (memorabili > 1) 'le $memorabili catture memorabili di $specie vengono tolte, con foto e descrizione',
+      if (memorabili == 1) 'la cattura da ricordare di $specie viene tolta, con foto e descrizione',
+      if (memorabili > 1) 'le $memorabili catture da ricordare di $specie vengono tolte, con foto e descrizione',
       if (conteggi > 0) 'i conteggi delle caratteristiche di $specie si azzerano',
     ];
     if (perdite.isEmpty) return true;

@@ -293,7 +293,7 @@ void main() {
     });
   });
 
-  group('Modulo pescata - Catture memorabili', () {
+  group('Modulo pescata - Catture da ricordare', () {
     test('si scelgono tra le specie catturate; aggiungerle e toglierle modifica il modulo', () {
       final m = modulo();
       expect(bozza().specieDisponibili(), isEmpty);
@@ -376,7 +376,7 @@ void main() {
     });
   });
 
-  group('Modulo pescata - Controlli delle catture memorabili', () {
+  group('Modulo pescata - Controlli delle catture da ricordare', () {
     /// Bozza con 2 trote (1 "Over 30") e l'esca del catalogo selezionata.
     Future<({int riga, Esca esca})> preparaTrote() async {
       final m = modulo();
@@ -418,8 +418,8 @@ void main() {
       m.impostaTotale(preparata.riga, 1);
       m.impostaDettaglio(preparata.riga, over30, 0);
       expect(bozza().errori(oggi: oggi), [
-        'Le catture memorabili di Trota (2) sono più delle catture di Trota (1).',
-        '"Over 30" (Trota): 1 cattura memorabile ma 0 nelle catture.',
+        'Le catture da ricordare di Trota (2) sono più delle catture di Trota (1).',
+        '"Over 30" (Trota): 1 cattura da ricordare ma 0 nelle catture.',
       ]);
       await expectLater(m.salva(), throwsA(isA<BozzaNonValida>()));
 
@@ -470,7 +470,7 @@ void main() {
     });
   });
 
-  group('Modulo pescata - Esca delle catture memorabili', () {
+  group('Modulo pescata - Esca delle catture da ricordare', () {
     test('togliendo un\'esca dalla pescata si toglie anche dalle memorabili che la usavano', () async {
       final m = modulo();
       final catalogo = await container.read(escheProvider.future);

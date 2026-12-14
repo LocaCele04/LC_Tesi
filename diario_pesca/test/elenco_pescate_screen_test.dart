@@ -75,7 +75,7 @@ void main() {
       // Solo la pescata del 7/11 ha delle foto
       expect(find.byTooltip('Con foto'), findsOneWidget);
       // ...e anche una cattura memorabile
-      expect(find.byTooltip('Con catture memorabili'), findsOneWidget);
+      expect(find.byTooltip('Con catture da ricordare'), findsOneWidget);
     });
 
     testWidgets('le pescate dello stesso giorno stanno insieme, in ordine di fascia', (tester) async {

@@ -311,7 +311,7 @@ class _RigaPescata extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Tooltip(
-                message: 'Con catture memorabili',
+                message: 'Con catture da ricordare',
                 child: Icon(Icons.star_outline, size: 16, color: colori.onSurfaceVariant),
               ),
             ),

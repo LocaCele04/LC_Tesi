@@ -136,7 +136,7 @@ void main() {
         risultato,
         cattura: const CatturaMemorabile(specieNome: 'Trota', caratteristiche: [_over30]),
       );
-      expect(find.text('Cattura memorabile'), findsOneWidget);
+      expect(find.text('Cattura da ricordare'), findsOneWidget);
 
       await _tocca(tester, find.widgetWithText(ChoiceChip, 'Temolo'));
       await tester.pumpAndSettle();
@@ -145,7 +145,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Cambia'));
       await tester.pumpAndSettle();
       expect(find.text('Nessuna disponibile: compaiono le caratteristiche contate nelle catture di Temolo '
-          'e non ancora usate da altre catture memorabili.'), findsOneWidget);
+          'e non ancora usate da altre catture da ricordare.'), findsOneWidget);
       // L'esca si sceglie e si toglie toccandola di nuovo (non c'è "Nessuna")
       expect(find.text('Nessuna'), findsNothing);
       await _tocca(tester, find.widgetWithText(FilterChip, 'Gomma verde'));
@@ -242,7 +242,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Elimina'));
       await tester.pumpAndSettle();
-      expect(find.text('Eliminare la cattura memorabile?'), findsOneWidget);
+      expect(find.text('Eliminare la cattura da ricordare?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Elimina'));
       await tester.pumpAndSettle();
 
