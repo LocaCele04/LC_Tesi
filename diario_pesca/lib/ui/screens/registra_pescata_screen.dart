@@ -264,14 +264,17 @@ class _SceltaSpot extends ConsumerWidget {
 }
 
 /// Propone le specie cercate per lo spot (e la data) della bozza di una
-/// pescata nuova. Se l'utente non le ha ancora scelte a mano la proposta le
-/// sostituisce; altrimenti, con [chiedi], gli chiede se usarla. Una pescata
-/// già salvata tiene le sue: non si ricalcola niente.
+/// pescata nuova, senza chiedere niente. Scegliendo uno spot ([dopoSpot])
+/// la proposta sostituisce le specie scelte, anche a mano: lo spot cambia
+/// il contesto, e la proposta si corregge con un tocco. Se per lo spot non
+/// c'è proposta restano le specie scelte a mano. Cambiando la data la
+/// proposta si usa solo se le specie non sono state scelte a mano. Una
+/// pescata già salvata tiene le sue: non si ricalcola niente.
 Future<void> proponiSpecieCercate(
   BuildContext context,
   WidgetRef ref,
   AperturaPescata? apertura, {
-  bool chiedi = true,
+  bool dopoSpot = true,
 }) async {
   if (apertura != null) return;
   final modulo = ref.read(moduloPescataProvider(apertura).notifier);
@@ -283,20 +286,9 @@ Future<void> proponiSpecieCercate(
   if (bozza.spotNome != spot) return;
   final uguali = proposta.length == bozza.specieCercate.length && proposta.every(bozza.cerca);
   if (uguali) return;
-  if (!modulo.specieCercateAMano) {
+  if (!modulo.specieCercateAMano || (dopoSpot && proposta.isNotEmpty)) {
     modulo.usaSpecieCercateProposte(proposta);
-    return;
   }
-  if (!chiedi || proposta.isEmpty) return;
-  final usa = await chiediConferma(
-    context,
-    titolo: 'Cambiare le specie cercate?',
-    messaggio: 'Per $spot l\'app propone: ${proposta.join(', ')}, dall\'ultima pescata '
-        'nello spot o nella sua categoria. Ora sono scelte: '
-        '${bozza.specieCercate.isEmpty ? 'nessuna' : bozza.specieCercate.join(', ')}.',
-    conferma: 'Usa la proposta',
-  );
-  if (usa) modulo.usaSpecieCercateProposte(proposta);
 }
 
 /// Specie cercate nella pescata: almeno una. Contano per le statistiche,
@@ -401,7 +393,7 @@ class _CampoData extends ConsumerWidget {
         // La proposta dipende dalla data (l'ultima pescata fino a quel
         // giorno), ma cambiando la data non si chiede niente: si aggiorna
         // solo se l'utente non ha scelto le specie a mano.
-        if (context.mounted) await proponiSpecieCercate(context, ref, apertura, chiedi: false);
+        if (context.mounted) await proponiSpecieCercate(context, ref, apertura, dopoSpot: false);
       },
     );
   }

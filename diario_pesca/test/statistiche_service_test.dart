@@ -212,7 +212,7 @@ void main() {
       );
     });
 
-    test('specie: contano le pescate in cui la si cercava o la si è presa, e solo le sue catture', () async {
+    test('specie: giornate e cappotti solo dove la si cercava, catture tutte', () async {
       await preparaStorico();
 
       // Le uscite al Lago Nero (a cavedani) non toccano le trote; i due
@@ -227,11 +227,20 @@ void main() {
       );
 
       // Una trota presa per caso al lago, mentre si cercavano cavedani, conta
+      // tra le catture ma non tra le giornate: media e cappotti non cambiano
       await db.insert('RiepilogoSpecie', {'pescata_id': idPescate[4], 'specie_nome': 'Trota', 'quantita': 1});
+      final conCasuale = await statistiche.getRiepilogoGenerale(const FiltroStatistiche(specie: 'Trota'));
       expect(
-        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(specie: 'Trota')),
-        const RiepilogoGenerale(giornate: 5, pescate: 5, catture: 8, giornateSenzaCatture: 2),
+        conCasuale,
+        const RiepilogoGenerale(giornate: 4, pescate: 4, catture: 8, giornateSenzaCatture: 2, cattureNonCercate: 1),
       );
+      expect(conCasuale.mediaPerGiornata, 7 / 4);
+      expect(await statistiche.getAndamentoMensile(const FiltroStatistiche(specie: 'Trota', anno: 2026)), const [
+        AndamentoMese(anno: 2026, mese: 4, giornate: 1, catture: 5, cattureNonCercate: 1),
+        AndamentoMese(anno: 2026, mese: 7, giornate: 1, catture: 0),
+      ]);
+      // La sezione Specie conta tutte le catture
+      expect((await statistiche.getStatisticheSpecie(const FiltroStatistiche(specie: 'Trota'))).single.catture, 8);
     });
 
     test('una pescata senza spot conta nello storico ma non nei filtri sul luogo', () async {

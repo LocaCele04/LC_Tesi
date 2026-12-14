@@ -85,8 +85,10 @@ class StatisticheService {
   ///
   /// Una giornata è un giorno con almeno una pescata: più spot nello stesso
   /// giorno sono un'uscita sola, senza catture solo se nessuno spot ha dato
-  /// niente. Con il filtro per specie contano solo le pescate in cui la
-  /// specie si cercava o è stata presa, e solo le sue catture.
+  /// niente. Con il filtro per specie contano solo le sue catture, tutte;
+  /// giornate, pescate e giornate senza catture invece contano solo le
+  /// pescate in cui la specie **si cercava**, così una cattura casuale (un
+  /// persico mentre si cercavano lucci) non altera media e cappotti.
   Future<RiepilogoGenerale> getRiepilogoGenerale(FiltroStatistiche filtro) async {
     final db = await _dbHelper.database;
     final base = _PescateFiltrate(filtro);
@@ -95,21 +97,25 @@ class StatisticheService {
       , giornate AS (
         SELECT data, SUM(catture) AS catture
         FROM catture_per_pescata
+        WHERE cercata = 1
         GROUP BY data
       )
       SELECT
-        (SELECT COUNT(*) FROM pescate) AS pescate,
+        (SELECT COUNT(*) FROM pescate WHERE cercata = 1) AS pescate,
         COUNT(*) AS giornate,
-        COALESCE(SUM(catture), 0) AS catture,
-        COALESCE(SUM(CASE WHEN catture = 0 THEN 1 ELSE 0 END), 0) AS senza_catture
+        COALESCE(SUM(catture), 0) AS catture_cercate,
+        COALESCE(SUM(CASE WHEN catture = 0 THEN 1 ELSE 0 END), 0) AS senza_catture,
+        (SELECT COALESCE(SUM(catture), 0) FROM catture_per_pescata WHERE cercata = 0) AS non_cercate
       FROM giornate
     ''', base.argomentiConCatture);
     final r = righe.single;
+    final nonCercate = r['non_cercate'] as int;
     return RiepilogoGenerale(
       giornate: r['giornate'] as int,
       pescate: r['pescate'] as int,
-      catture: r['catture'] as int,
+      catture: (r['catture_cercate'] as int) + nonCercate,
       giornateSenzaCatture: r['senza_catture'] as int,
+      cattureNonCercate: nonCercate,
     );
   }
 
@@ -174,8 +180,9 @@ class StatisticheService {
       ${base.conCatturePerPescata}
       SELECT CAST(substr(data, 1, 4) AS INTEGER) AS anno,
              CAST(substr(data, 6, 2) AS INTEGER) AS mese,
-             COUNT(DISTINCT data) AS giornate,
-             SUM(catture) AS catture
+             COUNT(DISTINCT CASE WHEN cercata = 1 THEN data END) AS giornate,
+             SUM(catture) AS catture,
+             SUM(CASE WHEN cercata = 0 THEN catture ELSE 0 END) AS non_cercate
       FROM catture_per_pescata
       GROUP BY anno, mese
       ORDER BY anno ASC, mese ASC
@@ -187,14 +194,15 @@ class StatisticheService {
           mese: r['mese'] as int,
           giornate: r['giornate'] as int,
           catture: r['catture'] as int,
+          cattureNonCercate: r['non_cercate'] as int,
         ),
     ];
   }
 }
 
 /// Parte comune delle query delle statistiche: le pescate che rientrano nel
-/// filtro (tabella temporanea `pescate`, con `id` e `data`) e, se servono,
-/// le loro catture (`catture_per_pescata`, con `id`, `data` e `catture`;
+/// filtro (`pescate`, con `id`, `data` e `cercata`) e, se servono,
+/// le loro catture (`catture_per_pescata`, con `id`, `data`, `cercata` e `catture`;
 /// zero per le pescate senza catture).
 ///
 /// Le date nel database sono testi `AAAA-MM-GG`, quindi il confronto tra
@@ -218,8 +226,16 @@ class _PescateFiltrate {
     return condizioni.isEmpty ? '' : 'WHERE ${condizioni.join(' AND ')}';
   }
 
-  /// Argomenti di [pescate], nell'ordine delle condizioni.
+  /// Colonna `cercata` di [pescate]: 1 se la specie del filtro si cercava
+  /// nella pescata (sempre 1 senza filtro per specie).
+  String get _cercata => filtro.specie == null
+      ? '1'
+      : 'EXISTS (SELECT 1 FROM Pescata_SpecieCercata c WHERE c.pescata_id = p.id AND c.specie_nome = ?)';
+
+  /// Argomenti di [pescate], nell'ordine in cui compaiono: prima la colonna
+  /// `cercata`, poi le condizioni.
   List<Object?> get argomenti => [
+        if (filtro.specie != null) filtro.specie,
         if (filtro.anno != null) ...['${filtro.anno}-01-01', '${filtro.anno! + 1}-01-01'],
         if (filtro.finoA != null) _data(filtro.finoA!),
         if (filtro.ambiente != null) filtro.ambiente,
@@ -230,10 +246,10 @@ class _PescateFiltrate {
   /// `WITH pescate AS (...)`: le pescate nel filtro. Con un filtro sul luogo
   /// le pescate senza spot restano fuori (il `LEFT JOIN` dà `NULL`). Con il
   /// filtro per specie restano le pescate in cui la specie si cercava o è
-  /// stata presa.
+  /// stata presa, con la colonna `cercata` che le distingue.
   String get pescate => '''
       WITH pescate AS (
-        SELECT p.id, p.data
+        SELECT p.id, p.data, $_cercata AS cercata
         FROM Pescata p
         LEFT JOIN Spot s ON s.nome = p.spot_nome
         $_condizioni
@@ -244,7 +260,7 @@ class _PescateFiltrate {
   String get conCatturePerPescata => '''
       $pescate
       , catture_per_pescata AS (
-        SELECT p.id, p.data,
+        SELECT p.id, p.data, p.cercata,
                COALESCE((
                  SELECT SUM(r.quantita) FROM RiepilogoSpecie r
                  WHERE r.pescata_id = p.id${filtro.specie == null ? '' : ' AND r.specie_nome = ?'}

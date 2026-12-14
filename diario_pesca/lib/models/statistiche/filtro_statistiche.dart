@@ -4,10 +4,12 @@
 /// I filtri si combinano tra loro (ad esempio le trote del 2026 nei
 /// torrenti).
 ///
-/// Il filtro per specie tiene le pescate in cui la specie **si cercava o è
-/// stata presa** e ne conta solo le catture: con la specie *Trota* un
-/// cappotto in un torrente dove si cercavano trote conta come giornata
-/// senza catture, un'uscita al mare no.
+/// Con il filtro per specie si contano tutte le catture di quella specie,
+/// ma giornate, media e giornate senza catture riguardano solo le pescate
+/// in cui la specie **si cercava**: con la specie *Trota* un cappotto in un
+/// torrente dove si cercavano trote conta come giornata senza catture,
+/// un'uscita al mare no, e una trota presa per caso al lago conta tra le
+/// catture senza cambiare media e cappotti.
 class FiltroStatistiche {
   /// Anno solare delle pescate, o `null` per tutto lo storico.
   final int? anno;

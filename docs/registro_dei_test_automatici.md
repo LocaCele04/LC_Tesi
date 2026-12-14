@@ -110,7 +110,7 @@ Questa suite verifica `StatisticheService`, il servizio di sola lettura per le s
   * senza pescate tutto sia a zero, le medie non esistano e non ci siano anni da scegliere;
   * il riepilogo conti le **giornate**: due spot nello stesso giorno sono un'uscita sola (5 giornate e 6 pescate), con media per giornata e quota di giornate senza catture;
   * il filtro per anno, anche fino a un certo giorno (per il confronto con lo stesso periodo dell'anno prima), e quelli per ambiente e categoria, anche combinati, contino solo le pescate giuste;
-  * con il filtro per specie contino solo le pescate in cui la specie si cercava o è stata presa, e solo le sue catture: le uscite al lago non toccano le trote, i cappotti nel torrente sì, e una trota presa per caso al lago fa contare anche quella pescata;
+  * con il filtro per specie giornate e giornate senza catture contino solo le pescate in cui la specie si cercava: le uscite al lago non toccano le trote, i cappotti nel torrente sì; una trota presa per caso al lago conta tra le catture (anche nella sezione Specie e nell'andamento mensile, come cattura non cercata) ma non cambia giornate, media per giornata e cappotti;
   * una pescata il cui spot è stato eliminato conti nello storico ma non nei filtri sul luogo;
   * le statistiche per specie diano catture, giornate con almeno una cattura e caratteristiche, dalla specie più catturata, senza le specie mai prese nel filtro;
   * l'andamento mensile dia giornate e catture per ogni mese di ogni anno con almeno una giornata, anche filtrato per specie e anno.
