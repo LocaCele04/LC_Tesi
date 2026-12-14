@@ -5,7 +5,9 @@ import '../../models/catalogo/esca.dart';
 import '../../models/catalogo/specie.dart';
 import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/enums.dart';
+import '../../models/territorio/coordinata.dart';
 import '../../models/territorio/spot.dart';
+import '../mappa/disegna_tratto_screen.dart';
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/modulo_pescata_state.dart';
@@ -209,10 +211,17 @@ class _SceltaSpot extends ConsumerWidget {
   final AperturaPescata? apertura;
 
   /// Crea uno spot al momento ([REQ-FUN-06]) e lo sceglie per la pescata.
+  /// Come dalla mappa: prima si disegna il tratto, poi si compila lo spot.
+  /// Chiudendo il disegno senza confermare non si apre niente.
   Future<void> _nuovoSpot(BuildContext context, WidgetRef ref) async {
     final modulo = ref.read(moduloPescataProvider(apertura).notifier);
-    final nuovo = await Navigator.of(context).push<Spot>(
-      MaterialPageRoute(builder: (_) => const ModuloSpotScreen()),
+    final navigatore = Navigator.of(context);
+    final punti = await navigatore.push<List<Coordinata>>(
+      MaterialPageRoute(builder: (_) => const DisegnaTrattoScreen(titolo: 'Nuovo spot')),
+    );
+    if (punti == null || punti.isEmpty || !context.mounted) return;
+    final nuovo = await navigatore.push<Spot>(
+      MaterialPageRoute(builder: (_) => ModuloSpotScreen(puntiIniziali: punti)),
     );
     if (nuovo == null) return;
     modulo.impostaSpot(nuovo.nome, nuovo.ambiente);

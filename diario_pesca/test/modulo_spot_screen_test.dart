@@ -83,6 +83,7 @@ void main() {
       expect(find.text('• Scrivi il nome dello spot.'), findsOneWidget);
       expect(find.text('• Scegli la categoria.'), findsOneWidget);
       expect(find.text('• Scegli l\'ambiente.'), findsOneWidget);
+      expect(find.text('• Disegna il tratto o inserisci almeno un punto.'), findsOneWidget);
     });
 
     testWidgets('un punto incollato si aggiunge; un testo non valido mostra l\'errore', (tester) async {

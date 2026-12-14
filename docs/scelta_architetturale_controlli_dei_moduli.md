@@ -14,7 +14,7 @@ Serve quindi una regola unica, uguale in tutti i moduli, che dica **quando** e *
 | :--- | :--- | :--- |
 | **A. Si toglie o si cambia qualcosa da cui dipende altro** | Togliere una riga di catture o cambiarne la specie quando ci sono catture memorabili; togliere un'esca usata da una memorabile; scartare una specie o un'esca nuova; cambiare l'ambiente di uno spot le cui pescate usano condizioni non previste | Un gesto preciso ha conseguenze su altri dati |
 | **B. Si scrive un valore che non va** | Caratteristica più del totale; più memorabili che catture; temperatura fuori intervallo; specie ripetuta; nome già usato; voto fuori da 0–10 | Il valore passa per stati intermedi mentre si scrive |
-| **C. Manca qualcosa di obbligatorio** | Spot, fascia oraria, specie cercate (almeno una), specie di una riga, nome, categoria, ambiente | Il modulo è semplicemente incompleto |
+| **C. Manca qualcosa di obbligatorio** | Spot, fascia oraria, specie cercate (almeno una), specie di una riga, nome, categoria, ambiente, tratto dello spot (almeno un punto) | Il modulo è semplicemente incompleto |
 
 ## 3. Alternative considerate
 

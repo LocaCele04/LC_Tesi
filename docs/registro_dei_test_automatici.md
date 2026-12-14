@@ -154,7 +154,7 @@ Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot,
 Questa suite verifica il modulo dello spot (`ModuloSpotNotifier`, `BozzaSpot` e `leggiCoordinata`) senza interfaccia, sul database in memoria.
 
 * **Lettura dei punti:** verifica che `leggiCoordinata` riconosca i formati copiati da Google Maps (due numeri con punto o virgola decimale, separati da virgola, spazio o punto e virgola; gradi-primi-secondi; link completo con il punto o con la vista) e rifiuti testo qualsiasi, un numero solo, coordinate fuori intervallo e i link brevi senza coordinate.
-* **Compilazione:** verifica i messaggi per nome mancante o già usato (anche con maiuscole diverse), categoria e ambiente mancanti, voto e lunghezza non validi (gli stessi errori, per nome già usato, voto e lunghezza, si vedono subito sotto i campi), e che la virgola decimale sia accettata; che i punti si aggiungano, spostino e tolgano, e che con due punti la lunghezza scritta a mano sia ignorata a favore di quella calcolata; che la difficoltà si tolga toccandola di nuovo.
+* **Compilazione:** verifica i messaggi per nome mancante o già usato (anche con maiuscole diverse), categoria, ambiente e tratto mancanti (basta un punto), voto e lunghezza non validi (gli stessi errori, per nome già usato, voto e lunghezza, si vedono subito sotto i campi), e che la virgola decimale sia accettata; che i punti si aggiungano, spostino e tolgano, e che con due punti la lunghezza scritta a mano sia ignorata a favore di quella calcolata; che la difficoltà si tolga toccandola di nuovo.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato e che un testo scritto e poi cancellato non conti; che, modificando uno spot esistente, aggiungere un punto al tratto sia una modifica e toglierlo torni allo stato iniziale, e che conti anche la difficoltà.
 * **Salvataggio:** verifica che uno spot nuovo, con una categoria scritta nel modulo (che entra nel catalogo solo salvando), si salvi con i punti, la lunghezza calcolata, l'accessibilità e le note ripulite; che rinominando lo spot e passando dal torrente al lago venga proposto di collegare il solo *Livello* usato nelle pescate (il meteo è già previsto per il lago), che dopo il collegamento il lago preveda entrambe e che la pescata segua il nuovo nome; che eliminando lo spot le sue pescate restino senza spot; che una categoria scritta al momento scelga quella esistente con lo stesso nome (maiuscole e spazi diversi), che `categoriaScartata` segnali quando sceglierne un'altra scarterebbe quella nuova e che un modulo abbandonato non lasci categorie nel catalogo.
 
@@ -162,7 +162,7 @@ Questa suite verifica il modulo dello spot (`ModuloSpotNotifier`, `BozzaSpot` e 
 
 Questa suite verifica la schermata `ModuloSpotScreen` senza database (spot, categorie e ambienti preparati nel test):
 
-* per uno spot nuovo non c'è il pulsante di eliminazione e salvando il modulo vuoto compare il dialogo con nome, categoria e ambiente mancanti;
+* per uno spot nuovo non c'è il pulsante di eliminazione e salvando il modulo vuoto compare il dialogo con nome, categoria, ambiente e tratto mancanti;
 * un testo che non è un punto mostra l'errore sotto il campo, mentre un punto valido, confermato con il pulsante *Aggiungi punto*, viene aggiunto all'elenco come primo punto, quello del meteo;
 * senza modifiche la freccia indietro chiude subito il modulo; dopo aver scritto il nome chiede *Uscire senza salvare?*: *Annulla* resta nel modulo, *Esci* lo chiude.
 
