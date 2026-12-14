@@ -5,6 +5,8 @@ import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/pescate/pescata.dart';
 import 'package:diario_pesca/models/pescate/riepilogo_caratteristica.dart';
 import 'package:diario_pesca/models/pescate/riepilogo_specie.dart';
+import 'package:diario_pesca/models/statistiche/filtro_statistiche.dart';
+import 'package:diario_pesca/models/statistiche/risultati_statistiche.dart';
 import 'package:diario_pesca/repositories/catalogo_repository.dart';
 import 'package:diario_pesca/repositories/pescate_repository.dart';
 import 'package:diario_pesca/services/statistiche_service.dart';
@@ -89,6 +91,203 @@ void main() {
       expect(perSpecie.fold<int>(0, (somma, r) => somma + r.quantita), 7);
 
       expect(await statistiche.getRiepiloghi(specieNome: 'Luccio'), isEmpty);
+    });
+  });
+
+  // Storico di fantasia per le statistiche filtrate (a Ponte Ruga si
+  // cercano trote, al Lago Nero cavedani):
+  //   2025-05-10  Ponte Ruga (Torrente, Valle A)  Trota 3, di cui 1 Over 30
+  //   2025-05-10  Lago Nero  (Lago, Valle B)      Cavedano 2   (stessa giornata)
+  //   2025-06-01  Ponte Ruga                      nessuna cattura
+  //   2026-04-20  Ponte Ruga                      Trota 4, di cui 2 Over 30
+  //   2026-04-21  Lago Nero                       Cavedano 1
+  //   2026-07-15  Ponte Ruga                      nessuna cattura
+  group('StatisticheService - Statistiche filtrate', () {
+    late List<int> idPescate;
+
+    Future<void> preparaStorico() async {
+      await db.insert('Categoria', {'nome': 'Valle A'});
+      await db.insert('Categoria', {'nome': 'Valle B'});
+      await db.insert('Spot', {'nome': 'Ponte Ruga', 'ambiente': 'Torrente', 'categoria_nome': 'Valle A'});
+      await db.insert('Spot', {'nome': 'Lago Nero', 'ambiente': 'Lago', 'categoria_nome': 'Valle B'});
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Cavedano'));
+      final over30 = await catalogoRepo.salvaCaratteristica(
+        const Caratteristica(specieNome: 'Trota', nome: 'Over 30'),
+      );
+
+      Future<int> pescata(DateTime data, String spot, List<RiepilogoSpecie> catture) async {
+        final salvata = await pescateRepo.salvaPescata(
+          Pescata(
+            data: data,
+            fasciaOraria: FasciaOraria.mattina,
+            spotNome: spot,
+            riepiloghiSpecie: catture,
+            specieCercate: [spot == 'Ponte Ruga' ? 'Trota' : 'Cavedano'],
+          ),
+        );
+        return salvata.id!;
+      }
+
+      idPescate = [
+        await pescata(DateTime(2025, 5, 10), 'Ponte Ruga', [
+          RiepilogoSpecie(
+            specieNome: 'Trota',
+            quantita: 3,
+            dettagli: [RiepilogoCaratteristica(caratteristica: over30, quantita: 1)],
+          ),
+        ]),
+        await pescata(DateTime(2025, 5, 10), 'Lago Nero', const [
+          RiepilogoSpecie(specieNome: 'Cavedano', quantita: 2),
+        ]),
+        await pescata(DateTime(2025, 6, 1), 'Ponte Ruga', const []),
+        await pescata(DateTime(2026, 4, 20), 'Ponte Ruga', [
+          RiepilogoSpecie(
+            specieNome: 'Trota',
+            quantita: 4,
+            dettagli: [RiepilogoCaratteristica(caratteristica: over30, quantita: 2)],
+          ),
+        ]),
+        await pescata(DateTime(2026, 4, 21), 'Lago Nero', const [
+          RiepilogoSpecie(specieNome: 'Cavedano', quantita: 1),
+        ]),
+        await pescata(DateTime(2026, 7, 15), 'Ponte Ruga', const []),
+      ];
+    }
+
+    test('senza pescate tutto è a zero e le medie non esistono', () async {
+      final riepilogo = await statistiche.getRiepilogoGenerale(FiltroStatistiche.tuttoLoStorico);
+      expect(riepilogo, RiepilogoGenerale.vuoto);
+      expect(riepilogo.mediaPerGiornata, isNull);
+      expect(riepilogo.quotaSenzaCatture, isNull);
+      expect(await statistiche.getStatisticheSpecie(FiltroStatistiche.tuttoLoStorico), isEmpty);
+      expect(await statistiche.getAndamentoMensile(FiltroStatistiche.tuttoLoStorico), isEmpty);
+      expect(await statistiche.getAnniConPescate(), isEmpty);
+    });
+
+    test('il riepilogo conta le giornate: più spot nello stesso giorno sono un\'uscita sola', () async {
+      await preparaStorico();
+
+      final tutto = await statistiche.getRiepilogoGenerale(FiltroStatistiche.tuttoLoStorico);
+      expect(
+        tutto,
+        const RiepilogoGenerale(giornate: 5, pescate: 6, catture: 10, giornateSenzaCatture: 2),
+      );
+      expect(tutto.mediaPerGiornata, 2.0);
+      expect(tutto.quotaSenzaCatture, 0.4);
+      expect(await statistiche.getAnniConPescate(), [2026, 2025]);
+    });
+
+    test('periodo: anno intero e anno fino a un giorno, per il confronto con l\'anno prima', () async {
+      await preparaStorico();
+
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(anno: 2026)),
+        const RiepilogoGenerale(giornate: 3, pescate: 3, catture: 5, giornateSenzaCatture: 1),
+      );
+      expect(
+        await statistiche.getRiepilogoGenerale(FiltroStatistiche(anno: 2026, finoA: DateTime(2026, 4, 20))),
+        const RiepilogoGenerale(giornate: 1, pescate: 1, catture: 4, giornateSenzaCatture: 0),
+      );
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(anno: 2024)),
+        RiepilogoGenerale.vuoto,
+      );
+    });
+
+    test('luogo: ambiente e categoria dello spot', () async {
+      await preparaStorico();
+
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(ambiente: 'Torrente')),
+        const RiepilogoGenerale(giornate: 4, pescate: 4, catture: 7, giornateSenzaCatture: 2),
+      );
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(categoria: 'Valle B')),
+        const RiepilogoGenerale(giornate: 2, pescate: 2, catture: 3, giornateSenzaCatture: 0),
+      );
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(ambiente: 'Lago', anno: 2025)),
+        const RiepilogoGenerale(giornate: 1, pescate: 1, catture: 2, giornateSenzaCatture: 0),
+      );
+    });
+
+    test('specie: contano le pescate in cui la si cercava o la si è presa, e solo le sue catture', () async {
+      await preparaStorico();
+
+      // Le uscite al Lago Nero (a cavedani) non toccano le trote; i due
+      // cappotti a Ponte Ruga sì. Il 2025-05-10 conta una volta sola.
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(specie: 'Trota')),
+        const RiepilogoGenerale(giornate: 4, pescate: 4, catture: 7, giornateSenzaCatture: 2),
+      );
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(specie: 'Cavedano')),
+        const RiepilogoGenerale(giornate: 2, pescate: 2, catture: 3, giornateSenzaCatture: 0),
+      );
+
+      // Una trota presa per caso al lago, mentre si cercavano cavedani, conta
+      await db.insert('RiepilogoSpecie', {'pescata_id': idPescate[4], 'specie_nome': 'Trota', 'quantita': 1});
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(specie: 'Trota')),
+        const RiepilogoGenerale(giornate: 5, pescate: 5, catture: 8, giornateSenzaCatture: 2),
+      );
+    });
+
+    test('una pescata senza spot conta nello storico ma non nei filtri sul luogo', () async {
+      await preparaStorico();
+      await db.update('Pescata', {'spot_nome': null}, where: 'id = ?', whereArgs: [idPescate[4]]);
+
+      expect(
+        (await statistiche.getRiepilogoGenerale(FiltroStatistiche.tuttoLoStorico)).giornate,
+        5,
+      );
+      expect(
+        await statistiche.getRiepilogoGenerale(const FiltroStatistiche(categoria: 'Valle B')),
+        const RiepilogoGenerale(giornate: 1, pescate: 1, catture: 2, giornateSenzaCatture: 0),
+      );
+    });
+
+    test('statistiche per specie: catture, giornate con catture e caratteristiche', () async {
+      await preparaStorico();
+
+      expect(await statistiche.getStatisticheSpecie(FiltroStatistiche.tuttoLoStorico), const [
+        StatisticaSpecie(
+          specieNome: 'Trota',
+          catture: 7,
+          giornate: 2,
+          caratteristiche: [CattureCaratteristica(nome: 'Over 30', catture: 3)],
+        ),
+        StatisticaSpecie(specieNome: 'Cavedano', catture: 3, giornate: 2),
+      ]);
+      expect(await statistiche.getStatisticheSpecie(const FiltroStatistiche(anno: 2026)), const [
+        StatisticaSpecie(
+          specieNome: 'Trota',
+          catture: 4,
+          giornate: 1,
+          caratteristiche: [CattureCaratteristica(nome: 'Over 30', catture: 2)],
+        ),
+        StatisticaSpecie(specieNome: 'Cavedano', catture: 1, giornate: 1),
+      ]);
+      expect(await statistiche.getStatisticheSpecie(const FiltroStatistiche(specie: 'Cavedano')), const [
+        StatisticaSpecie(specieNome: 'Cavedano', catture: 3, giornate: 2),
+      ]);
+      expect(await statistiche.getStatisticheSpecie(const FiltroStatistiche(ambiente: 'Mare')), isEmpty);
+    });
+
+    test('andamento mensile: giornate e catture per mese di ogni anno', () async {
+      await preparaStorico();
+
+      expect(await statistiche.getAndamentoMensile(FiltroStatistiche.tuttoLoStorico), const [
+        AndamentoMese(anno: 2025, mese: 5, giornate: 1, catture: 5),
+        AndamentoMese(anno: 2025, mese: 6, giornate: 1, catture: 0),
+        AndamentoMese(anno: 2026, mese: 4, giornate: 2, catture: 5),
+        AndamentoMese(anno: 2026, mese: 7, giornate: 1, catture: 0),
+      ]);
+      expect(await statistiche.getAndamentoMensile(const FiltroStatistiche(specie: 'Trota', anno: 2026)), const [
+        AndamentoMese(anno: 2026, mese: 4, giornate: 1, catture: 4),
+        AndamentoMese(anno: 2026, mese: 7, giornate: 1, catture: 0),
+      ]);
     });
   });
 }

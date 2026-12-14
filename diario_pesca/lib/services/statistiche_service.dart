@@ -2,6 +2,8 @@ import '../data/database_helper.dart';
 import '../data/query_condivise.dart';
 import '../models/enums.dart';
 import '../models/pescate/riepilogo_specie.dart';
+import '../models/statistiche/filtro_statistiche.dart';
+import '../models/statistiche/risultati_statistiche.dart';
 import '../repositories/meteo_repository.dart';
 
 /// Statistiche e riepiloghi calcolati sullo storico: medie, conteggi,
@@ -62,4 +64,197 @@ class StatisticheService {
     ''', [pescataId, '-$giorni days']);
     return (righe.single['totale'] as num?)?.toDouble();
   }
+
+  // ---------------------------------------------------------------------
+  // Statistiche filtrate (schermata Statistiche)
+  // ---------------------------------------------------------------------
+
+  /// Anni in cui c'è almeno una pescata, dal più recente: le scelte del
+  /// filtro per anno.
+  Future<List<int>> getAnniConPescate() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT DISTINCT CAST(substr(data, 1, 4) AS INTEGER) AS anno
+      FROM Pescata
+      ORDER BY anno DESC
+    ''');
+    return [for (final r in righe) r['anno'] as int];
+  }
+
+  /// Giornate, pescate, catture e giornate senza catture nel [filtro].
+  ///
+  /// Una giornata è un giorno con almeno una pescata: più spot nello stesso
+  /// giorno sono un'uscita sola, senza catture solo se nessuno spot ha dato
+  /// niente. Con il filtro per specie contano solo le pescate in cui la
+  /// specie si cercava o è stata presa, e solo le sue catture.
+  Future<RiepilogoGenerale> getRiepilogoGenerale(FiltroStatistiche filtro) async {
+    final db = await _dbHelper.database;
+    final base = _PescateFiltrate(filtro);
+    final righe = await db.rawQuery('''
+      ${base.conCatturePerPescata}
+      , giornate AS (
+        SELECT data, SUM(catture) AS catture
+        FROM catture_per_pescata
+        GROUP BY data
+      )
+      SELECT
+        (SELECT COUNT(*) FROM pescate) AS pescate,
+        COUNT(*) AS giornate,
+        COALESCE(SUM(catture), 0) AS catture,
+        COALESCE(SUM(CASE WHEN catture = 0 THEN 1 ELSE 0 END), 0) AS senza_catture
+      FROM giornate
+    ''', base.argomentiConCatture);
+    final r = righe.single;
+    return RiepilogoGenerale(
+      giornate: r['giornate'] as int,
+      pescate: r['pescate'] as int,
+      catture: r['catture'] as int,
+      giornateSenzaCatture: r['senza_catture'] as int,
+    );
+  }
+
+  /// Catture per specie nel [filtro], dalla specie più catturata, con le
+  /// caratteristiche contate. Le specie senza catture non compaiono.
+  Future<List<StatisticaSpecie>> getStatisticheSpecie(FiltroStatistiche filtro) async {
+    final db = await _dbHelper.database;
+    final base = _PescateFiltrate(filtro);
+    final perSpecie = filtro.specie == null ? '' : 'WHERE r.specie_nome = ?';
+    final argomenti = [...base.argomenti, if (filtro.specie != null) filtro.specie];
+
+    final righeSpecie = await db.rawQuery('''
+      ${base.pescate}
+      SELECT r.specie_nome,
+             SUM(r.quantita) AS catture,
+             COUNT(DISTINCT CASE WHEN r.quantita > 0 THEN p.data END) AS giornate
+      FROM RiepilogoSpecie r
+      INNER JOIN pescate p ON p.id = r.pescata_id
+      $perSpecie
+      GROUP BY r.specie_nome
+      HAVING SUM(r.quantita) > 0
+      ORDER BY catture DESC, r.specie_nome ASC
+    ''', argomenti);
+
+    final righeCaratteristiche = await db.rawQuery('''
+      ${base.pescate}
+      SELECT r.specie_nome, c.nome, SUM(d.quantita) AS catture
+      FROM DettaglioRiepilogo d
+      INNER JOIN RiepilogoSpecie r ON r.id = d.riepilogo_specie_id
+      INNER JOIN pescate p ON p.id = r.pescata_id
+      INNER JOIN Caratteristica c ON c.id = d.caratteristica_id
+      $perSpecie
+      GROUP BY r.specie_nome, c.id
+      HAVING SUM(d.quantita) > 0
+      ORDER BY catture DESC, c.nome ASC
+    ''', argomenti);
+
+    final caratteristiche = <String, List<CattureCaratteristica>>{};
+    for (final r in righeCaratteristiche) {
+      (caratteristiche[r['specie_nome'] as String] ??= []).add(
+        CattureCaratteristica(nome: r['nome'] as String, catture: r['catture'] as int),
+      );
+    }
+    return [
+      for (final r in righeSpecie)
+        StatisticaSpecie(
+          specieNome: r['specie_nome'] as String,
+          catture: r['catture'] as int,
+          giornate: r['giornate'] as int,
+          caratteristiche: caratteristiche[r['specie_nome']] ?? const [],
+        ),
+    ];
+  }
+
+  /// Giornate e catture mese per mese nel [filtro], in ordine di tempo.
+  /// Compaiono solo i mesi con almeno una giornata di pesca: chi disegna il
+  /// grafico mette a zero gli altri.
+  Future<List<AndamentoMese>> getAndamentoMensile(FiltroStatistiche filtro) async {
+    final db = await _dbHelper.database;
+    final base = _PescateFiltrate(filtro);
+    final righe = await db.rawQuery('''
+      ${base.conCatturePerPescata}
+      SELECT CAST(substr(data, 1, 4) AS INTEGER) AS anno,
+             CAST(substr(data, 6, 2) AS INTEGER) AS mese,
+             COUNT(DISTINCT data) AS giornate,
+             SUM(catture) AS catture
+      FROM catture_per_pescata
+      GROUP BY anno, mese
+      ORDER BY anno ASC, mese ASC
+    ''', base.argomentiConCatture);
+    return [
+      for (final r in righe)
+        AndamentoMese(
+          anno: r['anno'] as int,
+          mese: r['mese'] as int,
+          giornate: r['giornate'] as int,
+          catture: r['catture'] as int,
+        ),
+    ];
+  }
+}
+
+/// Parte comune delle query delle statistiche: le pescate che rientrano nel
+/// filtro (tabella temporanea `pescate`, con `id` e `data`) e, se servono,
+/// le loro catture (`catture_per_pescata`, con `id`, `data` e `catture`;
+/// zero per le pescate senza catture).
+///
+/// Le date nel database sono testi `AAAA-MM-GG`, quindi il confronto tra
+/// testi segue l'ordine del calendario e usa l'indice su `Pescata.data`.
+class _PescateFiltrate {
+  final FiltroStatistiche filtro;
+
+  _PescateFiltrate(this.filtro);
+
+  String get _condizioni {
+    final condizioni = <String>[
+      if (filtro.anno != null) 'p.data >= ? AND p.data < ?',
+      if (filtro.finoA != null) 'p.data <= ?',
+      if (filtro.ambiente != null) 's.ambiente = ?',
+      if (filtro.categoria != null) 's.categoria_nome = ?',
+      if (filtro.specie != null)
+        '(EXISTS (SELECT 1 FROM Pescata_SpecieCercata c WHERE c.pescata_id = p.id AND c.specie_nome = ?) '
+            'OR EXISTS (SELECT 1 FROM RiepilogoSpecie r WHERE r.pescata_id = p.id AND r.specie_nome = ? '
+            'AND r.quantita > 0))',
+    ];
+    return condizioni.isEmpty ? '' : 'WHERE ${condizioni.join(' AND ')}';
+  }
+
+  /// Argomenti di [pescate], nell'ordine delle condizioni.
+  List<Object?> get argomenti => [
+        if (filtro.anno != null) ...['${filtro.anno}-01-01', '${filtro.anno! + 1}-01-01'],
+        if (filtro.finoA != null) _data(filtro.finoA!),
+        if (filtro.ambiente != null) filtro.ambiente,
+        if (filtro.categoria != null) filtro.categoria,
+        if (filtro.specie != null) ...[filtro.specie, filtro.specie],
+      ];
+
+  /// `WITH pescate AS (...)`: le pescate nel filtro. Con un filtro sul luogo
+  /// le pescate senza spot restano fuori (il `LEFT JOIN` dà `NULL`). Con il
+  /// filtro per specie restano le pescate in cui la specie si cercava o è
+  /// stata presa.
+  String get pescate => '''
+      WITH pescate AS (
+        SELECT p.id, p.data
+        FROM Pescata p
+        LEFT JOIN Spot s ON s.nome = p.spot_nome
+        $_condizioni
+      )''';
+
+  /// [pescate] più `catture_per_pescata`; con il filtro per specie contano
+  /// solo le catture di quella specie.
+  String get conCatturePerPescata => '''
+      $pescate
+      , catture_per_pescata AS (
+        SELECT p.id, p.data,
+               COALESCE((
+                 SELECT SUM(r.quantita) FROM RiepilogoSpecie r
+                 WHERE r.pescata_id = p.id${filtro.specie == null ? '' : ' AND r.specie_nome = ?'}
+               ), 0) AS catture
+        FROM pescate p
+      )''';
+
+  /// Argomenti di [conCatturePerPescata].
+  List<Object?> get argomentiConCatture => [...argomenti, if (filtro.specie != null) filtro.specie];
+
+  static String _data(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }

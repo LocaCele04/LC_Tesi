@@ -276,6 +276,7 @@ class DbMappers {
     List<CatturaMemorabile> cattureMemorabili = const [],
     List<RiepilogoSpecie> riepiloghiSpecie = const [],
     List<ValoreCondizione> valoriCondizioni = const [],
+    List<String> specieCercate = const [],
   }) {
     return Pescata(
       id: map['id'] as int?,
@@ -290,6 +291,7 @@ class DbMappers {
       cattureMemorabili: cattureMemorabili,
       riepiloghiSpecie: riepiloghiSpecie,
       valoriCondizioni: valoriCondizioni,
+      specieCercate: specieCercate,
     );
   }
 

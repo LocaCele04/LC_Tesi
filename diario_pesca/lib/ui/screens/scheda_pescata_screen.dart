@@ -125,6 +125,13 @@ class _Contenuto extends ConsumerWidget {
           '${formattaData(pescata.data)} · ${etichettaFascia(pescata.fasciaOraria)}',
           style: testo.titleMedium,
         ),
+        const SizedBox(height: 4),
+        Text(
+          pescata.specieCercate.isEmpty
+              ? 'Specie cercate: non indicate (modifica la pescata per indicarle)'
+              : 'Specie cercate: ${pescata.specieCercate.join(', ')}',
+          style: testo.bodyMedium,
+        ),
         const _Titolo('Catture'),
         if (pescata.riepiloghiSpecie.isEmpty)
           const Text('Nessuna cattura.')

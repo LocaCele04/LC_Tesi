@@ -6,7 +6,7 @@ La verifica del livello di persistenza viene eseguita tramite la libreria `flutt
 
 Questa suite valida direttamente lo schema relazionale definito in `DatabaseHelper`, verificando che il database stesso impedisca l'inserimento di dati incoerenti indipendentemente dalla logica applicativa:
 
-* **Configurazione e struttura:** verifica che i vincoli di chiave esterna siano attivi (`PRAGMA foreign_keys = ON`) e che vengano create correttamente tutte le 26 tabelle e i 19 indici previsti.
+* **Configurazione e struttura:** verifica che i vincoli di chiave esterna siano attivi (`PRAGMA foreign_keys = ON`) e che vengano create correttamente tutte le 27 tabelle e i 20 indici previsti.
 
 * **Inserimenti validi:** popola in sequenza tutte e 24 le tabelle con dati completi e facoltativi (`NULL`), confermando la compatibilità generale dei tipi e delle relazioni.
 
@@ -22,7 +22,7 @@ Questa suite valida direttamente lo schema relazionale definito in `DatabaseHelp
 
 * **Integrità incrociata tra specie:** controlla che le chiavi esterne composte impediscano di associare a una cattura, a un riepilogo o a un obiettivo una caratteristica appartenente a una specie diversa.
 
-* **Azioni referenziali:** verifica il blocco dell'eliminazione (`ON DELETE RESTRICT`) per categorie, ambienti e specie ancora referenziati, la propagazione automatica delle rinomine (`ON UPDATE CASCADE`) su tabelle figlie e chiavi composte, e la pulizia coerente (`ON DELETE SET NULL` e `ON DELETE CASCADE`) alla rimozione di esche, spot e pescate.
+* **Azioni referenziali:** verifica il blocco dell'eliminazione (`ON DELETE RESTRICT`) per categorie, ambienti e specie ancora referenziati, la propagazione automatica delle rinomine (`ON UPDATE CASCADE`) su tabelle figlie e chiavi composte (comprese le specie cercate), e la pulizia coerente (`ON DELETE SET NULL` e `ON DELETE CASCADE`) alla rimozione di esche, spot e pescate.
 
 ## 2. `test/territorio_repository_test.dart` (15 test)
 
@@ -38,7 +38,7 @@ Questa suite verifica la traduzione tra righe SQLite e modelli immutabili Dart, 
 
 * **Condizioni al cambio di ambiente:** verifica che `getCondizioniNonPreviste` segnali le condizioni usate dalle pescate di uno spot e non previste dal nuovo ambiente (e nessuna se il nuovo ambiente le prevede tutte), e che il cambio di ambiente non tocchi i valori già salvati.
 
-## 3. `test/pescate_repository_test.dart` (11 test)
+## 3. `test/pescate_repository_test.dart` (13 test)
 
 Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gestite da `PescateRepository`, l'unico componente che scrive pescate, riepiloghi, catture memorabili e pianificazioni:
 
@@ -51,6 +51,8 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 * **Catture Memorabili e Dettaglio Completo:** verifica il salvataggio e il filtraggio delle catture con caratteristiche e foto, il cambio di specie in modifica, il blocco dell'associazione di caratteristiche appartenenti a una specie diversa, la creazione al volo di esche e caratteristiche nella stessa transazione della pescata (tramite `CatalogoRepository`) e la ricostruzione dell'intero aggregato `Pescata` tramite `getPescataCompleta`; le pescate in cui è usata un'esca (per la scheda dell'esca; dopo l'aggiornamento della pescata resta solo l'esca rimasta), le pescate con catture memorabili (per la stella nell'elenco), le pescate con foto proprie (per l'icona nell'elenco) e l'insieme di tutti i file usati da foto e anteprime di pescate, catture ed esche (per la pulizia all'avvio).
 
 * **Riepiloghi Specie e Dettagli:** testa il salvataggio e l'aggiornamento dei riepiloghi con i dettagli per caratteristica attraverso `salvaPescata`, il rifiuto di un dettaglio superiore al totale, di una caratteristica di un'altra specie e della stessa specie ripetuta nella pescata, l'assenza di dati parziali dopo una transazione fallita e la rimozione dei riepiloghi; la creazione, nella stessa transazione, di una specie scritta al momento e il riuso di una esistente scritta con maiuscole e spazi diversi.
+
+* **Specie cercate:** verifica che si salvino con la pescata, riconoscendo una specie del catalogo scritta con maiuscole e spazi diversi, creando quella nuova e salvando una volta sola una specie ripetuta; che modificando la pescata si sostituiscano e che eliminandola spariscano; che `ricavaSpecieCercateMancanti` dia a ogni pescata senza specie cercate quelle prese almeno una volta nel suo spot (anche a un cappotto), lasci com'è una pescata che le ha già, non ne dia a una pescata in uno spot dove non si è mai preso niente, e una seconda volta non cambi nulla.
 
 ## 4. `test/catalogo_repository_test.dart` (15 test)
 
@@ -99,9 +101,19 @@ Questa suite verifica `MeteoService` senza accedere alla rete: un client HTTP si
 
 * **Previsioni:** verifica che `getPrevisioni` chieda i giorni indicati all'API delle previsioni, restituisca giorni e ore senza salvarli e rifiuti un numero di giorni non valido.
 
-## 8. `test/statistiche_service_test.dart` (1 test)
+## 8. `test/statistiche_service_test.dart` (9 test)
 
-Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche: la lettura dei riepiloghi filtrati per pescata o per specie su più pescate, completi dei dettagli per caratteristica, e il risultato vuoto per una specie mai catturata.
+Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche.
+
+* **Riepiloghi:** la lettura dei riepiloghi filtrati per pescata o per specie su più pescate, completi dei dettagli per caratteristica, e il risultato vuoto per una specie mai catturata.
+* **Statistiche filtrate:** su uno storico di fantasia di sei pescate in due anni, due spot (un torrente dove si cercano trote e un lago dove si cercano cavedani, in due categorie) e due specie, verifica che:
+  * senza pescate tutto sia a zero, le medie non esistano e non ci siano anni da scegliere;
+  * il riepilogo conti le **giornate**: due spot nello stesso giorno sono un'uscita sola (5 giornate e 6 pescate), con media per giornata e quota di giornate senza catture;
+  * il filtro per anno, anche fino a un certo giorno (per il confronto con lo stesso periodo dell'anno prima), e quelli per ambiente e categoria, anche combinati, contino solo le pescate giuste;
+  * con il filtro per specie contino solo le pescate in cui la specie si cercava o è stata presa, e solo le sue catture: le uscite al lago non toccano le trote, i cappotti nel torrente sì, e una trota presa per caso al lago fa contare anche quella pescata;
+  * una pescata il cui spot è stato eliminato conti nello storico ma non nei filtri sul luogo;
+  * le statistiche per specie diano catture, giornate con almeno una cattura e caratteristiche, dalla specie più catturata, senza le specie mai prese nel filtro;
+  * l'andamento mensile dia giornate e catture per ogni mese di ogni anno con almeno una giornata, anche filtrato per specie e anno.
 
 ## 9. `test/spot_state_test.dart` (5 test)
 
@@ -114,22 +126,24 @@ Questa suite verifica lo stato degli spot gestito con Riverpod (`lib/ui/state/sp
 
 Questa suite sostituisce quella dell'elenco degli spot, tolto insieme alla sezione Spot della barra in basso (gli spot si cercano dalla mappa e si consultano nella loro scheda). Verifica la sezione da aprire all'avvio: quella salvata per nome; la posizione numerica salvata dalle versioni con tre sezioni (2, la Mappa, resta la Mappa; 1, la vecchia sezione Spot, riparte dalle Pescate); nessun valore o un valore sconosciuto riparte dalle Pescate.
 
-## 11. `test/modulo_pescata_test.dart` (20 test)
+## 11. `test/modulo_pescata_test.dart` (23 test)
 
 Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNotifier` e `BozzaPescata`) senza interfaccia, sul database in memoria e con una data di "oggi" fissa (`orologioProvider`).
 
-* **Controlli:** verifica che la bozza parta dalla data di oggi e che senza spot e fascia oraria non si possa salvare; che vengano segnalati, con messaggi per l'utente, la data futura, la temperatura dell'acqua fuori intervallo, la riga di catture senza specie o senza totale, la caratteristica che supera il totale e la specie ripetuta (anche con maiuscole diverse); che, corretti i dati, la bozza sia valida e accetti la virgola decimale.
+* **Controlli:** verifica che la bozza parta dalla data di oggi e che senza spot, fascia oraria e almeno una specie cercata non si possa salvare; che vengano segnalati, con messaggi per l'utente, la data futura, la temperatura dell'acqua fuori intervallo, la riga di catture senza specie o senza totale, la caratteristica che supera il totale e la specie ripetuta (anche con maiuscole diverse); che, corretti i dati, la bozza sia valida e accetti la virgola decimale.
 * **Compilazione:** verifica che le condizioni proposte dipendano dall'ambiente dello spot (tutte per il torrente, solo il meteo per il lago), che toccare di nuovo un valore lo tolga e che passare a uno spot di un altro ambiente tolga i valori scelti; che un'esca nuova con il nome di una esistente (maiuscole e spazi diversi) selezioni quella e che la stessa esca nuova non si duplichi; che cambiare la specie di una riga ne tolga le caratteristiche; che una specie scritta al momento scelga quella del catalogo o una già scritta (senza duplicarla), resti in sospeso finché una riga la usa, venga segnalata da `specieScartata` solo quando togliere o cambiare la riga la scarterebbe, e non entri nel catalogo prima del salvataggio.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato, che una riga di catture vuota (o riportata a zero) non conti come modifica mentre fascia oraria e totali sì, e che lo spot già scelto all'apertura (pescata aperta dalla mappa) non sia una modifica dell'utente, a differenza del cambio di spot.
 * **Foto:** verifica che aggiungere e togliere foto cambi la bozza e conti come modifica (togliendole tutte il modulo torna non modificato); che cambiare l'ordine delle foto conti come modifica e che l'ordine si conservi salvando; che le foto si salvino con la pescata, con percorsi relativi di foto e anteprima, e che riaprendo la pescata siano nella bozza senza risultare una modifica.
 * **Catture memorabili:** verifica che le specie proponibili siano solo quelle con catture contate, con le loro caratteristiche contate; che una specie le cui catture sono già tutte memorabili e una caratteristica già usata tante volte quante è contata non si propongano più, tranne per la memorabile che si sta modificando; che cambiando le catture dopo aver aggiunto le memorabili il salvataggio sia bloccato con messaggi chiari (più memorabili che catture, caratteristica non più contata, specie tolta dalle catture); che togliendo dalla pescata un'esca usata da una memorabile (anche un'esca nuova, che viene scartata) la memorabile resti, senza esca e con il resto dei suoi dati; che togliendo la riga di una specie o cambiandone la specie le sue memorabili si tolgano (non se un'altra riga ha la stessa specie); che gli errori da mostrare subito sotto i campi (temperatura, specie ripetuta, caratteristica più del totale, problemi delle memorabili) coincidano con quelli del salvataggio (vedi `scelta_architetturale_controlli_dei_moduli.md`); che aggiungere, sostituire e togliere una cattura memorabile cambi la bozza (togliendola il modulo torna com'era); che le catture memorabili si salvino con la pescata (specie, esca, caratteristica, foto, descrizione) senza cambiare i conteggi, anche con una specie e un'esca nate con la pescata (l'esca è proprio quella appena creata, non un doppione); che riaprendo la pescata siano nella bozza senza risultare una modifica e che togliendone una e salvando sparisca.
+* **Specie cercate:** su uno storico di fantasia verifica che la proposta venga dall'ultima pescata nello spot fino alla data della pescata (registrando una pescata vecchia conta l'ultima fino a quel giorno), per uno spot mai pescato dall'ultima pescata della stessa categoria, e che senza spot o in una categoria senza pescate non ci sia proposta; che la proposta applicata non conti come scelta dell'utente mentre toccare un chip sì; che togliere una specie non dipenda da maiuscole e spazi; che una specie scritta al momento riconosca quella del catalogo, che una nuova nasca salvando la pescata e che riscritta nelle catture con un'altra grafia resti la stessa; che una specie solo cercata conti come usata nel catalogo; che riaprendo una pescata le specie cercate siano nella bozza senza risultare una modifica, che la proposta non venga dalla pescata stessa e che cambiandole e salvando si aggiornino.
 * **Salvataggio:** verifica che il salvataggio registri la pescata completa (spot, data, fascia, temperatura, note ripulite, valore della condizione, esca esistente ed esca nuova con la sua descrizione, riepiloghi con dettagli) e che subito dopo l'elenco delle pescate, lo stato *battuto* dello spot e il catalogo delle esche risultino aggiornati; che una specie nuova entri nel catalogo (e nel provider delle specie) solo salvando la pescata.
 
-## 12. `test/registra_pescata_screen_test.dart` (5 test)
+## 12. `test/registra_pescata_screen_test.dart` (6 test)
 
 Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot, specie ed esche sono sostituiti da dati preparati nel test.
 
-* salvando il modulo vuoto il pulsante smette di mostrare il salvataggio in corso e compare il dialogo con i problemi (spot e fascia oraria mancanti);
+* salvando il modulo vuoto il pulsante smette di mostrare il salvataggio in corso e compare il dialogo con i problemi (spot, fascia oraria e specie cercata mancanti);
+* le specie cercate si scelgono con i chip; *Altra specie* aggiunge una specie nuova, che compare scelta e segnata come *nuova* e, tolta, sparisce dai chip;
 * scegliere una fascia oraria la evidenzia, selezionare un'esca aggiorna il conteggio delle selezionate e aggiungere una specie con il suo totale aggiorna il totale della pescata;
 * una temperatura dell'acqua fuori intervallo si segnala subito sotto il campo e il messaggio sparisce correggendola;
 * senza catture contate *Aggiungi cattura memorabile* è disattivato e un testo spiega che la cattura memorabile è una delle catture;
@@ -157,7 +171,7 @@ Questa suite verifica la schermata `ModuloSpotScreen` senza database (spot, cate
 Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo della pescata in modifica, sul database in memoria, con una data di "oggi" fissa e un Open-Meteo finto (`test/supporto/open_meteo_finto.dart`, condiviso con `meteo_service_test.dart`): nessuna richiesta esce dal test.
 
 * **Elenco:** verifica che l'elenco sia dalla più recente e che i totali delle catture e le pescate con il meteo da scaricare si aggiornino da soli dopo un salvataggio e un'eliminazione; che scaricare il meteo faccia una sola richiesta, porti la pescata a *scaricato*, renda disponibile la pioggia dei giorni precedenti, svuoti l'elenco del meteo mancante e produca il messaggio per l'utente, e che un secondo aggiornamento non faccia richieste e dica che è già tutto scaricato.
-* **Modifica:** verifica che il modulo aperto su una pescata salvata parta dai suoi dati (spot, fascia, temperatura, note, valore della condizione, esca, catture con caratteristiche), che le condizioni del modulo includano quelle usate, che una riga aggiunta riceva una chiave nuova e che il salvataggio aggiorni la stessa pescata (stesso id, nessuna pescata in più, dettagli e totali aggiornati); che una pescata rimasta senza spot si possa modificare senza sceglierne uno.
+* **Modifica:** verifica che il modulo aperto su una pescata salvata parta dai suoi dati (spot, fascia, temperatura, note, valore della condizione, esca, catture con caratteristiche, specie cercate), che le condizioni del modulo includano quelle usate, che una riga aggiunta riceva una chiave nuova e che il salvataggio aggiorni la stessa pescata (stesso id, nessuna pescata in più, dettagli e totali aggiornati); che una pescata rimasta senza spot si possa modificare senza sceglierne uno.
 
 ## 16. `test/elenco_pescate_screen_test.dart` (4 test)
 
@@ -167,11 +181,11 @@ Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * senza pescate compare l'invito a registrarne una.
 
-## 17. `test/migrazioni_test.dart` (13 test)
+## 17. `test/migrazioni_test.dart` (14 test)
 
 Verifica l'aggiornamento dello schema tra versioni (vedi `scelta_architetturale_migrazioni_del_database.md`). I test lavorano su file veri in una cartella temporanea, perché un database in memoria sparisce alla chiusura e non si potrebbe riaprirlo con una versione nuova. Si appoggiano alle fotografie dello schema in `test/schemi/` (istruzioni `CREATE` e dati iniziali di ogni versione) e a `test/supporto/fotografia_schema.dart`, che le scatta, le ricarica e confronta due database (schema normalizzato e contenuto di tutte le tabelle).
 
-* **Schema attuale:** `onCreate` crea esattamente lo schema della fotografia della versione attuale, quindi una modifica allo schema senza alzare la versione fa fallire il test; alla prima esecuzione dopo aver alzato la versione il test scatta la fotografia nuova e chiede di controllarla. Ogni versione fotografata precedente, aperta dall'app, viene aggiornata alla versione attuale e risulta identica a un database nuovo. I passaggi registrati vanno dalla versione 2 a quella attuale senza buchi. Un database della prima stesura della versione 3, con la colonna `icona` e un valore usato in una pescata, aggiornato alla 4 perde la colonna, tiene il valore della pescata con la chiave esterna funzionante e ha lo stesso schema di un database nuovo. Se l'archivio meteo contiene giorni senza codice del tempo, l'aggiornamento alla 5 lo svuota (giorni, ore e collegamenti delle pescate) lasciando pescate e celle; un archivio che ha già i codici resta com'è. L'aggiornamento alla 6 toglie *Plumbeo* e *Ventoso* dal Meteo solo se nessuna pescata li usa, dà le icone ai valori di base e rinumera i valori rimasti come in un database nuovo, con le pescate che seguono il nuovo numero e nessuna chiave esterna rotta.
+* **Schema attuale:** `onCreate` crea esattamente lo schema della fotografia della versione attuale, quindi una modifica allo schema senza alzare la versione fa fallire il test; alla prima esecuzione dopo aver alzato la versione il test scatta la fotografia nuova e chiede di controllarla. Ogni versione fotografata precedente, aperta dall'app, viene aggiornata alla versione attuale e risulta identica a un database nuovo. I passaggi registrati vanno dalla versione 2 a quella attuale senza buchi. Un database della prima stesura della versione 3, con la colonna `icona` e un valore usato in una pescata, aggiornato alla 4 perde la colonna, tiene il valore della pescata con la chiave esterna funzionante e ha lo stesso schema di un database nuovo. Se l'archivio meteo contiene giorni senza codice del tempo, l'aggiornamento alla 5 lo svuota (giorni, ore e collegamenti delle pescate) lasciando pescate e celle; un archivio che ha già i codici resta com'è. L'aggiornamento alla 6 toglie *Plumbeo* e *Ventoso* dal Meteo solo se nessuna pescata li usa, dà le icone ai valori di base e rinumera i valori rimasti come in un database nuovo, con le pescate che seguono il nuovo numero e nessuna chiave esterna rotta. L'aggiornamento alla 7 dà a ogni pescata come specie cercate quelle prese almeno una volta nel suo spot (anche a un cappotto in quello spot), più quelle prese nella pescata stessa se è rimasta senza spot, e nessuna a una pescata in uno spot dove non si è mai preso niente.
 * **Meccanismo, con passaggi finti:** ricostruire la tabella `Spot` con un vincolo in più non tocca coordinate, pianificazioni e pescate (le azioni a cascata non partono), ricrea gli indici, lascia le chiavi esterne attive e funzionanti sulla tabella nuova e applica il nuovo vincolo; un passaggio che fallisce, o che lascia righe senza la riga a cui puntano, annulla l'intero aggiornamento lasciando versione e dati come prima; un passaggio mancante blocca l'aggiornamento; un database più recente dell'app non viene aperto né modificato.
 
 ## 18. `test/colori_mappa_test.dart` (10 test)

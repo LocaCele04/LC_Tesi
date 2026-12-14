@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 6;
+  static const int versioneSchema = 7;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -448,6 +448,19 @@ class DatabaseHelper {
       );
     ''');
 
+    // 7-bis. Pescata_SpecieCercata (Relazione N:M): le specie che si
+    // cercavano in una pescata. Servono alle statistiche: una pescata conta
+    // per una specie se la si cercava o la si è presa, così un cappotto
+    // conta solo per le specie cercate.
+    await db.execute('''
+      CREATE TABLE Pescata_SpecieCercata (
+        pescata_id INTEGER NOT NULL,
+        specie_nome TEXT NOT NULL,
+        PRIMARY KEY (pescata_id, specie_nome),
+        FOREIGN KEY (pescata_id) REFERENCES Pescata (id) ON DELETE CASCADE,
+        FOREIGN KEY (specie_nome) REFERENCES Specie (nome) ON DELETE RESTRICT ON UPDATE CASCADE
+      );
+    ''');
     // 8. Specie
     await db.execute('''
       CREATE TABLE Specie (
@@ -591,6 +604,7 @@ class DatabaseHelper {
     await db.execute('CREATE INDEX idx_ambcond_condizione ON Ambiente_Condizione (condizione_id);');
     await db.execute('CREATE INDEX idx_pescond_valore ON Pescata_Condizione (valore_id, condizione_id);');
     await db.execute('CREATE INDEX idx_pescatameteo_cella ON PescataMeteo (cella_id);');
+    await db.execute('CREATE INDEX idx_specie_cercata ON Pescata_SpecieCercata (specie_nome);');
   }
 
   /// Inserisce le condizioni di base con i loro valori e i collegamenti agli

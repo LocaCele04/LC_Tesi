@@ -89,8 +89,8 @@ class CatalogoRepository {
 
   /// Elimina una specie mai usata, con le sue caratteristiche e i suoi
   /// obiettivi (a cascata). Se la specie compare in qualche pescata
-  /// (riepiloghi o catture memorabili) lancia [ElementoInUsoException]: va
-  /// nascosta.
+  /// (riepiloghi, catture memorabili o specie cercate) lancia
+  /// [ElementoInUsoException]: va nascosta.
   Future<void> eliminaSpecie(String nome) async {
     final db = await _dbHelper.database;
     await db.transaction((txn) async {
@@ -625,8 +625,8 @@ class CatalogoRepository {
   /// memorabili. Le esche mai usate non compaiono.
   Future<Map<int, int>> pescatePerEsca() async => _pescatePerEsca(await _dbHelper.database);
 
-  /// Numero di pescate per specie (nome → pescate): riepiloghi e catture
-  /// memorabili.
+  /// Numero di pescate per specie (nome → pescate): riepiloghi, catture
+  /// memorabili e specie cercate.
   Future<Map<String, int>> pescatePerSpecie() async =>
       _pescatePerSpecie(await _dbHelper.database);
 
@@ -685,6 +685,8 @@ class CatalogoRepository {
         SELECT specie_nome, pescata_id FROM RiepilogoSpecie
         UNION
         SELECT specie_nome, pescata_id FROM CatturaMemorabile
+        UNION
+        SELECT specie_nome, pescata_id FROM Pescata_SpecieCercata
       ) $filtro
       GROUP BY specie_nome
     ''', [?nome]);

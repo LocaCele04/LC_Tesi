@@ -11,6 +11,10 @@ import 'riepilogo_specie.dart';
 /// Le condizioni (livello, trasparenza, meteo, ...) non sono campi fissi:
 /// [valoriCondizioni] contiene il valore scelto per ciascuna condizione
 /// compilata, al massimo uno per condizione.
+///
+/// [specieCercate] sono le specie che si cercavano (nomi del catalogo): per
+/// le statistiche una pescata conta per una specie se la si cercava o la si
+/// è presa, così un cappotto conta solo per le specie cercate.
 class Pescata {
   final int? id;
   final DateTime data;
@@ -23,6 +27,7 @@ class Pescata {
   final List<Foto> foto;
   final List<CatturaMemorabile> cattureMemorabili;
   final List<RiepilogoSpecie> riepiloghiSpecie;
+  final List<String> specieCercate;
 
   const Pescata({
     this.id,
@@ -36,6 +41,7 @@ class Pescata {
     this.foto = const [],
     this.cattureMemorabili = const [],
     this.riepiloghiSpecie = const [],
+    this.specieCercate = const [],
   });
 
   /// `true` se l'oggetto non è ancora stato salvato nel database: l'id lo
@@ -63,6 +69,7 @@ class Pescata {
     List<Foto>? foto,
     List<CatturaMemorabile>? cattureMemorabili,
     List<RiepilogoSpecie>? riepiloghiSpecie,
+    List<String>? specieCercate,
   }) {
     return Pescata(
       id: id ?? this.id,
@@ -76,6 +83,7 @@ class Pescata {
       foto: foto ?? this.foto,
       cattureMemorabili: cattureMemorabili ?? this.cattureMemorabili,
       riepiloghiSpecie: riepiloghiSpecie ?? this.riepiloghiSpecie,
+      specieCercate: specieCercate ?? this.specieCercate,
     );
   }
 
@@ -97,7 +105,8 @@ class Pescata {
         listeUguali(other.esche, esche) &&
         listeUguali(other.foto, foto) &&
         listeUguali(other.cattureMemorabili, cattureMemorabili) &&
-        listeUguali(other.riepiloghiSpecie, riepiloghiSpecie);
+        listeUguali(other.riepiloghiSpecie, riepiloghiSpecie) &&
+        listeUguali(other.specieCercate, specieCercate);
   }
 
   @override
@@ -113,5 +122,6 @@ class Pescata {
         Object.hashAll(foto),
         Object.hashAll(cattureMemorabili),
         Object.hashAll(riepiloghiSpecie),
+        Object.hashAll(specieCercate),
       );
 }

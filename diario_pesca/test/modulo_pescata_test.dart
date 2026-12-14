@@ -5,6 +5,7 @@ import 'package:diario_pesca/models/catalogo/specie.dart';
 import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/foto.dart';
 import 'package:diario_pesca/models/pescate/cattura_memorabile.dart';
+import 'package:diario_pesca/models/pescate/pescata.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
@@ -71,7 +72,11 @@ void main() {
   group('Modulo pescata - Controlli', () {
     test('la bozza parte da oggi; senza spot e fascia oraria non si salva', () async {
       expect(bozza().data, DateTime(2026, 2, 20));
-      expect(bozza().errori(oggi: oggi), ['Scegli lo spot.', 'Scegli la fascia oraria.']);
+      expect(bozza().errori(oggi: oggi), [
+        'Scegli lo spot.',
+        'Scegli la fascia oraria.',
+        'Indica almeno una specie cercata.',
+      ]);
 
       await expectLater(modulo().salva(), throwsA(isA<BozzaNonValida>()));
       expect(await container.read(elencoPescateProvider.future), isEmpty);
@@ -81,6 +86,7 @@ void main() {
       final m = modulo();
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaFascia(FasciaOraria.alba);
+      m.alternaSpecieCercata('Trota');
       m.impostaData(DateTime(2026, 2, 21));
       m.impostaTempAcqua('40');
       m.aggiungiCattura(); // senza specie e senza totale
@@ -255,6 +261,7 @@ void main() {
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaData(DateTime(2026, 2, 18));
       m.impostaFascia(FasciaOraria.alba);
+      m.alternaSpecieCercata('Trota');
       m.aggiungiFoto(const [prima, seconda]);
       final firma = bozza().firma;
 
@@ -272,6 +279,7 @@ void main() {
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaData(DateTime(2026, 2, 18));
       m.impostaFascia(FasciaOraria.alba);
+      m.alternaSpecieCercata('Trota');
       m.aggiungiFoto(const [prima, seconda]);
 
       final salvata = await m.salva();
@@ -324,6 +332,7 @@ void main() {
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaData(DateTime(2026, 2, 18));
       m.impostaFascia(FasciaOraria.alba);
+      m.alternaSpecieCercata('Trota');
       final catalogoEsche = await container.read(escheProvider.future);
       final streamer = m.aggiungiEscaNuova(const Esca(nome: 'Streamer nero'), catalogoEsche);
       m.aggiungiCattura();
@@ -382,6 +391,7 @@ void main() {
       final m = modulo();
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaFascia(FasciaOraria.alba);
+      m.alternaSpecieCercata('Trota');
       final esca = (await container.read(escheProvider.future)).single;
       m.alternaEsca(esca);
       m.aggiungiCattura();
@@ -492,6 +502,111 @@ void main() {
     });
   });
 
+  group('Modulo pescata - Specie cercate', () {
+    /// Storico di fantasia, tutto nella categoria "Valle":
+    ///   Valbrina   2026-02-10  cercata Trota
+    ///   Riva Bassa 2026-02-12  cercate Trota e Temolo
+    ///   Valbrina   2026-02-15  cercato Temolo
+    /// e uno spot "Scoglio" in un'altra categoria, mai pescato.
+    Future<void> preparaStorico() async {
+      final territorio = container.read(territorioRepositoryProvider);
+      await territorio.inserisciCategoria(const Categoria(nome: 'Costa'));
+      await territorio.salvaSpotConCoordinate(const Spot(nome: 'Scoglio', ambiente: 'Mare', categoriaNome: 'Costa'));
+      final pescate = container.read(pescateRepositoryProvider);
+      for (final (spot, giorno, cercate) in [
+        ('Valbrina', 10, ['Trota']),
+        ('Riva Bassa', 12, ['Trota', 'Temolo']),
+        ('Valbrina', 15, ['Temolo']),
+      ]) {
+        await pescate.salvaPescata(Pescata(
+          data: DateTime(2026, 2, giorno),
+          fasciaOraria: FasciaOraria.alba,
+          spotNome: spot,
+          specieCercate: cercate,
+        ));
+      }
+    }
+
+    test('la proposta viene dall\'ultima pescata nello spot, poi nella categoria, fino alla data', () async {
+      await preparaStorico();
+      final m = modulo();
+      expect(await m.specieCercateProposte(), isEmpty, reason: 'senza spot nessuna proposta');
+
+      m.impostaSpot('Valbrina', 'Torrente');
+      expect(await m.specieCercateProposte(), ['Temolo']);
+      // Registrando una pescata vecchia conta l'ultima fino a quel giorno
+      m.impostaData(DateTime(2026, 2, 12));
+      expect(await m.specieCercateProposte(), ['Trota']);
+
+      // Spot mai pescato: l'ultima pescata della stessa categoria
+      m.impostaSpot('Lago Smeraldo', 'Lago');
+      expect(await m.specieCercateProposte(), ['Temolo', 'Trota']);
+      m.impostaData(DateTime(2026, 2, 20));
+      expect(await m.specieCercateProposte(), ['Temolo']);
+
+      // Spot mai pescato in una categoria senza pescate: nessuna proposta
+      m.impostaSpot('Scoglio', 'Mare');
+      expect(await m.specieCercateProposte(), isEmpty);
+    });
+
+    test('scelte a mano o proposte; almeno una per salvare; specie nuove come nelle catture', () async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaFascia(FasciaOraria.alba);
+      expect(bozza().errori(oggi: oggi), ['Indica almeno una specie cercata.']);
+
+      m.usaSpecieCercateProposte(const ['Trota']);
+      expect(m.specieCercateAMano, isFalse);
+      expect(bozza().errori(oggi: oggi), isEmpty);
+
+      m.alternaSpecieCercata('Temolo');
+      expect(m.specieCercateAMano, isTrue);
+      expect(bozza().specieCercate, ['Trota', 'Temolo']);
+      // Togliere non dipende da maiuscole e spazi
+      m.alternaSpecieCercata(' trota');
+      expect(bozza().specieCercate, ['Temolo']);
+
+      // Una specie scritta al momento: una del catalogo si riconosce, una
+      // nuova nasce salvando la pescata
+      final catalogo = await container.read(specieProvider.future);
+      expect(m.aggiungiSpecieCercataNuova(' TEMOLO ', catalogo), 'Temolo');
+      expect(bozza().specieCercate, ['Temolo']);
+      expect(m.aggiungiSpecieCercataNuova(' Salmerino ', catalogo), 'Salmerino');
+      expect(bozza().specieCercate, ['Temolo', 'Salmerino']);
+      // Riscritta nelle catture con un'altra grafia, resta la stessa specie
+      m.aggiungiCattura();
+      expect(m.aggiungiSpecieNuova(bozza().catture.single.chiave, 'salmerino', catalogo), 'Salmerino');
+      m.impostaTotale(bozza().catture.single.chiave, 1);
+
+      final salvata = await m.salva();
+      final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      expect(completa!.specieCercate, ['Salmerino', 'Temolo']);
+      expect((await container.read(catalogoRepositoryProvider).getSpecie()).map((s) => s.nome), contains('Salmerino'));
+      // Una specie solo cercata conta come usata: nel catalogo si nasconde, non si elimina
+      expect((await container.read(catalogoRepositoryProvider).pescatePerSpecie())['Temolo'], 1);
+    });
+
+    test('riaprendo una pescata le specie cercate ci sono e la proposta non viene da lei stessa', () async {
+      await preparaStorico();
+      final pescate = container.read(pescateRepositoryProvider);
+      final ultima = (await pescate.getPescate(spotNome: 'Valbrina')).first;
+      final completa = (await pescate.getPescataCompleta(ultima.id!))!;
+      expect(completa.specieCercate, ['Temolo']);
+
+      final apertura = (pescata: completa, ambiente: 'Torrente');
+      container.listen(moduloPescataProvider(apertura), (_, _) {});
+      final riaperto = container.read(moduloPescataProvider(apertura).notifier);
+      expect(container.read(moduloPescataProvider(apertura)).specieCercate, ['Temolo']);
+      expect(riaperto.modificato, isFalse);
+      expect(await riaperto.specieCercateProposte(), ['Trota']);
+
+      riaperto.alternaSpecieCercata('Trota');
+      expect(riaperto.modificato, isTrue);
+      await riaperto.salva();
+      expect((await pescate.getPescataCompleta(ultima.id!))!.specieCercate, ['Temolo', 'Trota']);
+    });
+  });
+
   group('Modulo pescata - Salvataggio', () {
     test('salva la pescata completa e aggiorna spot, pescate ed esche', () async {
       container.listen(elencoSpotProvider, (_, _) {});
@@ -502,6 +617,8 @@ void main() {
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaData(DateTime(2026, 2, 18));
       m.impostaFascia(FasciaOraria.mattina);
+      m.alternaSpecieCercata('Trota');
+      m.alternaSpecieCercata('Temolo');
       final livello = (await container.read(condizioniPerFormProvider((ambiente: 'Torrente', pescataId: null)).future))
           .firstWhere((c) => c.nome == 'Livello');
       m.impostaValore(livello, livello.valori.firstWhere((v) => v.nome == 'Normale'));
@@ -537,6 +654,7 @@ void main() {
       expect(trota.quantita, 7);
       expect(trota.dettagli.single.quantita, 5);
       expect(completa.riepiloghiSpecie.firstWhere((r) => r.specieNome == 'Temolo').dettagli, isEmpty);
+      expect(completa.specieCercate, ['Temolo', 'Trota']);
 
       // Gli altri dati dell'app sono già aggiornati
       expect(container.read(elencoPescateProvider).requireValue, hasLength(1));
@@ -554,6 +672,7 @@ void main() {
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaData(DateTime(2026, 2, 18));
       m.impostaFascia(FasciaOraria.alba);
+      m.alternaSpecieCercata('Trota');
       m.aggiungiCattura();
       final chiave = bozza().catture.single.chiave;
       m.aggiungiSpecieNuova(chiave, '  Salmerino ', await container.read(specieProvider.future));
