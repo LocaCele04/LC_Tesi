@@ -239,6 +239,7 @@ class _ModuloCatturaMemorabileScreenState extends State<ModuloCatturaMemorabileS
                     for (final g in _foto)
                       if (g.percorso != f.percorso) g,
                   ]),
+              onRiordina: (ordinate) => setState(() => _foto = ordinate),
             ),
             const SizedBox(height: 20),
             TextField(

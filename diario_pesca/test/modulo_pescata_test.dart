@@ -250,6 +250,23 @@ void main() {
       expect(m.modificato, isFalse);
     });
 
+    test('l\'ordine delle foto si cambia, conta come modifica e si conserva salvando', () async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaData(DateTime(2026, 2, 18));
+      m.impostaFascia(FasciaOraria.alba);
+      m.aggiungiFoto(const [prima, seconda]);
+      final firma = bozza().firma;
+
+      m.riordinaFoto(const [seconda, prima]);
+      expect(bozza().foto, [seconda, prima]);
+      expect(bozza().firma, isNot(firma));
+
+      final salvata = await m.salva();
+      final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      expect(completa!.foto.map((f) => f.percorso), ['b.jpg', 'a.jpg']);
+    });
+
     test('le foto si salvano con la pescata e si ritrovano riaprendola', () async {
       final m = modulo();
       m.impostaSpot('Valbrina', 'Torrente');

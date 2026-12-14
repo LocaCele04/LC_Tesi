@@ -681,6 +681,9 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
   void togliFoto(Foto foto) =>
       state = state.copyWith(foto: [for (final f in state.foto) if (f.percorso != foto.percorso) f]);
 
+  /// Cambia l'ordine delle foto (stesse foto, ordine nuovo).
+  void riordinaFoto(List<Foto> foto) => state = state.copyWith(foto: foto);
+
   /// Aggiunge una cattura memorabile, che si salverà con la pescata.
   void aggiungiMemorabile(CatturaMemorabile cattura) =>
       state = state.copyWith(memorabili: [...state.memorabili, cattura]);

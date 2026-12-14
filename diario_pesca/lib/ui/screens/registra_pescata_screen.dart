@@ -163,6 +163,7 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
               foto: bozza.foto,
               onAggiunte: modulo.aggiungiFoto,
               onTogli: modulo.togliFoto,
+              onRiordina: modulo.riordinaFoto,
             ),
             const SizedBox(height: 32),
             FilledButton.icon(

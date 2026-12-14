@@ -7,8 +7,8 @@ import 'package:path/path.dart' as p;
 import '../../models/foto.dart';
 import '../state/dipendenze.dart';
 
-// Componenti per mostrare e aggiungere foto: usati dal modulo e dalla scheda
-// della pescata, e in futuro da catture memorabili ed esche.
+// Componenti per mostrare, aggiungere e riordinare foto: usati da moduli e
+// schede di pescate, catture memorabili ed esche.
 
 /// Immagine di una foto dal percorso relativo registrato nel database. Se il
 /// file manca (per esempio un backup ripristinato senza foto) mostra
@@ -34,66 +34,107 @@ class ImmagineFoto extends ConsumerWidget {
 }
 
 /// Fila di anteprime: toccandone una si apre la galleria a tutto schermo.
-/// Con [onTogli] ogni anteprima ha una ✕ per togliere la foto.
+/// Con [onTogli] ogni anteprima ha una ✕ per togliere la foto. Con
+/// [onRiordina] (nei moduli) tenendo premuta un'anteprima la si trascina
+/// prima o dopo le altre; l'ordine nuovo arriva come elenco completo. Le
+/// foto si salvano in quell'ordine, che è anche quello della galleria.
 class AnteprimeFoto extends StatelessWidget {
-  const AnteprimeFoto({super.key, required this.foto, this.onTogli});
+  const AnteprimeFoto({super.key, required this.foto, this.onTogli, this.onRiordina});
 
   final List<Foto> foto;
   final ValueChanged<Foto>? onTogli;
+  final ValueChanged<List<Foto>>? onRiordina;
 
   static const lato = 96.0;
 
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: lato,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: foto.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) => Stack(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox.square(
-                dimension: lato,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => GalleriaFotoScreen(foto: foto, iniziale: i),
-                    ),
+  Widget _anteprima(BuildContext context, int i) => Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox.square(
+              dimension: lato,
+              child: InkWell(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => GalleriaFotoScreen(foto: foto, iniziale: i),
                   ),
-                  child: ImmagineFoto(foto[i].percorsoThumbnail),
                 ),
+                child: ImmagineFoto(foto[i].percorsoThumbnail),
               ),
             ),
-            if (onTogli != null)
-              Positioned(
-                top: 2,
-                right: 2,
-                child: IconButton.filledTonal(
-                  tooltip: 'Togli la foto',
-                  visualDensity: VisualDensity.compact,
-                  iconSize: 18,
-                  onPressed: () => onTogli!(foto[i]),
-                  icon: const Icon(Icons.close),
-                ),
+          ),
+          if (onTogli != null)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: IconButton.filledTonal(
+                tooltip: 'Togli la foto',
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                onPressed: () => onTogli!(foto[i]),
+                icon: const Icon(Icons.close),
               ),
-          ],
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final riordina = onRiordina;
+    if (riordina == null || foto.length < 2) {
+      return SizedBox(
+        height: lato,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: foto.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: _anteprima,
+        ),
+      );
+    }
+    return SizedBox(
+      height: lato,
+      child: ReorderableListView.builder(
+        scrollDirection: Axis.horizontal,
+        // Si trascina tenendo premuta la foto, non da una maniglia.
+        buildDefaultDragHandles: false,
+        itemCount: foto.length,
+        // onReorderItem dà la posizione finale, già corretta per la foto tolta.
+        onReorderItem: (da, a) {
+          final nuove = [...foto];
+          nuove.insert(a, nuove.removeAt(da));
+          riordina(nuove);
+        },
+        itemBuilder: (context, i) => Padding(
+          key: ValueKey(foto[i].percorso),
+          padding: const EdgeInsets.only(right: 8),
+          child: ReorderableDelayedDragStartListener(
+            index: i,
+            child: _anteprima(context, i),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Sezione "Foto" di un modulo: anteprime con la ✕ e il pulsante per
-/// aggiungerne dalla galleria o dalla fotocamera.
+/// Sezione "Foto" di un modulo: anteprime con la ✕, da riordinare tenendole
+/// premute, e i pulsanti per aggiungerne dalla galleria o dalla fotocamera.
 class SezioneFoto extends ConsumerStatefulWidget {
-  const SezioneFoto({super.key, required this.foto, required this.onAggiunte, required this.onTogli});
+  const SezioneFoto({
+    super.key,
+    required this.foto,
+    required this.onAggiunte,
+    required this.onTogli,
+    required this.onRiordina,
+  });
 
   final List<Foto> foto;
   final ValueChanged<List<Foto>> onAggiunte;
   final ValueChanged<Foto> onTogli;
+
+  /// Nuovo ordine delle foto, dopo averne trascinata una.
+  final ValueChanged<List<Foto>> onRiordina;
 
   @override
   ConsumerState<SezioneFoto> createState() => _SezioneFotoState();
@@ -128,7 +169,15 @@ class _SezioneFotoState extends ConsumerState<SezioneFoto> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (widget.foto.isNotEmpty) ...[
-          AnteprimeFoto(foto: widget.foto, onTogli: widget.onTogli),
+          AnteprimeFoto(foto: widget.foto, onTogli: widget.onTogli, onRiordina: widget.onRiordina),
+          if (widget.foto.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Tieni premuta una foto per spostarla.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
           const SizedBox(height: 8),
         ],
         if (_inCorso)

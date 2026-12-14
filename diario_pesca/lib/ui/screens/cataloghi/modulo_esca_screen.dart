@@ -151,6 +151,7 @@ class _ModuloEscaScreenState extends ConsumerState<ModuloEscaScreen> {
                     for (final g in _foto)
                       if (g.percorso != f.percorso) g,
                   ]),
+              onRiordina: (ordinate) => setState(() => _foto = ordinate),
             ),
             const SizedBox(height: 32),
             if (widget.soloBozza) ...[
