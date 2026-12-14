@@ -106,6 +106,34 @@ void main() {
       expect(find.text('Totale pescata: 3 catture'), findsOneWidget);
     });
 
+    testWidgets('un valore sbagliato si segnala subito sotto il campo, senza aspettare il salvataggio', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final campo = find.widgetWithText(TextFormField, 'Gradi (°C), facoltativa');
+      await _scorriFino(tester, campo);
+      await tester.enterText(campo, '50');
+      await tester.pump();
+      expect(find.text('La temperatura dell\'acqua deve essere tra 0 e 35 °C.'), findsOneWidget);
+
+      await tester.enterText(campo, '12');
+      await tester.pump();
+      expect(find.text('La temperatura dell\'acqua deve essere tra 0 e 35 °C.'), findsNothing);
+    });
+
+    testWidgets('la cattura da ricordare si aggiunge solo dopo aver indicato le catture', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await _scorriFino(tester, find.text('Aggiungi cattura da ricordare'));
+      final pulsante = find.ancestor(
+        of: find.text('Aggiungi cattura da ricordare'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      );
+      expect(tester.widget<ButtonStyleButton>(pulsante).onPressed, isNull);
+      expect(find.text('Prima indica le catture: la cattura da ricordare è una di quelle.'), findsOneWidget);
+    });
+
     testWidgets('togliere un\'esca nuova chiede conferma prima di scartarla', (tester) async {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();

@@ -148,6 +148,14 @@ class PescateRepository {
     };
   }
 
+  /// Id delle pescate con almeno una cattura memorabile (per la stella
+  /// nell'elenco).
+  Future<Set<int>> getPescateConMemorabili() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('SELECT DISTINCT pescata_id FROM CatturaMemorabile');
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
   /// Id delle pescate in cui è stata usata l'esca [escaId] (per la scheda
   /// dell'esca).
   Future<Set<int>> getIdPescateConEsca(int escaId) async {
@@ -472,12 +480,34 @@ class PescateRepository {
         );
       }
 
-      // 4. Catture memorabili con caratteristiche e foto
+      // 4. Catture memorabili con caratteristiche e foto. Specie ed esca
+      // possono essere nate al punto 1 e 3 (scritte nel modulo): si usano i
+      // nomi e gli id appena salvati.
       final cattureSalvate = <CatturaMemorabile>[];
       for (final c in pescata.cattureMemorabili) {
+        final specie = await _catalogo.assicuraSpecieSalvata(txn, c.specieNome);
+        final cercata = c.esca;
+        Esca? esca = cercata;
+        if (cercata != null) {
+          for (final e in escheSalvate) {
+            final stessa = cercata.id != null && e.id != null
+                ? cercata.id == e.id
+                : cercata.nome.trim().toLowerCase() == e.nome.trim().toLowerCase();
+            if (stessa) esca = e;
+          }
+        }
         final salvata = await _inserisciCatturaInTransazione(
           txn,
-          c.copyWith(pescataId: pescataId),
+          CatturaMemorabile(
+            pescataId: pescataId,
+            specieNome: specie,
+            esca: esca,
+            descrizione: c.descrizione,
+            foto: c.foto,
+            caratteristiche: [
+              for (final k in c.caratteristiche) k.isNuovo ? k.copyWith(specieNome: specie) : k,
+            ],
+          ),
           percorsiFotoDaRimuovere,
         );
         cattureSalvate.add(salvata);

@@ -171,6 +171,7 @@ class _Elenco extends ConsumerWidget {
     final senzaMeteo = ref.watch(pescateSenzaMeteoProvider).value ?? const {};
     final icone = ref.watch(iconeCondizioniProvider).value ?? const <int, List<String>>{};
     final conFoto = ref.watch(pescateConFotoProvider).value ?? const <int>{};
+    final conMemorabili = ref.watch(pescateConMemorabiliProvider).value ?? const <int>{};
 
     final righe = <Widget>[];
     String? meseCorrente;
@@ -186,6 +187,7 @@ class _Elenco extends ConsumerWidget {
         senzaMeteo: senzaMeteo,
         icone: icone,
         conFoto: conFoto,
+        conMemorabili: conMemorabili,
       ));
     }
     return ListView(
@@ -205,6 +207,7 @@ class _Giornata extends StatelessWidget {
     required this.senzaMeteo,
     required this.icone,
     required this.conFoto,
+    required this.conMemorabili,
   });
 
   final GiornataDiPesca giornata;
@@ -212,6 +215,7 @@ class _Giornata extends StatelessWidget {
   final Set<int> senzaMeteo;
   final Map<int, List<String>> icone;
   final Set<int> conFoto;
+  final Set<int> conMemorabili;
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +244,7 @@ class _Giornata extends StatelessWidget {
               meteoDaScaricare: senzaMeteo.contains(p.id),
               icone: icone[p.id] ?? const [],
               haFoto: conFoto.contains(p.id),
+              haMemorabili: conMemorabili.contains(p.id),
             ),
         ],
       ),
@@ -271,6 +276,7 @@ class _RigaPescata extends StatelessWidget {
     required this.meteoDaScaricare,
     required this.icone,
     this.haFoto = false,
+    this.haMemorabili = false,
   });
 
   final Pescata pescata;
@@ -282,6 +288,9 @@ class _RigaPescata extends StatelessWidget {
 
   /// La pescata ha almeno una foto: icona della macchina fotografica.
   final bool haFoto;
+
+  /// La pescata ha almeno una cattura memorabile: stella.
+  final bool haMemorabili;
 
   @override
   Widget build(BuildContext context) {
@@ -298,6 +307,14 @@ class _RigaPescata extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8),
                 child: Icon(iconaValore(nome), size: 16, color: colori.onSurfaceVariant),
               ),
+          if (haMemorabili)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                message: 'Con catture da ricordare',
+                child: Icon(Icons.star_outline, size: 16, color: colori.onSurfaceVariant),
+              ),
+            ),
           if (haFoto)
             Padding(
               padding: const EdgeInsets.only(left: 8),

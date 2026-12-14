@@ -17,6 +17,7 @@ import '../widgets/foto_widgets.dart';
 import '../widgets/icone.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
+import 'cattura_memorabile_screen.dart';
 import 'elenco_pescate_screen.dart';
 import 'cataloghi/scheda_esca_screen.dart';
 import 'registra_pescata_screen.dart';
@@ -52,7 +53,12 @@ class SchedaPescataScreen extends ConsumerWidget {
       context,
       titolo: 'Eliminare la pescata?',
       messaggio: 'La pescata del ${formattaData(pescata.data)} verrà eliminata con le sue '
-          'catture, condizioni e foto. L\'operazione non si può annullare.',
+          'catture, condizioni e foto'
+          '${switch (pescata.cattureMemorabili.length) {
+            0 => '',
+            1 => ' e con la sua cattura da ricordare',
+            final n => ' e con le sue $n catture da ricordare',
+          }}. L\'operazione non si può annullare.',
       conferma: 'Elimina',
     );
     if (!conferma) return;
@@ -139,6 +145,18 @@ class _Contenuto extends ConsumerWidget {
               ),
             ),
           Text('Totale: $totale', style: testo.bodySmall),
+        ],
+        if (pescata.cattureMemorabili.isNotEmpty) ...[
+          const _Titolo('Catture da ricordare'),
+          for (final m in pescata.cattureMemorabili)
+            RigaCatturaMemorabile(
+              cattura: m,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SchedaCatturaMemorabileScreen(pescataId: pescata.id!, catturaId: m.id!),
+                ),
+              ),
+            ),
         ],
         if (pescata.valoriCondizioni.isNotEmpty) ...[
           // Annotate dal pescatore, compreso il meteo visto sul posto.

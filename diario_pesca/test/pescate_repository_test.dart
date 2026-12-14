@@ -505,6 +505,8 @@ void main() {
       // Icona nell'elenco: solo la pescata ha foto sue (l'esca e la
       // cattura non contano).
       expect(await pescateRepo.getPescateConFoto(), {pescata.id});
+      // Stella nell'elenco: la pescata ha una cattura memorabile
+      expect(await pescateRepo.getPescateConMemorabili(), {pescata.id});
       // Pulizia all'avvio: tutti i file usati, foto e anteprime di
       // pescata, esca e cattura.
       expect(await pescateRepo.getPercorsiFoto(), {

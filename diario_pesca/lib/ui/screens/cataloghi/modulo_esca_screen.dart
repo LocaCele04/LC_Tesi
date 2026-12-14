@@ -51,6 +51,14 @@ class _ModuloEscaScreenState extends ConsumerState<ModuloEscaScreen> {
         _foto.map((f) => f.percorso).join('|') != (e?.foto ?? const []).map((f) => f.percorso).join('|');
   }
 
+  /// Il nome scritto è già di un'altra esca.
+  String? get _erroreNomeUsato {
+    final nome = _nome.text.trim();
+    if (nome.isEmpty) return null;
+    final altri = widget.esistenti.where((e) => e.id != widget.esca?.id).map((e) => e.nome);
+    return nomeGiaUsato(nome, altri) ? 'Esiste già un\'esca chiamata "$nome"' : null;
+  }
+
   Future<void> _salva() async {
     final nome = _nome.text.trim();
     if (nome.isEmpty) {
@@ -119,11 +127,11 @@ class _ModuloEscaScreenState extends ConsumerState<ModuloEscaScreen> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 labelText: 'Nome',
-                errorText: _nomeVuoto ? 'Scrivi un nome' : null,
+                // Nome mancante: lo segnala il salvataggio. Nome già usato:
+                // si vede subito, mentre si scrive.
+                errorText: _nomeVuoto ? 'Scrivi un nome' : _erroreNomeUsato,
               ),
-              onChanged: (_) {
-                if (_nomeVuoto) setState(() => _nomeVuoto = false);
-              },
+              onChanged: (_) => setState(() => _nomeVuoto = false),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -143,6 +151,7 @@ class _ModuloEscaScreenState extends ConsumerState<ModuloEscaScreen> {
                     for (final g in _foto)
                       if (g.percorso != f.percorso) g,
                   ]),
+              onRiordina: (ordinate) => setState(() => _foto = ordinate),
             ),
             const SizedBox(height: 32),
             if (widget.soloBozza) ...[
