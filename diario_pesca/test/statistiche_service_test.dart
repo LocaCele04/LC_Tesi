@@ -281,6 +281,57 @@ void main() {
       expect(const FiltroStatistiche(specie: {'Cavedano', 'Trota'}), gruppo);
     });
 
+    test('medie per spot, categoria e fascia oraria: per pescata, ordinate per media pesata', () async {
+      await preparaStorico();
+
+      final perSpot = await statistiche.getMediePer(Raggruppamento.spot, FiltroStatistiche.tuttoLoStorico);
+      expect(perSpot.gruppi, const [
+        MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 4, catture: 7),
+        MediaPerGruppo(chiave: 'Lago Nero', uscite: 2, catture: 3),
+      ]);
+      expect(perSpot.mediaGenerale, closeTo(10 / 6, 1e-9));
+      expect(
+        (await statistiche.getMediePer(Raggruppamento.categoria, FiltroStatistiche.tuttoLoStorico)).gruppi,
+        const [
+          MediaPerGruppo(chiave: 'Valle A', uscite: 4, catture: 7),
+          MediaPerGruppo(chiave: 'Valle B', uscite: 2, catture: 3),
+        ],
+      );
+
+      // Con la specie contano solo le uscite in cui la si cercava: il lago
+      // (a cavedani) sparisce dalle trote anche con una trota presa per caso
+      await db.insert('RiepilogoSpecie', {'pescata_id': idPescate[4], 'specie_nome': 'Trota', 'quantita': 1});
+      expect(
+        (await statistiche.getMediePer(Raggruppamento.spot, const FiltroStatistiche(specie: {'Trota'}))).gruppi,
+        const [MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 4, catture: 7)],
+      );
+      await db.delete('RiepilogoSpecie', where: 'pescata_id = ? AND specie_nome = ?', whereArgs: [idPescate[4], 'Trota']);
+
+      // Fascia oraria: un'uscita all'alba con 3 trote supera le cinque di
+      // mattina con 7 catture, ma con la media pesata e non a 3 contro 1,4
+      await db.update('Pescata', {'fasciaOraria': 'alba'}, where: 'id = ?', whereArgs: [idPescate[0]]);
+      final perFascia = await statistiche.getMediePer(Raggruppamento.fasciaOraria, FiltroStatistiche.tuttoLoStorico);
+      expect(perFascia.gruppi.map((g) => (g.chiave, g.uscite, g.catture)), [('alba', 1, 3), ('mattina', 5, 7)]);
+      expect(perFascia.gruppi.first.mediaPesata(perFascia.mediaGenerale), closeTo((3 + 2 * 10 / 6) / 3, 1e-9));
+    });
+
+    test('media pesata: un\'uscita conta un terzo, ma non va da sola in cima o in fondo', () {
+      const rioAlto = MediaPerGruppo(chiave: 'Rio Alto', uscite: 3, catture: 15);
+      const rioNuovo = MediaPerGruppo(chiave: 'Rio Nuovo', uscite: 1, catture: 6);
+      const ponteRuga = MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 40, catture: 80);
+      const fossoSecco = MediaPerGruppo(chiave: 'Fosso Secco', uscite: 1, catture: 0);
+      expect(rioNuovo.mediaReale, 6);
+      expect(rioNuovo.mediaPesata(2), closeTo(10 / 3, 1e-9));
+      expect(rioAlto.mediaPesata(2), closeTo(19 / 5, 1e-9));
+      expect(ponteRuga.mediaPesata(2), closeTo(2, 1e-9));
+      expect(fossoSecco.mediaPesata(2), closeTo(4 / 3, 1e-9));
+      expect(
+        MedieRaggruppate([fossoSecco, ponteRuga, rioNuovo, rioAlto]).gruppi.map((g) => g.chiave),
+        ['Rio Alto', 'Rio Nuovo', 'Ponte Ruga', 'Fosso Secco'],
+      );
+      expect(MedieRaggruppate(const []).mediaGenerale, 0);
+    });
+
     test('una pescata senza spot conta nello storico ma non nei filtri sul luogo', () async {
       await preparaStorico();
       await db.update('Pescata', {'spot_nome': null}, where: 'id = ?', whereArgs: [idPescate[4]]);

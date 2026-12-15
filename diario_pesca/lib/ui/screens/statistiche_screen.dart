@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/enums.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
 import '../state/catalogo_state.dart';
@@ -10,6 +11,7 @@ import '../state/spot_state.dart';
 import '../state/statistiche_state.dart';
 import '../widgets/etichette.dart';
 import '../widgets/vista_asincrona.dart';
+import 'scheda_spot_screen.dart';
 
 /// Sezione Statistiche: un filtro in cima (periodo, ambiente, categoria,
 /// specie) e, sotto, riepilogo, catture per specie e andamento mese per
@@ -50,6 +52,28 @@ class StatisticheScreen extends ConsumerWidget {
                 _Specie(d.specie),
                 const _Titolo('Andamento nel tempo'),
                 _Andamento(d.andamento, oggi: ref.watch(orologioProvider)()),
+                const _Titolo('Categorie'),
+                const _NotaStima(),
+                _Classifica(
+                  d.perCategoria,
+                  // Toccando una categoria il filtro passa a quella.
+                  onTap: (c) => ref.read(filtroStatisticheProvider.notifier).scegliCategoria(c),
+                ),
+                const _Titolo('Spot'),
+                _Classifica(
+                  d.perSpot,
+                  massimo: 10,
+                  onTap: (nome) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
+                  ),
+                ),
+                const _Titolo('Fascia oraria'),
+                _Classifica(
+                  // Le fasce nell'ordine della giornata, non per stima.
+                  d.perFascia,
+                  inOrdine: [for (final f in FasciaOraria.values) f.name],
+                  etichetta: (nome) => etichettaFascia(FasciaOraria.values.byName(nome)),
+                ),
               ],
             );
           }),
@@ -282,8 +306,8 @@ class _PannelloSpecieState extends State<_PannelloSpecie> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
-                  'Scegline una o più. Media e giornate senza catture contano solo le uscite in cui '
-                  'cercavi quelle specie; le catture prese mentre cercavi altro si vedono a parte.',
+                  'Scegline una o più; nessuna per tutte. Media e giornate senza catture contano solo '
+                  'le uscite in cui cercavi quelle specie; le catture prese mentre cercavi altro si vedono a parte.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -304,10 +328,6 @@ class _PannelloSpecieState extends State<_PannelloSpecie> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Row(
                   children: [
-                    TextButton(
-                      onPressed: () => setState(_scelte.clear),
-                      child: const Text('Tutte'),
-                    ),
                     const Spacer(),
                     FilledButton(
                       onPressed: () => Navigator.of(context).pop(_scelte),
@@ -349,7 +369,7 @@ class _Riepilogo extends StatelessWidget {
             if (specie.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text('Uscite in cui cercavi ${specie.join(', ')}', style: testo.bodySmall),
+                child: Text(specie.join(', '), style: testo.titleSmall),
               ),
             Row(
               children: [
@@ -522,8 +542,9 @@ class _AndamentoState extends State<_Andamento> {
     final testo = Theme.of(context).textTheme;
     final anni = (widget.mesi.map((m) => m.anno).toSet().toList()..sort()).reversed.take(4).toList().reversed.toList();
     if (anni.isEmpty) return const Text('Nessuna pescata con questi filtri.');
-    final tavolozza = [colori.primary, colori.tertiary, colori.secondary, colori.outline];
-    // L'anno più recente ha il colore principale.
+    // Colori ben distinti tra loro (non sfumature dello stesso tema),
+    // così due anni vicini non si confondono. L'anno più recente è il primo.
+    final tavolozza = [Colors.blue.shade700, Colors.orange.shade800, Colors.green.shade700, Colors.purple.shade400];
     Color colore(int anno) => tavolozza[anni.length - 1 - anni.indexOf(anno)];
 
     final linee = <LineChartBarData>[];
@@ -570,6 +591,19 @@ class _AndamentoState extends State<_Andamento> {
               maxX: 12,
               minY: 0,
               lineBarsData: linee,
+              // Toccando il grafico: anno e valore, con al massimo un decimale.
+              lineTouchData: LineTouchData(
+                touchTooltipData: LineTouchTooltipData(
+                  getTooltipColor: (_) => colori.surfaceContainerHighest,
+                  getTooltipItems: (punti) => [
+                    for (final p in punti)
+                      LineTooltipItem(
+                        '${anni[p.barIndex]}: ${formattaNumero(p.y)}',
+                        TextStyle(color: p.bar.color, fontWeight: FontWeight.bold),
+                      ),
+                  ],
+                ),
+              ),
               borderData: FlBorderData(show: false),
               gridData: const FlGridData(show: true, drawVerticalLine: false),
               titlesData: FlTitlesData(
@@ -612,6 +646,115 @@ class _AndamentoState extends State<_Andamento> {
               ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Categorie, spot, fascia oraria
+// ---------------------------------------------------------------------------
+
+class _NotaStima extends StatelessWidget {
+  const _NotaStima();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          'Qui ogni spot battuto è un\'uscita. La stima è la media di catture per uscita corretta per '
+          'il numero di uscite: con un\'uscita sola si avvicina alla tua media generale, così un colpo '
+          'di fortuna o un cappotto non bastano a mandare uno spot in cima o in fondo. Sotto c\'è il '
+          'dato reale.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+}
+
+/// Un gruppo per riga (categoria, spot o fascia oraria): nome, stima (media
+/// pesata) con una barra, e sotto il dato reale. Per gli spot si mostrano i
+/// primi [massimo], con "Mostra tutti".
+class _Classifica extends StatefulWidget {
+  const _Classifica(this.medie, {this.massimo, this.onTap, this.inOrdine, this.etichetta});
+
+  final MedieRaggruppate medie;
+  final int? massimo;
+  final void Function(String chiave)? onTap;
+
+  /// Ordine fisso delle chiavi (per le fasce orarie); altrimenti per stima.
+  final List<String>? inOrdine;
+  final String Function(String chiave)? etichetta;
+
+  @override
+  State<_Classifica> createState() => _ClassificaState();
+}
+
+class _ClassificaState extends State<_Classifica> {
+  bool _tutti = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final medie = widget.medie;
+    if (medie.gruppi.isEmpty) return const Text('Nessuna uscita con questi filtri.');
+    final colori = Theme.of(context).colorScheme;
+    final testo = Theme.of(context).textTheme;
+    final media = medie.mediaGenerale;
+    var gruppi = medie.gruppi;
+    final ordine = widget.inOrdine;
+    if (ordine != null) gruppi = [...gruppi]..sort((a, b) => ordine.indexOf(a.chiave).compareTo(ordine.indexOf(b.chiave)));
+    final massimo = widget.massimo;
+    final visibili = massimo != null && !_tutti && gruppi.length > massimo ? gruppi.take(massimo).toList() : gruppi;
+    final stimaMassima = gruppi.map((g) => g.mediaPesata(media)).fold<double>(0, (a, b) => a > b ? a : b);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final g in visibili)
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: widget.onTap == null ? null : () => widget.onTap!(g.chiave),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(widget.etichetta?.call(g.chiave) ?? g.chiave, style: testo.bodyLarge)),
+                      Text('stima ${formattaNumero(g.mediaPesata(media))}', style: testo.titleSmall),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: stimaMassima == 0 ? 0 : g.mediaPesata(media) / stimaMassima,
+                      minHeight: 8,
+                      color: colori.primary,
+                      backgroundColor: colori.surfaceContainerHighest,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      '${g.catture} ${g.catture == 1 ? 'cattura' : 'catture'} in ${g.uscite} '
+                          '${g.uscite == 1 ? 'uscita' : 'uscite'} (media ${formattaNumero(g.mediaReale)})',
+                      if (g.cattureNonCercate > 0) '+${g.cattureNonCercate} mentre cercavi altro',
+                    ].join(' · '),
+                    style: testo.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (visibili.length < gruppi.length)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _tutti = true),
+              child: Text('Mostra tutti (${gruppi.length})'),
+            ),
+          ),
       ],
     );
   }

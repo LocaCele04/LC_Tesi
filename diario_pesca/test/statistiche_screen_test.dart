@@ -29,7 +29,7 @@ class _CategorieFinte extends CategorieNotifier {
   Future<List<Categoria>> build() async => const [Categoria(nome: 'Valle')];
 }
 
-const _dati = DatiStatistiche(
+final _dati = DatiStatistiche(
   riepilogo: RiepilogoGenerale(giornate: 4, pescate: 5, catture: 12, giornateSenzaCatture: 1, cattureNonCercate: 2),
   annoPrima: RiepilogoGenerale(giornate: 3, pescate: 3, catture: 6, giornateSenzaCatture: 1),
   confrontoParziale: true,
@@ -47,11 +47,21 @@ const _dati = DatiStatistiche(
     AndamentoMese(anno: 2026, mese: 4, giornate: 1, catture: 4),
     AndamentoMese(anno: 2026, mese: 7, giornate: 1, catture: 0),
   ],
+  perCategoria: MedieRaggruppate(const [MediaPerGruppo(chiave: 'Valle', uscite: 3, catture: 6)]),
+  perSpot: MedieRaggruppate([
+    const MediaPerGruppo(chiave: 'Rio Nuovo', uscite: 1, catture: 6, cattureNonCercate: 1),
+    const MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 40, catture: 80),
+    for (var i = 1; i <= 10; i++) MediaPerGruppo(chiave: 'Fosso $i', uscite: 1, catture: 0),
+  ]),
+  perFascia: MedieRaggruppate(const [
+    MediaPerGruppo(chiave: 'mattina', uscite: 5, catture: 7),
+    MediaPerGruppo(chiave: 'alba', uscite: 1, catture: 3),
+  ]),
 );
 
-Widget _app({DatiStatistiche dati = _dati}) => ProviderScope(
+Widget _app({DatiStatistiche? dati}) => ProviderScope(
       overrides: [
-        datiStatisticheProvider.overrideWith((ref) async => dati),
+        datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
         anniConPescateProvider.overrideWith((ref) async => const [2026, 2025]),
         ambientiProvider.overrideWith((ref) async => const [Ambiente(nome: 'Torrente'), Ambiente(nome: 'Lago')]),
         categorieProvider.overrideWith(_CategorieFinte.new),
@@ -64,7 +74,7 @@ Widget _app({DatiStatistiche dati = _dati}) => ProviderScope(
 
 /// Schermo alto: tutta la pagina è costruita, grafico compreso.
 Future<void> _schermoAlto(WidgetTester tester) async {
-  await tester.binding.setSurfaceSize(const Size(800, 2000));
+  await tester.binding.setSurfaceSize(const Size(800, 5000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
 }
 
@@ -100,7 +110,8 @@ void main() {
       await tester.tap(find.text('presa in 3 giornate · Over 30: 4'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilterChip, 'Trota'), findsOneWidget);
-      expect(find.text('Uscite in cui cercavi Trota'), findsOneWidget);
+      // In cima al riepilogo, la specie scelta
+      expect(find.widgetWithText(Card, 'Trota'), findsOneWidget);
 
       await tester.tap(find.text('Azzera'));
       await tester.pumpAndSettle();
@@ -124,7 +135,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(FilterChip, 'Salmerino, Trota'), findsOneWidget);
-      expect(find.text('Uscite in cui cercavi Salmerino, Trota'), findsOneWidget);
+      expect(find.widgetWithText(Card, 'Salmerino, Trota'), findsOneWidget);
     });
 
     testWidgets('scegliendo l\'anno in corso compare il confronto con l\'anno prima allo stesso giorno', (tester) async {
@@ -145,9 +156,43 @@ void main() {
       );
     });
 
+    testWidgets('categorie, spot e fasce: stima e dato reale; spot dopo i primi 10 a richiesta', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      // Rio Nuovo (un'uscita da 6) è in cima per stima, con il dato reale sotto
+      expect(find.text('6 catture in 1 uscita (media 6) · +1 mentre cercavi altro'), findsOneWidget);
+      expect(find.text('80 catture in 40 uscite (media 2)'), findsOneWidget);
+      // A pari stima in ordine di nome: "Fosso 10" viene dopo "Fosso 1"
+      expect(find.text('Fosso 7'), findsOneWidget);
+      expect(find.text('Fosso 8'), findsNothing);
+      await tester.tap(find.text('Mostra tutti (12)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fosso 8'), findsOneWidget);
+      expect(find.text('Mostra tutti (12)'), findsNothing);
+
+      // Fasce nell'ordine della giornata, con il loro nome
+      final alba = tester.getTopLeft(find.text('Alba')).dy;
+      final mattina = tester.getTopLeft(find.text('Mattina')).dy;
+      expect(alba, lessThan(mattina));
+
+      // Toccando una categoria il filtro passa a quella
+      await tester.tap(find.text('6 catture in 3 uscite (media 2)'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Valle'), findsOneWidget);
+    });
+
     testWidgets('senza pescate lo dice', (tester) async {
       await tester.pumpWidget(_app(
-        dati: const DatiStatistiche(riepilogo: RiepilogoGenerale.vuoto, specie: [], andamento: []),
+        dati: DatiStatistiche(
+          riepilogo: RiepilogoGenerale.vuoto,
+          specie: const [],
+          andamento: const [],
+          perCategoria: MedieRaggruppate(const []),
+          perSpot: MedieRaggruppate(const []),
+          perFascia: MedieRaggruppate(const []),
+        ),
       ));
       await tester.pumpAndSettle();
       expect(find.text('Nessuna pescata registrata.'), findsOneWidget);

@@ -162,3 +162,93 @@ class AndamentoMese {
   String toString() =>
       'AndamentoMese($anno-$mese: $giornate giornate, $catture catture, $cattureNonCercate non cercate)';
 }
+
+/// Per cosa si raggruppano le uscite nelle medie di [MedieRaggruppate].
+enum Raggruppamento { spot, categoria, fasciaOraria }
+
+/// Uscite e catture di un gruppo (uno spot, una categoria, una fascia
+/// oraria) nel filtro scelto.
+///
+/// Qui l'unità è la **pescata**: il confronto è per forza tratto per
+/// tratto, e se in un giorno si pescano due spot ognuno ha la sua uscita.
+/// Con le specie nel filtro contano le pescate in cui se ne cercava almeno
+/// una e, per la media, solo le catture la cui specie si cercava; le altre
+/// sono in [cattureNonCercate].
+class MediaPerGruppo {
+  /// Nome dello spot o della categoria, o nome della fascia oraria
+  /// (`FasciaOraria.name`).
+  final String chiave;
+
+  /// Pescate nel gruppo (in cui si cercava una delle specie scelte).
+  final int uscite;
+
+  /// Catture che contano per la media.
+  final int catture;
+
+  /// Catture delle specie scelte prese mentre si cercava altro.
+  final int cattureNonCercate;
+
+  const MediaPerGruppo({
+    required this.chiave,
+    required this.uscite,
+    required this.catture,
+    this.cattureNonCercate = 0,
+  });
+
+  /// Catture per uscita, senza correzioni.
+  double get mediaReale => uscite == 0 ? 0 : catture / uscite;
+
+  /// Media pesata (o "prudente"): come se al gruppo si aggiungessero [k]
+  /// uscite con la [mediaGenerale]. Con molte uscite vale quasi la media
+  /// reale; con una o due la tira verso la media generale, così un'uscita
+  /// fortunata (o un cappotto) in uno spot visto una volta sola non va da
+  /// sola in cima (o in fondo) alla classifica, ma conta.
+  double mediaPesata(double mediaGenerale, {int k = MedieRaggruppate.k}) =>
+      (catture + k * mediaGenerale) / (uscite + k);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MediaPerGruppo &&
+          chiave == other.chiave &&
+          uscite == other.uscite &&
+          catture == other.catture &&
+          cattureNonCercate == other.cattureNonCercate;
+
+  @override
+  int get hashCode => Object.hash(chiave, uscite, catture, cattureNonCercate);
+
+  @override
+  String toString() => 'MediaPerGruppo($chiave: $catture in $uscite uscite, $cattureNonCercate non cercate)';
+}
+
+/// Le medie di tutti i gruppi di un [Raggruppamento], dal migliore per
+/// media pesata, con la media generale usata per pesarle.
+class MedieRaggruppate {
+  /// Uscite "tipiche" aggiunte a ogni gruppo nella media pesata. Con 2 una
+  /// sola uscita vale un terzo della stima: si vede, ma non domina.
+  static const k = 2;
+
+  /// Catture per uscita su tutte le uscite dei gruppi.
+  final double mediaGenerale;
+
+  /// Dal più alto per media pesata (a pari merito, più uscite prima).
+  final List<MediaPerGruppo> gruppi;
+
+  MedieRaggruppate(List<MediaPerGruppo> gruppi)
+      : mediaGenerale = _mediaGenerale(gruppi),
+        gruppi = List.unmodifiable(_ordina(gruppi, _mediaGenerale(gruppi)));
+
+  static double _mediaGenerale(List<MediaPerGruppo> gruppi) {
+    final uscite = gruppi.fold<int>(0, (s, g) => s + g.uscite);
+    return uscite == 0 ? 0 : gruppi.fold<int>(0, (s, g) => s + g.catture) / uscite;
+  }
+
+  static List<MediaPerGruppo> _ordina(List<MediaPerGruppo> gruppi, double media) => [...gruppi]
+    ..sort((a, b) {
+      final perMedia = b.mediaPesata(media).compareTo(a.mediaPesata(media));
+      if (perMedia != 0) return perMedia;
+      final perUscite = b.uscite.compareTo(a.uscite);
+      return perUscite != 0 ? perUscite : a.chiave.compareTo(b.chiave);
+    });
+}

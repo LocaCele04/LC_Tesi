@@ -44,6 +44,9 @@ class DatiStatistiche {
     required this.riepilogo,
     required this.specie,
     required this.andamento,
+    required this.perCategoria,
+    required this.perSpot,
+    required this.perFascia,
     this.annoPrima,
     this.confrontoParziale = false,
   });
@@ -59,6 +62,12 @@ class DatiStatistiche {
 
   final List<StatisticaSpecie> specie;
   final List<AndamentoMese> andamento;
+
+  /// Medie per categoria, spot e fascia oraria (per pescata, ordinate per
+  /// media pesata).
+  final MedieRaggruppate perCategoria;
+  final MedieRaggruppate perSpot;
+  final MedieRaggruppate perFascia;
 }
 
 /// Anni con almeno una pescata, per il filtro. Si aggiorna con l'elenco
@@ -97,5 +106,8 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
     confrontoParziale: parziale,
     specie: await servizio.getStatisticheSpecie(filtro),
     andamento: await servizio.getAndamentoMensile(filtro),
+    perCategoria: await servizio.getMediePer(Raggruppamento.categoria, filtro),
+    perSpot: await servizio.getMediePer(Raggruppamento.spot, filtro),
+    perFascia: await servizio.getMediePer(Raggruppamento.fasciaOraria, filtro),
   );
 });

@@ -209,6 +209,43 @@ class StatisticheService {
         ),
     ];
   }
+
+  /// Uscite, catture e medie per spot, categoria o fascia oraria nel
+  /// [filtro] (vedi [MediaPerGruppo]: l'unità è la pescata, e vale la
+  /// stessa regola delle specie del riepilogo). Restano fuori le pescate
+  /// senza spot (per spot e categoria) e i gruppi senza uscite in cui si
+  /// cercava una delle specie scelte.
+  Future<MedieRaggruppate> getMediePer(Raggruppamento per, FiltroStatistiche filtro) async {
+    final db = await _dbHelper.database;
+    final base = _PescateFiltrate(filtro);
+    final chiave = switch (per) {
+      Raggruppamento.spot => 'p.spot_nome',
+      Raggruppamento.categoria => 's.categoria_nome',
+      Raggruppamento.fasciaOraria => 'p.fasciaOraria',
+    };
+    final righe = await db.rawQuery('''
+      ${base.conCatturePerPescata}
+      SELECT $chiave AS chiave,
+             SUM(c.cercata) AS uscite,
+             SUM(c.cercate) AS catture,
+             SUM(c.non_cercate) AS non_cercate
+      FROM catture_per_pescata c
+      INNER JOIN Pescata p ON p.id = c.id
+      LEFT JOIN Spot s ON s.nome = p.spot_nome
+      WHERE $chiave IS NOT NULL
+      GROUP BY $chiave
+      HAVING SUM(c.cercata) > 0
+    ''', base.argomentiConCatture);
+    return MedieRaggruppate([
+      for (final r in righe)
+        MediaPerGruppo(
+          chiave: r['chiave'] as String,
+          uscite: r['uscite'] as int,
+          catture: r['catture'] as int,
+          cattureNonCercate: r['non_cercate'] as int,
+        ),
+    ]);
+  }
 }
 
 /// Parte comune delle query delle statistiche.
