@@ -27,8 +27,19 @@ class FiltroStatisticheNotifier extends Notifier<FiltroStatistiche> {
   void scegliCategoria(String? categoria) =>
       state = categoria == null ? state.copyWith(senzaCategoria: true) : state.copyWith(categoria: categoria);
 
-  /// Le specie scelte (vuoto per tutte).
-  void scegliSpecie(Set<String> specie) => state = state.copyWith(specie: Set.unmodifiable(specie));
+  /// Le specie scelte (vuoto per tutte). Le caratteristiche restano solo se
+  /// la specie è ancora quella, da sola.
+  void scegliSpecie(Set<String> specie) {
+    final resta = specie.length == 1 && state.specie.length == 1 && specie.first == state.specie.first;
+    state = state.copyWith(
+      specie: Set.unmodifiable(specie),
+      caratteristiche: resta ? state.caratteristiche : const {},
+    );
+  }
+
+  /// Le caratteristiche scelte della specie (id); vuoto per tutte le
+  /// catture della specie.
+  void scegliCaratteristiche(Set<int> ids) => state = state.copyWith(caratteristiche: Set.unmodifiable(ids));
 
   /// Solo [specie]: toccando una specie nella sezione Specie la pagina
   /// diventa la sua.

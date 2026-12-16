@@ -1,3 +1,4 @@
+import 'package:diario_pesca/models/catalogo/caratteristica.dart';
 import 'package:diario_pesca/models/catalogo/specie.dart';
 import 'package:diario_pesca/models/statistiche/risultati_statistiche.dart';
 import 'package:diario_pesca/models/territorio/ambiente.dart';
@@ -66,6 +67,12 @@ Widget _app({DatiStatistiche? dati}) => ProviderScope(
         ambientiProvider.overrideWith((ref) async => const [Ambiente(nome: 'Torrente'), Ambiente(nome: 'Lago')]),
         categorieProvider.overrideWith(_CategorieFinte.new),
         specieProvider.overrideWith(_SpecieFinte.new),
+        caratteristicheProvider('Trota').overrideWith(
+          (ref) async => const [
+            Caratteristica(id: 1, specieNome: 'Trota', nome: 'Over 30'),
+            Caratteristica(id: 2, specieNome: 'Trota', nome: 'Over 40'),
+          ],
+        ),
         orologioProvider.overrideWith((ref) => () => DateTime(2026, 12, 14, 12)),
       ],
       retry: (tentativo, errore) => null,
@@ -117,6 +124,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilterChip, 'Specie'), findsOneWidget);
       expect(find.text('Azzera'), findsNothing);
+    });
+
+    testWidgets('con una specie sola si scelgono una o più sue caratteristiche', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Caratteristica'), findsNothing);
+
+      await tester.tap(find.text('presa in 3 giornate · Over 30: 4'));
+      await tester.pumpAndSettle();
+      // Con la sola trota il riepilogo dice quante catture hanno ogni caratteristica
+      expect(find.text('Di cui Over 30: 4'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Caratteristica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Over 30'));
+      await tester.pump();
+      await tester.tap(find.text('Fatto'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Over 30'), findsOneWidget);
+      expect(find.widgetWithText(Card, 'Trota · Over 30'), findsOneWidget);
+      expect(find.text('Di cui Over 30: 4'), findsNothing);
+      expect(find.textContaining('si sommano'), findsNothing);
+
+      // Con due caratteristiche il riepilogo avvisa che le catture si sommano
+      await tester.tap(find.widgetWithText(FilterChip, 'Over 30'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Over 40'));
+      await tester.pump();
+      await tester.tap(find.text('Fatto'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Over 30, Over 40'), findsOneWidget);
+      expect(find.widgetWithText(Card, 'Trota · Over 30, Over 40'), findsOneWidget);
+      expect(
+        find.text('Le catture delle caratteristiche scelte si sommano: una cattura che ne ha più di una '
+            'viene contata più volte.'),
+        findsOneWidget,
+      );
+
+      // Con un'altra specie insieme la caratteristica si toglie
+      await tester.tap(find.widgetWithText(FilterChip, 'Trota'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Salmerino'));
+      await tester.pump();
+      await tester.tap(find.text('Fatto'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Over 30, Over 40'), findsNothing);
+      expect(find.widgetWithText(FilterChip, 'Caratteristica'), findsNothing);
     });
 
     testWidgets('si possono scegliere più specie insieme', (tester) async {

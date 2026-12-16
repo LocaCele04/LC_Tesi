@@ -271,6 +271,11 @@ class _PescateFiltrate {
 
   bool get _conSpecie => specie.isNotEmpty;
 
+  bool get _conCaratteristica => filtro.caratteristiche.isNotEmpty;
+
+  /// Le caratteristiche del filtro, in un ordine fisso.
+  List<int> get _caratteristiche => filtro.caratteristiche.toList()..sort();
+
   /// `?, ?, …`: un segnaposto per specie.
   String get segnaposti => List.filled(specie.length, '?').join(', ');
 
@@ -319,24 +324,35 @@ class _PescateFiltrate {
     const cercataLaSua =
         'EXISTS (SELECT 1 FROM Pescata_SpecieCercata c WHERE c.pescata_id = r.pescata_id AND c.specie_nome = r.specie_nome)';
     final traLeScelte = _conSpecie ? ' AND r.specie_nome IN ($segnaposti)' : '';
+    // Con delle caratteristiche si sommano i loro dettagli invece dei
+    // totali della specie (vedi FiltroStatistiche.caratteristiche).
+    final catture = _conCaratteristica
+        ? 'SELECT SUM(d.quantita) FROM DettaglioRiepilogo d '
+            'INNER JOIN RiepilogoSpecie r ON r.id = d.riepilogo_specie_id '
+            'WHERE r.pescata_id = p.id AND d.caratteristica_id IN (${List.filled(_caratteristiche.length, '?').join(', ')})'
+        : 'SELECT SUM(r.quantita) FROM RiepilogoSpecie r WHERE r.pescata_id = p.id';
     return '''
       $pescate
       , catture_per_pescata AS (
         SELECT p.id, p.data, p.cercata,
                COALESCE((
-                 SELECT SUM(r.quantita) FROM RiepilogoSpecie r
-                 WHERE r.pescata_id = p.id$traLeScelte${_conSpecie ? ' AND $cercataLaSua' : ''}
+                 $catture$traLeScelte${_conSpecie ? ' AND $cercataLaSua' : ''}
                ), 0) AS cercate,
                ${_conSpecie ? '''COALESCE((
-                 SELECT SUM(r.quantita) FROM RiepilogoSpecie r
-                 WHERE r.pescata_id = p.id$traLeScelte AND NOT $cercataLaSua
+                 $catture$traLeScelte AND NOT $cercataLaSua
                ), 0)''' : '0'} AS non_cercate
         FROM pescate p
       )''';
   }
 
   /// Argomenti di [conCatturePerPescata].
-  List<Object?> get argomentiConCatture => [...argomenti, ...specie, ...specie];
+  List<Object?> get argomentiConCatture => [
+        ...argomenti,
+        ..._caratteristiche,
+        ...specie,
+        if (_conSpecie) ..._caratteristiche,
+        if (_conSpecie) ...specie,
+      ];
 
   static String _data(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

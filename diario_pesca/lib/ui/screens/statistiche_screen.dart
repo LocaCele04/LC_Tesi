@@ -47,7 +47,7 @@ class StatisticheScreen extends ConsumerWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Riepilogo(dati: d, filtro: filtro),
+                _Riepilogo(dati: d, filtro: filtro, caratteristiche: _nomiCaratteristiche(ref, filtro)),
                 const _Titolo('Specie'),
                 _Specie(d.specie),
                 const _Titolo('Andamento nel tempo'),
@@ -135,6 +135,16 @@ class _Filtro extends ConsumerWidget {
           attivo: specie.isNotEmpty,
           onTap: () => _scegliSpecie(context, ref),
         ),
+        // Le caratteristiche sono di una specie: il chip c'è solo con una
+        // specie sola.
+        if (specie.length == 1)
+          _ChipFiltro(
+            etichetta: _nomiCaratteristiche(ref, filtro).isEmpty
+                ? 'Caratteristica'
+                : _nomiCaratteristiche(ref, filtro).join(', '),
+            attivo: filtro.caratteristiche.isNotEmpty,
+            onTap: () => _scegliCaratteristiche(context, ref, specie.single),
+          ),
         if (!filtro.vuoto)
           ActionChip(
             avatar: const Icon(Icons.filter_alt_off_outlined, size: 18),
@@ -187,6 +197,31 @@ class _Filtro extends ConsumerWidget {
     if (scelta != null) ref.read(filtroStatisticheProvider.notifier).scegliCategoria(scelta.valore);
   }
 
+  Future<void> _scegliCaratteristiche(BuildContext context, WidgetRef ref, String specie) async {
+    final caratteristiche = await ref.read(caratteristicheProvider(specie).future);
+    if (!context.mounted) return;
+    final attuali = ref.read(filtroStatisticheProvider).caratteristiche;
+    // Le caratteristiche nascoste restano se sono già scelte.
+    final proposte = [
+      for (final c in caratteristiche)
+        if (c.attiva || attuali.contains(c.id)) c,
+    ];
+    final scelte = await showModalBottomSheet<Set<int>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PannelloMultiplo<int>(
+        titolo: 'Caratteristiche di $specie',
+        spiegazione: 'Scegline una o più; nessuna per tutte le catture. Con più caratteristiche le catture '
+            'si sommano: una cattura che ne ha più di una tra quelle scelte viene contata più volte.',
+        valori: [for (final c in proposte) c.id!],
+        etichetta: (id) => proposte.firstWhere((c) => c.id == id).nome,
+        iniziali: attuali,
+      ),
+    );
+    if (scelte != null) ref.read(filtroStatisticheProvider.notifier).scegliCaratteristiche(scelte);
+  }
+
   Future<void> _scegliSpecie(BuildContext context, WidgetRef ref) async {
     final catalogo = await ref.read(specieProvider.future);
     if (!context.mounted) return;
@@ -200,7 +235,14 @@ class _Filtro extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _PannelloSpecie(nomi: nomi, iniziali: attuali),
+      builder: (_) => _PannelloMultiplo<String>(
+        titolo: 'Specie',
+        spiegazione: 'Scegline una o più; nessuna per tutte. Media e giornate senza catture contano solo '
+            'le uscite in cui cercavi quelle specie; le catture prese mentre cercavi altro si vedono a parte.',
+        valori: nomi,
+        etichetta: (n) => n,
+        iniziali: attuali,
+      ),
     );
     if (scelte != null) ref.read(filtroStatisticheProvider.notifier).scegliSpecie(scelte);
   }
@@ -276,20 +318,29 @@ class _VoceScelta extends StatelessWidget {
       );
 }
 
-/// Pannello delle specie: se ne possono scegliere più di una, oppure
-/// nessuna per tutte.
-class _PannelloSpecie extends StatefulWidget {
-  const _PannelloSpecie({required this.nomi, required this.iniziali});
+/// Pannello in basso per scegliere più voci (specie o caratteristiche),
+/// oppure nessuna per tutte. Restituisce le voci scelte con *Fatto*.
+class _PannelloMultiplo<T> extends StatefulWidget {
+  const _PannelloMultiplo({
+    required this.titolo,
+    required this.spiegazione,
+    required this.valori,
+    required this.etichetta,
+    required this.iniziali,
+  });
 
-  final List<String> nomi;
-  final Set<String> iniziali;
+  final String titolo;
+  final String spiegazione;
+  final List<T> valori;
+  final String Function(T) etichetta;
+  final Set<T> iniziali;
 
   @override
-  State<_PannelloSpecie> createState() => _PannelloSpecieState();
+  State<_PannelloMultiplo<T>> createState() => _PannelloMultiploState<T>();
 }
 
-class _PannelloSpecieState extends State<_PannelloSpecie> {
-  late final Set<String> _scelte = {...widget.iniziali};
+class _PannelloMultiploState<T> extends State<_PannelloMultiplo<T>> {
+  late final Set<T> _scelte = {...widget.iniziali};
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -301,25 +352,21 @@ class _PannelloSpecieState extends State<_PannelloSpecie> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text('Specie', style: Theme.of(context).textTheme.titleMedium),
+                child: Text(widget.titolo, style: Theme.of(context).textTheme.titleMedium),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(
-                  'Scegline una o più; nessuna per tutte. Media e giornate senza catture contano solo '
-                  'le uscite in cui cercavi quelle specie; le catture prese mentre cercavi altro si vedono a parte.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                child: Text(widget.spiegazione, style: Theme.of(context).textTheme.bodySmall),
               ),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    for (final n in widget.nomi)
+                    for (final v in widget.valori)
                       CheckboxListTile(
-                        title: Text(n),
-                        value: _scelte.contains(n),
-                        onChanged: (v) => setState(() => v == true ? _scelte.add(n) : _scelte.remove(n)),
+                        title: Text(widget.etichetta(v)),
+                        value: _scelte.contains(v),
+                        onChanged: (scelta) => setState(() => scelta == true ? _scelte.add(v) : _scelte.remove(v)),
                       ),
                   ],
                 ),
@@ -347,14 +394,22 @@ class _PannelloSpecieState extends State<_PannelloSpecie> {
 // ---------------------------------------------------------------------------
 
 class _Riepilogo extends StatelessWidget {
-  const _Riepilogo({required this.dati, required this.filtro});
+  const _Riepilogo({required this.dati, required this.filtro, this.caratteristiche = const []});
 
   final DatiStatistiche dati;
   final FiltroStatistiche filtro;
 
+  /// Nomi delle caratteristiche nel filtro.
+  final List<String> caratteristiche;
+
   @override
   Widget build(BuildContext context) {
     final r = dati.riepilogo;
+    // Con una specie sola e senza caratteristica: quante catture hanno
+    // ciascuna caratteristica (es. "Over 30: 4").
+    final perCaratteristica = filtro.specie.length == 1 && filtro.caratteristiche.isEmpty
+        ? dati.specie.where((s) => s.specieNome == filtro.specie.single).firstOrNull?.caratteristiche ?? const []
+        : const <CattureCaratteristica>[];
     final testo = Theme.of(context).textTheme;
     final specie = filtro.specieOrdinate;
     final media = r.mediaPerGiornata;
@@ -369,7 +424,10 @@ class _Riepilogo extends StatelessWidget {
             if (specie.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(specie.join(', '), style: testo.titleSmall),
+                child: Text(
+                  [specie.join(', '), if (caratteristiche.isNotEmpty) caratteristiche.join(', ')].join(' · '),
+                  style: testo.titleSmall,
+                ),
               ),
             Row(
               children: [
@@ -398,6 +456,23 @@ class _Riepilogo extends StatelessWidget {
               '${r.pescate} ${r.pescate == 1 ? 'pescata' : 'pescate'}: più spot nello stesso giorno sono una giornata sola.',
               style: testo.bodySmall,
             ),
+            if (filtro.caratteristiche.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Le catture delle caratteristiche scelte si sommano: una cattura che ne ha più di una '
+                  'viene contata più volte.',
+                  style: testo.bodySmall,
+                ),
+              ),
+            if (perCaratteristica.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Di cui ${[for (final c in perCaratteristica) '${c.nome}: ${c.catture}'].join(' · ')}',
+                  style: testo.bodySmall,
+                ),
+              ),
             if (r.cattureNonCercate > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -758,4 +833,15 @@ class _ClassificaState extends State<_Classifica> {
       ],
     );
   }
+}
+
+/// Nomi delle caratteristiche scelte nel filtro, nell'ordine del catalogo
+/// (quelle già caricate).
+List<String> _nomiCaratteristiche(WidgetRef ref, FiltroStatistiche filtro) {
+  if (filtro.caratteristiche.isEmpty || filtro.specie.length != 1) return const [];
+  final caratteristiche = ref.watch(caratteristicheProvider(filtro.specie.single)).value ?? const [];
+  return [
+    for (final c in caratteristiche)
+      if (filtro.caratteristiche.contains(c.id)) c.nome,
+  ];
 }

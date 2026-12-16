@@ -104,6 +104,7 @@ void main() {
   //   2026-07-15  Ponte Ruga                      nessuna cattura
   group('StatisticheService - Statistiche filtrate', () {
     late List<int> idPescate;
+    late int idOver30;
 
     Future<void> preparaStorico() async {
       await db.insert('Categoria', {'nome': 'Valle A'});
@@ -115,6 +116,7 @@ void main() {
       final over30 = await catalogoRepo.salvaCaratteristica(
         const Caratteristica(specieNome: 'Trota', nome: 'Over 30'),
       );
+      idOver30 = over30.id!;
 
       Future<int> pescata(DateTime data, String spot, List<RiepilogoSpecie> catture) async {
         final salvata = await pescateRepo.salvaPescata(
@@ -330,6 +332,61 @@ void main() {
         ['Rio Alto', 'Rio Nuovo', 'Ponte Ruga', 'Fosso Secco'],
       );
       expect(MedieRaggruppate(const []).mediaGenerale, 0);
+    });
+
+    test('caratteristica: contano solo le catture con lei, le uscite restano quelle a trote', () async {
+      await preparaStorico();
+      final filtro = FiltroStatistiche(specie: const {'Trota'}, caratteristiche: {idOver30});
+
+      // 3 trote Over 30 in 4 giornate a trote; senza Over 30 il 2025-06-01
+      // e il 2026-07-15 (le altre due giornate ne hanno)
+      final riepilogo = await statistiche.getRiepilogoGenerale(filtro);
+      expect(riepilogo, const RiepilogoGenerale(giornate: 4, pescate: 4, catture: 3, giornateSenzaCatture: 2));
+      expect(riepilogo.mediaPerGiornata, 0.75);
+      expect(await statistiche.getAndamentoMensile(filtro.copyWith(anno: 2026)), const [
+        AndamentoMese(anno: 2026, mese: 4, giornate: 1, catture: 2),
+        AndamentoMese(anno: 2026, mese: 7, giornate: 1, catture: 0),
+      ]);
+      expect((await statistiche.getMediePer(Raggruppamento.spot, filtro)).gruppi, const [
+        MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 4, catture: 3),
+      ]);
+
+      // Cambiando specie la caratteristica si toglie; con la stessa resta
+      expect(filtro.copyWith(specie: {'Cavedano'}).caratteristiche, isEmpty);
+      expect(filtro.copyWith(anno: 2026).caratteristiche, {idOver30});
+      expect(filtro.copyWith(caratteristiche: {}), const FiltroStatistiche(specie: {'Trota'}));
+    });
+
+    test('più caratteristiche insieme: le catture si sommano', () async {
+      await preparaStorico();
+      // Una trota Over 40 il 2026-04-20, segnata solo nella soglia più alta
+      final over40 = await catalogoRepo.salvaCaratteristica(
+        const Caratteristica(specieNome: 'Trota', nome: 'Over 40'),
+      );
+      final riepilogo = (await db.query(
+        'RiepilogoSpecie',
+        where: 'pescata_id = ? AND specie_nome = ?',
+        whereArgs: [idPescate[3], 'Trota'],
+      )).single;
+      await db.insert('DettaglioRiepilogo', {
+        'riepilogo_specie_id': riepilogo['id'],
+        'caratteristica_id': over40.id,
+        'specie_nome': 'Trota',
+        'quantita': 1,
+      });
+
+      // Over 30 (1 + 2) più Over 40 (1): 4 trote "belle" in 4 giornate a trote
+      expect(
+        await statistiche.getRiepilogoGenerale(
+          FiltroStatistiche(specie: const {'Trota'}, caratteristiche: {idOver30, over40.id!}),
+        ),
+        const RiepilogoGenerale(giornate: 4, pescate: 4, catture: 4, giornateSenzaCatture: 2),
+      );
+      // Il filtro non dipende dall'ordine delle caratteristiche
+      expect(
+        FiltroStatistiche(specie: const {'Trota'}, caratteristiche: {over40.id!, idOver30}),
+        FiltroStatistiche(specie: const {'Trota'}, caratteristiche: {idOver30, over40.id!}),
+      );
     });
 
     test('una pescata senza spot conta nello storico ma non nei filtri sul luogo', () async {

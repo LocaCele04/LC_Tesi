@@ -29,12 +29,27 @@ class FiltroStatistiche {
   /// Specie scelte; vuoto per tutte.
   final Set<String> specie;
 
+  /// Id delle caratteristiche scelte della specie (es. *Over 30*,
+  /// *Over 35* e *Over 40* della trota); vuoto per tutte le catture. Hanno
+  /// senso solo con una specie sola: allora tutte le statistiche contano
+  /// solo le catture con quelle caratteristiche, mentre le uscite restano
+  /// quelle in cui si cercava la specie (una giornata a trote con sole
+  /// trote piccole è senza catture *Over 30*).
+  ///
+  /// Con più caratteristiche le catture si **sommano**: è esatto se ogni
+  /// cattura ne ha al massimo una tra quelle scelte (come soglie segnate
+  /// solo nella più alta); una cattura con più caratteristiche scelte
+  /// (*Over 30* e *Livrea marmorata*) viene contata più volte. Il database
+  /// sa quante catture hanno ogni caratteristica, non quali.
+  final Set<int> caratteristiche;
+
   const FiltroStatistiche({
     this.anno,
     this.finoA,
     this.ambiente,
     this.categoria,
     this.specie = const {},
+    this.caratteristiche = const {},
   });
 
   /// Tutto lo storico, senza filtri: il filtro all'apertura delle statistiche.
@@ -44,16 +59,25 @@ class FiltroStatistiche {
   List<String> get specieOrdinate => specie.toList()..sort();
 
   /// `true` se non filtra niente.
-  bool get vuoto => anno == null && finoA == null && ambiente == null && categoria == null && specie.isEmpty;
+  bool get vuoto =>
+      anno == null &&
+      finoA == null &&
+      ambiente == null &&
+      categoria == null &&
+      specie.isEmpty &&
+      caratteristiche.isEmpty;
 
   /// Una copia con i campi indicati cambiati. Per togliere anno, ambiente o
   /// categoria si usano [senzaAnno], [senzaAmbiente] e [senzaCategoria].
+  /// Cambiando le specie le caratteristiche si tolgono, se non sono
+  /// indicate.
   FiltroStatistiche copyWith({
     int? anno,
     DateTime? finoA,
     String? ambiente,
     String? categoria,
     Set<String>? specie,
+    Set<int>? caratteristiche,
     bool senzaAnno = false,
     bool senzaFinoA = false,
     bool senzaAmbiente = false,
@@ -65,6 +89,7 @@ class FiltroStatistiche {
         ambiente: senzaAmbiente ? null : ambiente ?? this.ambiente,
         categoria: senzaCategoria ? null : categoria ?? this.categoria,
         specie: specie ?? this.specie,
+        caratteristiche: caratteristiche ?? (specie != null ? const {} : this.caratteristiche),
       );
 
   @override
@@ -76,13 +101,16 @@ class FiltroStatistiche {
           ambiente == other.ambiente &&
           categoria == other.categoria &&
           specie.length == other.specie.length &&
-          specie.containsAll(other.specie);
+          specie.containsAll(other.specie) &&
+          caratteristiche.length == other.caratteristiche.length &&
+          caratteristiche.containsAll(other.caratteristiche);
 
   @override
-  int get hashCode => Object.hash(anno, finoA, ambiente, categoria, Object.hashAllUnordered(specie));
+  int get hashCode =>
+      Object.hash(anno, finoA, ambiente, categoria, Object.hashAllUnordered(specie), Object.hashAllUnordered(caratteristiche));
 
   @override
   String toString() =>
       'FiltroStatistiche(anno: $anno, finoA: $finoA, ambiente: $ambiente, '
-      'categoria: $categoria, specie: $specieOrdinate)';
+      'categoria: $categoria, specie: $specieOrdinate, caratteristiche: ${caratteristiche.toList()..sort()})';
 }
