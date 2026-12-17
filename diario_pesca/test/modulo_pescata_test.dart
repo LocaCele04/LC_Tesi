@@ -229,6 +229,25 @@ void main() {
       expect(m.modificato, isTrue);
     });
 
+    test('il voto è facoltativo: si sceglie, si cambia, si toglie e si salva con la pescata', () {
+      final m = modulo();
+      expect(bozza().voto, isNull);
+      m.impostaVoto(VotoPescata.bene);
+      expect(bozza().voto, VotoPescata.bene);
+      expect(m.modificato, isTrue);
+      m.impostaVoto(VotoPescata.male);
+      expect(bozza().voto, VotoPescata.male);
+      // Toccando di nuovo il voto scelto lo si toglie: non è più una modifica
+      m.impostaVoto(null);
+      expect(bozza().voto, isNull);
+      expect(m.modificato, isFalse);
+
+      m
+        ..impostaFascia(FasciaOraria.alba)
+        ..impostaVoto(VotoPescata.normale);
+      expect(bozza().inPescata().voto, VotoPescata.normale);
+    });
+
     test('lo spot scelto all\'apertura non è una modifica', () {
       final m = modulo()
         ..impostaSpot('Valbrina', 'Torrente')

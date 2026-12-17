@@ -275,6 +275,19 @@ void main() {
       await db.close();
     });
 
+    test('la versione 8 aggiunge il voto e lascia senza voto le pescate già registrate', () async {
+      await creaDaFotografia(percorso, 7);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba'});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      expect((await db.query('Pescata')).single['voto'], isNull);
+      await db.update('Pescata', {'voto': 'bene'}, where: 'id = 1');
+      expect(() => db.update('Pescata', {'voto': 'ottimo'}, where: 'id = 1'), throwsA(isA<DatabaseException>()));
+      await db.close();
+    });
+
     test('le versioni dei passaggi vanno da 2 alla versione attuale, senza buchi', () {
       expect(
         migrazioni.keys.toList()..sort(),

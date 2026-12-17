@@ -286,6 +286,10 @@ class DbMappers {
       tempAcqua: (map['temp_acqua'] as num?)?.toDouble(),
       note: map['note'] as String?,
       spotNome: map['spot_nome'] as String?,
+      voto: switch (map['voto']) {
+        final String v => VotoPescata.values.byName(v),
+        _ => null,
+      },
       esche: esche,
       foto: foto,
       cattureMemorabili: cattureMemorabili,
@@ -302,6 +306,7 @@ class DbMappers {
         'temp_acqua': p.tempAcqua,
         'note': p.note,
         'spot_nome': p.spotNome,
+        'voto': p.voto?.name,
       };
 
   // --- STATISTICHE ---

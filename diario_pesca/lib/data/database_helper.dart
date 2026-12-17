@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 7;
+  static const int versioneSchema = 8;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -330,6 +330,7 @@ class DatabaseHelper {
         temp_acqua REAL,
         note TEXT,
         spot_nome TEXT,
+        voto TEXT CHECK (voto IN ('male', 'normale', 'bene')),
         FOREIGN KEY (spot_nome) REFERENCES Spot (nome) ON DELETE SET NULL ON UPDATE CASCADE,
         CHECK (data GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(data, '+0 days') IS data),
         CHECK (fasciaOraria IN ('alba','mattina', 'pomeriggio', 'tramonto', 'sera', 'notte')),

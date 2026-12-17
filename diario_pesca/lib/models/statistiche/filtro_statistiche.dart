@@ -1,4 +1,6 @@
-/// Filtro comune a tutte le statistiche: periodo, luogo e specie.
+import '../enums.dart';
+
+/// Filtro comune a tutte le statistiche: periodo, luogo, specie e voto.
 ///
 /// Senza nessun campo valorizzato le statistiche coprono tutto lo storico.
 /// I filtri si combinano tra loro (ad esempio le trote del 2026 nei
@@ -43,6 +45,10 @@ class FiltroStatistiche {
   /// sa quante catture hanno ogni caratteristica, non quali.
   final Set<int> caratteristiche;
 
+  /// Solo le pescate con questo voto su come si è pescato, o `null` per
+  /// tutte (anche quelle senza voto).
+  final VotoPescata? voto;
+
   const FiltroStatistiche({
     this.anno,
     this.finoA,
@@ -50,6 +56,7 @@ class FiltroStatistiche {
     this.categoria,
     this.specie = const {},
     this.caratteristiche = const {},
+    this.voto,
   });
 
   /// Tutto lo storico, senza filtri: il filtro all'apertura delle statistiche.
@@ -65,10 +72,12 @@ class FiltroStatistiche {
       ambiente == null &&
       categoria == null &&
       specie.isEmpty &&
-      caratteristiche.isEmpty;
+      caratteristiche.isEmpty &&
+      voto == null;
 
-  /// Una copia con i campi indicati cambiati. Per togliere anno, ambiente o
-  /// categoria si usano [senzaAnno], [senzaAmbiente] e [senzaCategoria].
+  /// Una copia con i campi indicati cambiati. Per togliere anno, ambiente,
+  /// categoria o voto si usano [senzaAnno], [senzaAmbiente],
+  /// [senzaCategoria] e [senzaVoto].
   /// Cambiando le specie le caratteristiche si tolgono, se non sono
   /// indicate.
   FiltroStatistiche copyWith({
@@ -78,10 +87,12 @@ class FiltroStatistiche {
     String? categoria,
     Set<String>? specie,
     Set<int>? caratteristiche,
+    VotoPescata? voto,
     bool senzaAnno = false,
     bool senzaFinoA = false,
     bool senzaAmbiente = false,
     bool senzaCategoria = false,
+    bool senzaVoto = false,
   }) =>
       FiltroStatistiche(
         anno: senzaAnno ? null : anno ?? this.anno,
@@ -90,6 +101,7 @@ class FiltroStatistiche {
         categoria: senzaCategoria ? null : categoria ?? this.categoria,
         specie: specie ?? this.specie,
         caratteristiche: caratteristiche ?? (specie != null ? const {} : this.caratteristiche),
+        voto: senzaVoto ? null : voto ?? this.voto,
       );
 
   @override
@@ -103,14 +115,17 @@ class FiltroStatistiche {
           specie.length == other.specie.length &&
           specie.containsAll(other.specie) &&
           caratteristiche.length == other.caratteristiche.length &&
-          caratteristiche.containsAll(other.caratteristiche);
+          caratteristiche.containsAll(other.caratteristiche) &&
+          voto == other.voto;
 
   @override
   int get hashCode =>
-      Object.hash(anno, finoA, ambiente, categoria, Object.hashAllUnordered(specie), Object.hashAllUnordered(caratteristiche));
+      Object.hash(anno, finoA, ambiente, categoria, Object.hashAllUnordered(specie), Object.hashAllUnordered(caratteristiche),
+          voto);
 
   @override
   String toString() =>
       'FiltroStatistiche(anno: $anno, finoA: $finoA, ambiente: $ambiente, '
-      'categoria: $categoria, specie: $specieOrdinate, caratteristiche: ${caratteristiche.toList()..sort()})';
+      'categoria: $categoria, specie: $specieOrdinate, caratteristiche: ${caratteristiche.toList()..sort()}, '
+      'voto: ${voto?.name})';
 }

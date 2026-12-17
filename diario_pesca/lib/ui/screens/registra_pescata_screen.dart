@@ -156,6 +156,22 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
             ),
             const _Titolo('Catture da ricordare'),
             _CattureMemorabili(widget.apertura),
+            const _Titolo('Come hai pescato'),
+            Text(spiegazioneVoto, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              // Toccando di nuovo il voto scelto lo si toglie.
+              children: [
+                for (final v in VotoPescata.values)
+                  ChoiceChip(
+                    label: Text(etichettaVoto(v)),
+                    selected: bozza.voto == v,
+                    onSelected: (scelto) => modulo.impostaVoto(scelto ? v : null),
+                  ),
+              ],
+            ),
             const _Titolo('Note'),
             TextFormField(
               initialValue: bozza.note,

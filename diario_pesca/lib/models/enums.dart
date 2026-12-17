@@ -15,6 +15,15 @@ enum FasciaOraria {
   notte,
 }
 
+/// Vincolo CHECK su Pescata.voto: come si è pescato, cioè quanto le catture
+/// fatte si avvicinano a quelle che la giornata permetteva senza errori
+/// (non quante catture si sono fatte). Facoltativo; nell'ordine dal peggiore.
+enum VotoPescata {
+  male,
+  normale,
+  bene,
+}
+
 /// Vincolo CHECK su Spot.accessibilita
 enum Accessibilita {
   accessibile,

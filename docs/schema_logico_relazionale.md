@@ -1,6 +1,6 @@
 # Schema Logico Relazionale
 
-Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 7** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
+Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 8** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
 
 ---
 
@@ -92,6 +92,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `temp_acqua`: REAL *(NULL)* — tra 0 e 35 °C
 * `note`: TEXT *(NULL)*
 * *`spot_nome`*: TEXT *(FK, NULL)* $\rightarrow$ `Spot(nome)` — `ON DELETE SET NULL`, `ON UPDATE CASCADE`. Nullable solo per consentire il `SET NULL` quando uno spot viene eliminato: alla creazione lo spot è obbligatorio (vedi §3.4)
+* `voto`: TEXT *(NULL)* — `male | normale | bene`: come si è pescato, cioè quanto le catture fatte si avvicinano a quelle che la giornata permetteva senza errori. Facoltativo; le pescate registrate prima della versione 8 restano senza voto (non diventano *normale*). Serve a correggere la stima delle statistiche *(dalla versione 8)*
 
 ### **Pescata_Condizione** *(valore scelto per una condizione in una pescata)*
 * *`pescata_id`*: INTEGER **(PK, FK)** $\rightarrow$ `Pescata(id)` — `ON DELETE CASCADE`

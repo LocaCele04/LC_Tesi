@@ -91,6 +91,10 @@ class BozzaPescata {
   /// momento nasce nel catalogo salvando la pescata.
   final List<String> specieCercate;
 
+  /// Come si è pescato (facoltativo): la distanza tra le catture fatte e
+  /// quelle che la giornata permetteva senza errori.
+  final VotoPescata? voto;
+
   const BozzaPescata({
     this.originale,
     this.spotNome,
@@ -106,6 +110,7 @@ class BozzaPescata {
     this.foto = const [],
     this.memorabili = const [],
     this.specieCercate = const [],
+    this.voto,
   });
 
   /// Bozza per modificare [pescata], salvata in uno spot di [ambiente]
@@ -137,6 +142,7 @@ class BozzaPescata {
         foto: pescata.foto,
         memorabili: pescata.cattureMemorabili,
         specieCercate: pescata.specieCercate,
+        voto: pescata.voto,
       );
 
   bool get isNuova => originale == null;
@@ -168,6 +174,7 @@ class BozzaPescata {
           ].join('/'),
       tempAcqua.trim(),
       note.trim(),
+      'voto:${voto?.name ?? ''}',
       'foto:${foto.map((f) => f.percorso).join(',')}',
       for (final m in memorabili)
         [
@@ -195,6 +202,8 @@ class BozzaPescata {
     List<Foto>? foto,
     List<CatturaMemorabile>? memorabili,
     List<String>? specieCercate,
+    VotoPescata? voto,
+    bool senzaVoto = false,
   }) {
     return BozzaPescata(
       originale: originale,
@@ -211,6 +220,7 @@ class BozzaPescata {
       foto: foto ?? this.foto,
       memorabili: memorabili ?? this.memorabili,
       specieCercate: specieCercate ?? this.specieCercate,
+      voto: senzaVoto ? null : (voto ?? this.voto),
     );
   }
 
@@ -422,6 +432,7 @@ class BozzaPescata {
       valoriCondizioni: valori.values.toList(),
       esche: esche,
       specieCercate: specieCercate,
+      voto: voto,
       riepiloghiSpecie: [
         for (final c in catture)
           RiepilogoSpecie(
@@ -749,6 +760,10 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
 
 
   void impostaNote(String testo) => state = state.copyWith(note: testo);
+
+  /// Come si è pescato; `null` toglie il voto.
+  void impostaVoto(VotoPescata? voto) =>
+      state = voto == null ? state.copyWith(senzaVoto: true) : state.copyWith(voto: voto);
 
   /// Aggiunge in fondo le foto appena scelte o scattate.
   void aggiungiFoto(List<Foto> nuove) => state = state.copyWith(foto: [...state.foto, ...nuove]);

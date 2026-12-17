@@ -734,6 +734,34 @@ void main() {
       expect(await db.query('Pescata_SpecieCercata'), isEmpty);
     });
 
+    test('il voto su come si è pescato si salva, si cambia e si toglie', () async {
+      await inserisciSpotDiProva('Ponte Ruga');
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+      final salvata = await pescateRepo.salvaPescata(Pescata(
+        data: DateTime(2026, 3, 1),
+        fasciaOraria: FasciaOraria.alba,
+        spotNome: 'Ponte Ruga',
+        specieCercate: const ['Trota'],
+        voto: VotoPescata.bene,
+      ));
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.voto, VotoPescata.bene);
+      expect((await pescateRepo.getPescate()).single.voto, VotoPescata.bene);
+
+      await pescateRepo.salvaPescata(salvata.copyWith(voto: VotoPescata.male));
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.voto, VotoPescata.male);
+
+      // Senza voto resta vuoto, non "normale"
+      final senza = await pescateRepo.salvaPescata(Pescata(
+        id: salvata.id,
+        data: DateTime(2026, 3, 1),
+        fasciaOraria: FasciaOraria.alba,
+        spotNome: 'Ponte Ruga',
+        specieCercate: const ['Trota'],
+      ));
+      expect((await pescateRepo.getPescataCompleta(senza.id!))!.voto, isNull);
+      expect((await db.query('Pescata')).single['voto'], isNull);
+    });
+
     test('ricavaSpecieCercateMancanti: le specie prese nello spot, solo per chi non ne ha', () async {
       await inserisciSpotDiProva('Ponte Ruga');
       await inserisciSpotDiProva('Foce Nord', ambiente: 'Mare');

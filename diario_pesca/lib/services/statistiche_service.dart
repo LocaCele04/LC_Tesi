@@ -216,27 +216,36 @@ class StatisticheService {
   /// stessa regola delle specie del riepilogo). Restano fuori le pescate
   /// senza spot (per spot e categoria) e i gruppi senza uscite in cui si
   /// cercava una delle specie scelte.
-  Future<MedieRaggruppate> getMediePer(Raggruppamento per, FiltroStatistiche filtro) async {
+  ///
+  /// La stima usa le catture corrette con i [fattori] del voto (calcolati
+  /// qui se non indicati); per [Raggruppamento.voto] no, perché la
+  /// correzione renderebbe uguali i voti che si vogliono confrontare.
+  Future<MedieRaggruppate> getMediePer(Raggruppamento per, FiltroStatistiche filtro, {FattoriVoto? fattori}) async {
     final db = await _dbHelper.database;
     final base = _PescateFiltrate(filtro);
     final chiave = switch (per) {
       Raggruppamento.spot => 'p.spot_nome',
       Raggruppamento.categoria => 's.categoria_nome',
       Raggruppamento.fasciaOraria => 'p.fasciaOraria',
+      Raggruppamento.voto => 'p.voto',
     };
+    final corregge = per != Raggruppamento.voto;
+    final f = corregge ? (fattori ?? await getFattoriVoto()) : FattoriVoto.nessuno;
     final righe = await db.rawQuery('''
       ${base.conCatturePerPescata}
       SELECT $chiave AS chiave,
              SUM(c.cercata) AS uscite,
              SUM(c.cercate) AS catture,
-             SUM(c.non_cercate) AS non_cercate
+             SUM(c.non_cercate) AS non_cercate,
+             SUM(c.cercate * CASE p.voto WHEN 'male' THEN ? WHEN 'normale' THEN ? WHEN 'bene' THEN ? ELSE 1.0 END)
+               AS corrette
       FROM catture_per_pescata c
       INNER JOIN Pescata p ON p.id = c.id
       LEFT JOIN Spot s ON s.nome = p.spot_nome
       WHERE $chiave IS NOT NULL
       GROUP BY $chiave
       HAVING SUM(c.cercata) > 0
-    ''', base.argomentiConCatture);
+    ''', [...base.argomentiConCatture, for (final v in VotoPescata.values) f.fattore(v)]);
     return MedieRaggruppate([
       for (final r in righe)
         MediaPerGruppo(
@@ -244,6 +253,39 @@ class StatisticheService {
           uscite: r['uscite'] as int,
           catture: r['catture'] as int,
           cattureNonCercate: r['non_cercate'] as int,
+          cattureCorrette: f.attivi ? (r['corrette'] as num).toDouble() : null,
+        ),
+    ]);
+  }
+
+  /// Fattori del voto su come si è pescato, calcolati su **tutto lo
+  /// storico** (vedi [FattoriVoto.calcola]): per ogni pescata la categoria
+  /// dello spot, le specie cercate, le catture di quelle specie e il voto.
+  Future<FattoriVoto> getFattoriVoto() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT p.id, p.voto, s.categoria_nome AS categoria,
+             (SELECT group_concat(c.specie_nome, char(1)) FROM Pescata_SpecieCercata c WHERE c.pescata_id = p.id)
+               AS specie,
+             COALESCE((
+               SELECT SUM(r.quantita) FROM RiepilogoSpecie r
+               WHERE r.pescata_id = p.id AND EXISTS (
+                 SELECT 1 FROM Pescata_SpecieCercata c WHERE c.pescata_id = p.id AND c.specie_nome = r.specie_nome
+               )
+             ), 0) AS catture
+      FROM Pescata p
+      LEFT JOIN Spot s ON s.nome = p.spot_nome
+    ''');
+    return FattoriVoto.calcola([
+      for (final r in righe)
+        GiornataPerFattori(
+          categoria: r['categoria'] as String?,
+          specieCercate: ((r['specie'] as String?)?.split('\u0001') ?? <String>[])..sort(),
+          catture: r['catture'] as int,
+          voto: switch (r['voto']) {
+            final String v => VotoPescata.values.byName(v),
+            _ => null,
+          },
         ),
     ]);
   }
@@ -257,7 +299,14 @@ class StatisticheService {
   ///
   /// Le ore della fascia dipendono da alba e tramonto (vedi
   /// `periodoDellaFascia`), quindi le classi si calcolano qui e non in SQL.
-  Future<StatisticheMeteo> getStatisticheMeteo(FiltroStatistiche filtro, {int giorniPioggia = 7}) async {
+  ///
+  /// Come per [getMediePer], la stima usa le catture corrette con i
+  /// [fattori] del voto (calcolati qui se non indicati).
+  Future<StatisticheMeteo> getStatisticheMeteo(
+    FiltroStatistiche filtro, {
+    int giorniPioggia = 7,
+    FattoriVoto? fattori,
+  }) async {
     if (giorniPioggia < 1 || giorniPioggia > MeteoRepository.giorniPrecedenti) {
       throw ArgumentError.value(giorniPioggia, 'giorniPioggia', 'deve essere tra 1 e ${MeteoRepository.giorniPrecedenti}');
     }
@@ -265,20 +314,25 @@ class StatisticheService {
     final base = _PescateFiltrate(filtro);
     final righe = await db.rawQuery('''
       ${base.conCatturePerPescata}
-      SELECT c.id, c.data, c.cercate, c.non_cercate, p.fasciaOraria
+      SELECT c.id, c.data, c.cercate, c.non_cercate, p.fasciaOraria, p.voto
       FROM catture_per_pescata c
       INNER JOIN Pescata p ON p.id = c.id
       WHERE c.cercata = 1
     ''', base.argomentiConCatture);
+    final f = fattori ?? await getFattoriVoto();
 
+    // Per classe: uscite, catture, catture non cercate, catture corrette.
     final gruppi = {
-      for (final g in ['pioggia', 'giorniDallaPioggia', 'andamento', 'pressione', 'vento', 'temperatura']) g: <String, List<int>>{},
+      for (final g in ['pioggia', 'giorniDallaPioggia', 'andamento', 'pressione', 'vento', 'temperatura'])
+        g: <String, List<num>>{},
     };
     void conta(String grandezza, String classe, Map<String, Object?> r) {
-      final t = gruppi[grandezza]!.putIfAbsent(classe, () => [0, 0, 0]);
+      final t = gruppi[grandezza]!.putIfAbsent(classe, () => <num>[0, 0, 0, 0.0]);
+      final voto = r['voto'] as String?;
       t[0] += 1;
       t[1] += r['cercate'] as int;
       t[2] += r['non_cercate'] as int;
+      t[3] += (r['cercate'] as int) * f.fattore(voto == null ? null : VotoPescata.values.byName(voto));
     }
 
     var senzaMeteo = 0;
@@ -347,7 +401,13 @@ class StatisticheService {
 
     MedieRaggruppate medie(String grandezza) => MedieRaggruppate([
           for (final MapEntry(key: classe, value: t) in gruppi[grandezza]!.entries)
-            MediaPerGruppo(chiave: classe, uscite: t[0], catture: t[1], cattureNonCercate: t[2]),
+            MediaPerGruppo(
+              chiave: classe,
+              uscite: t[0].toInt(),
+              catture: t[1].toInt(),
+              cattureNonCercate: t[2].toInt(),
+              cattureCorrette: f.attivi ? t[3].toDouble() : null,
+            ),
         ]);
     return StatisticheMeteo(
       giorniPioggia: giorniPioggia,
@@ -408,6 +468,7 @@ class _PescateFiltrate {
       if (filtro.finoA != null) 'p.data <= ?',
       if (filtro.ambiente != null) 's.ambiente = ?',
       if (filtro.categoria != null) 's.categoria_nome = ?',
+      if (filtro.voto != null) 'p.voto = ?',
       if (_conSpecie)
         '($_cercataUna OR EXISTS (SELECT 1 FROM RiepilogoSpecie r WHERE r.pescata_id = p.id '
             'AND r.specie_nome IN ($segnaposti) AND r.quantita > 0))',
@@ -423,6 +484,7 @@ class _PescateFiltrate {
         if (filtro.finoA != null) _data(filtro.finoA!),
         if (filtro.ambiente != null) filtro.ambiente,
         if (filtro.categoria != null) filtro.categoria,
+        if (filtro.voto != null) filtro.voto!.name,
         ...specie,
         ...specie,
       ];

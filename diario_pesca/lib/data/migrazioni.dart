@@ -42,6 +42,7 @@ const Map<int, Migrazione> migrazioni = {
   5: _versione5,
   6: _versione6,
   7: _versione7,
+  8: _versione8,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -256,6 +257,14 @@ Future<void> _versione7(DatabaseExecutor db) async {
     UNION
     SELECT pescata_id, specie_nome FROM RiepilogoSpecie WHERE quantita > 0
   ''');
+}
+
+/// Versione 8: il voto su come si è pescato (*male*, *normale*, *bene*),
+/// facoltativo. Le pescate già registrate restano senza voto: non si mettono
+/// a *normale*, perché una pescata senza voto non dà informazioni sulla
+/// forma del pescatore (vedi `FattoriVoto`).
+Future<void> _versione8(DatabaseExecutor db) async {
+  await db.execute("ALTER TABLE Pescata ADD COLUMN voto TEXT CHECK (voto IN ('male', 'normale', 'bene'))");
 }
 
 /// Ricostruisce la tabella [tabella] con la nuova definizione [creaTabella]

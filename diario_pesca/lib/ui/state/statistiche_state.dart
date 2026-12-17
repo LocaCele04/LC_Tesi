@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/enums.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
 import 'dipendenze.dart';
@@ -41,6 +42,10 @@ class FiltroStatisticheNotifier extends Notifier<FiltroStatistiche> {
   /// catture della specie.
   void scegliCaratteristiche(Set<int> ids) => state = state.copyWith(caratteristiche: Set.unmodifiable(ids));
 
+  /// Solo le pescate con [voto], o `null` per tutte.
+  void scegliVoto(VotoPescata? voto) =>
+      state = voto == null ? state.copyWith(senzaVoto: true) : state.copyWith(voto: voto);
+
   /// Solo [specie]: toccando una specie nella sezione Specie la pagina
   /// diventa la sua.
   void soloSpecie(String specie) => scegliSpecie({specie});
@@ -58,6 +63,8 @@ class DatiStatistiche {
     required this.perCategoria,
     required this.perSpot,
     required this.perFascia,
+    this.perVoto,
+    this.fattori = FattoriVoto.nessuno,
     this.annoPrima,
     this.confrontoParziale = false,
   });
@@ -79,6 +86,13 @@ class DatiStatistiche {
   final MedieRaggruppate perCategoria;
   final MedieRaggruppate perSpot;
   final MedieRaggruppate perFascia;
+
+  /// Medie per voto su come si è pescato (solo le pescate votate, senza
+  /// correzione), o `null` se non calcolate.
+  final MedieRaggruppate? perVoto;
+
+  /// Fattori del voto usati dalla stima delle classifiche.
+  final FattoriVoto fattori;
 }
 
 /// Anni con almeno una pescata, per il filtro. Si aggiorna con l'elenco
@@ -97,6 +111,7 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
   final servizio = ref.watch(statisticheServiceProvider);
   final oggi = ref.watch(orologioProvider)();
 
+  final fattori = await servizio.getFattoriVoto();
   RiepilogoGenerale? annoPrima;
   var parziale = false;
   final anno = filtro.anno;
@@ -117,9 +132,11 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
     confrontoParziale: parziale,
     specie: await servizio.getStatisticheSpecie(filtro),
     andamento: await servizio.getAndamentoMensile(filtro),
-    perCategoria: await servizio.getMediePer(Raggruppamento.categoria, filtro),
-    perSpot: await servizio.getMediePer(Raggruppamento.spot, filtro),
-    perFascia: await servizio.getMediePer(Raggruppamento.fasciaOraria, filtro),
+    perCategoria: await servizio.getMediePer(Raggruppamento.categoria, filtro, fattori: fattori),
+    perSpot: await servizio.getMediePer(Raggruppamento.spot, filtro, fattori: fattori),
+    perFascia: await servizio.getMediePer(Raggruppamento.fasciaOraria, filtro, fattori: fattori),
+    perVoto: await servizio.getMediePer(Raggruppamento.voto, filtro),
+    fattori: fattori,
   );
 });
 

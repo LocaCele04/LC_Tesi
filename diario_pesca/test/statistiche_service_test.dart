@@ -389,6 +389,59 @@ void main() {
       );
     });
 
+    test('voto: fattori sullo storico, stima corretta, dato reale invariato, filtro e classifica per voto', () async {
+      await preparaStorico();
+      // Senza voti nessuna correzione: le medie restano quelle di prima
+      expect((await statistiche.getFattoriVoto()).attivi, isFalse);
+      expect(
+        (await statistiche.getMediePer(Raggruppamento.spot, FiltroStatistiche.tuttoLoStorico)).gruppi.first,
+        const MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 4, catture: 7),
+      );
+
+      // A Ponte Ruga (trote, Valle A): 4 trote "bene", 3 "normale", cappotto "male"
+      Future<void> vota(int i, VotoPescata voto) =>
+          db.update('Pescata', {'voto': voto.name}, where: 'id = ?', whereArgs: [idPescate[i]]);
+      await vota(3, VotoPescata.bene);
+      await vota(0, VotoPescata.normale);
+      await vota(2, VotoPescata.male);
+
+      // Atteso di Ponte Ruga: 7 trote in 4 uscite = 1,75. Rapporti: bene 16/7,
+      // normale 12/7, male 0; con 10 giornate neutre: bene 86/77, normale
+      // 82/77, male 70/77. Fattori rispetto a normale: bene 41/43, male 41/35.
+      final fattori = await statistiche.getFattoriVoto();
+      expect(fattori.giornateVotate, 3);
+      expect(fattori.fattore(VotoPescata.normale), 1);
+      expect(fattori.fattore(VotoPescata.bene), closeTo(41 / 43, 1e-9));
+      expect(fattori.fattore(VotoPescata.male), closeTo(41 / 35, 1e-9));
+      expect(fattori.fattore(null), 1);
+
+      // La stima usa le catture corrette, la riga sotto resta quella vera;
+      // al Lago Nero nessun voto, quindi nessuna correzione
+      final perSpot = await statistiche.getMediePer(Raggruppamento.spot, FiltroStatistiche.tuttoLoStorico);
+      final ponteRuga = perSpot.gruppi.firstWhere((g) => g.chiave == 'Ponte Ruga');
+      expect((ponteRuga.uscite, ponteRuga.catture), (4, 7));
+      expect(ponteRuga.cattureCorrette, closeTo(3 + 4 * 41 / 43, 1e-9));
+      expect(perSpot.gruppi.firstWhere((g) => g.chiave == 'Lago Nero').cattureCorrette, closeTo(3, 1e-9));
+      expect(perSpot.mediaGenerale, closeTo((3 + 4 * 41 / 43 + 3) / 6, 1e-9));
+
+      // I fattori non cambiano con il filtro: con il solo 2026 resta 4 × 41/43
+      final solo2026 = await statistiche.getMediePer(Raggruppamento.spot, const FiltroStatistiche(anno: 2026));
+      expect(solo2026.gruppi.firstWhere((g) => g.chiave == 'Ponte Ruga').cattureCorrette, closeTo(4 * 41 / 43, 1e-9));
+
+      // Classifica per voto: solo le uscite votate, senza correzione
+      final perVoto = await statistiche.getMediePer(Raggruppamento.voto, FiltroStatistiche.tuttoLoStorico);
+      expect(
+        [for (final g in perVoto.gruppi) (g.chiave, g.uscite, g.catture, g.cattureCorrette)]..sort((a, b) => a.$1.compareTo(b.$1)),
+        [('bene', 1, 4, null), ('male', 1, 0, null), ('normale', 1, 3, null)],
+      );
+
+      // Filtro per voto
+      final bene = await statistiche.getMediePer(Raggruppamento.spot, const FiltroStatistiche(voto: VotoPescata.bene));
+      expect([for (final g in bene.gruppi) (g.chiave, g.uscite, g.catture)], [('Ponte Ruga', 1, 4)]);
+      expect(const FiltroStatistiche(voto: VotoPescata.bene).copyWith(senzaVoto: true), FiltroStatistiche.tuttoLoStorico);
+      expect(const FiltroStatistiche(voto: VotoPescata.bene).vuoto, isFalse);
+    });
+
     test('meteo: classi di pioggia, pressione, vento e temperatura; senza meteo si conta a parte', () async {
       await preparaStorico();
 
@@ -563,6 +616,78 @@ void main() {
         AndamentoMese(anno: 2026, mese: 4, giornate: 1, catture: 4),
         AndamentoMese(anno: 2026, mese: 7, giornate: 1, catture: 0),
       ]);
+    });
+  });
+
+  group('FattoriVoto - Calcolo', () {
+    GiornataPerFattori g(int catture, [VotoPescata? voto, String categoria = 'Valle', String specie = 'Trota']) =>
+        GiornataPerFattori(categoria: categoria, specieCercate: [specie], catture: catture, voto: voto);
+
+    test('senza voti nessuna correzione', () {
+      final f = FattoriVoto.calcola([g(3), g(5), g(0)]);
+      expect(f.attivi, isFalse);
+      expect(f.fattore(VotoPescata.bene), 1);
+      expect(FattoriVoto.calcola(const []).attivi, isFalse);
+    });
+
+    test('calcolo a mano: rapporti sull\'atteso, 10 giornate neutre, fattori rispetto a normale', () {
+      // 16 uscite comparabili con media 3: dieci senza voto da 3, due "bene" da 6,
+      // due "normale" da 3, due "male" a zero. Rapporti: bene (2 + 2 + 10) / 12,
+      // normale (1 + 1 + 10) / 12 = 1, male 10 / 12.
+      final f = FattoriVoto.calcola([
+        for (var i = 0; i < 10; i++) g(3),
+        g(6, VotoPescata.bene),
+        g(6, VotoPescata.bene),
+        g(3, VotoPescata.normale),
+        g(3, VotoPescata.normale),
+        g(0, VotoPescata.male),
+        g(0, VotoPescata.male),
+      ]);
+      expect(f.giornate, {VotoPescata.male: 2, VotoPescata.normale: 2, VotoPescata.bene: 2});
+      expect(f.fattore(VotoPescata.bene), closeTo(12 / 14, 1e-9));
+      expect(f.fattore(VotoPescata.normale), 1);
+      expect(f.fattore(VotoPescata.male), closeTo(12 / 10, 1e-9));
+    });
+
+    test('una sola giornata non basta a stravolgere i fattori', () {
+      // Una giornata "bene" con il quadruplo del solito: senza giornate neutre
+      // il fattore sarebbe 0,25
+      final f = FattoriVoto.calcola([for (var i = 0; i < 20; i++) g(3), g(12, VotoPescata.bene)]);
+      expect(f.fattore(VotoPescata.bene), greaterThan(0.7));
+      expect(f.fattore(VotoPescata.bene), lessThan(1));
+    });
+
+    test('ogni giornata si confronta con quelle comparabili: lucci e alborelle nello stesso lago', () {
+      // Lucci: di solito 1, "bene" con 2. Alborelle: di solito 100, "male" con 50.
+      // Confrontate con una media unica le scale si mescolerebbero; così
+      // "bene" riduce le catture e "male" le aumenta.
+      final giornate = [
+        for (var i = 0; i < 4; i++) g(1, VotoPescata.normale, 'Lago', 'Luccio'),
+        g(2, VotoPescata.bene, 'Lago', 'Luccio'),
+        for (var i = 0; i < 4; i++) g(100, VotoPescata.normale, 'Lago', 'Alborella'),
+        g(50, VotoPescata.male, 'Lago', 'Alborella'),
+      ];
+      final f = FattoriVoto.calcola(giornate);
+      expect(f.fattore(VotoPescata.bene), lessThan(1));
+      expect(f.fattore(VotoPescata.male), greaterThan(1));
+
+      // E la scala non conta: con dieci volte le catture i fattori sono gli stessi
+      final perDieci = FattoriVoto.calcola([
+        for (final x in giornate)
+          GiornataPerFattori(categoria: x.categoria, specieCercate: x.specieCercate, catture: x.catture * 10, voto: x.voto),
+      ]);
+      for (final v in VotoPescata.values) {
+        expect(perDieci.fattore(v), closeTo(f.fattore(v), 1e-9));
+      }
+    });
+
+    test('una giornata senza altre comparabili non dice niente sulla forma', () {
+      // L'unica uscita a lucci, "bene": rapporto 1 come la normale, fattore 1
+      final f = FattoriVoto.calcola([
+        for (var i = 0; i < 10; i++) g(100, VotoPescata.normale, 'Lago', 'Alborella'),
+        g(1, VotoPescata.bene, 'Lago', 'Luccio'),
+      ]);
+      expect(f.fattore(VotoPescata.bene), closeTo(1, 1e-9));
     });
   });
 }

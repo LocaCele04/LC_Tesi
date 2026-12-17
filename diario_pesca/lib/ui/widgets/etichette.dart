@@ -11,6 +11,16 @@ String etichettaFascia(FasciaOraria fascia) => switch (fascia) {
       FasciaOraria.notte => 'Notte',
     };
 
+String etichettaVoto(VotoPescata voto) => switch (voto) {
+      VotoPescata.male => 'Male',
+      VotoPescata.normale => 'Normale',
+      VotoPescata.bene => 'Bene',
+    };
+
+/// Spiegazione breve del voto, uguale nel modulo e nelle statistiche.
+const spiegazioneVoto = 'Non quanto hai preso, ma quanto ti sei avvicinato a quello che la giornata '
+    'permetteva senza errori (pesci persi, punti saltati, esca sbagliata). Facoltativo.';
+
 const _giorni = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
 
 /// Data nel formato "sabato 4/10/2026".

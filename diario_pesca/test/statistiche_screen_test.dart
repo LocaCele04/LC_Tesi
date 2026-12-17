@@ -1,5 +1,6 @@
 import 'package:diario_pesca/models/catalogo/caratteristica.dart';
 import 'package:diario_pesca/models/catalogo/specie.dart';
+import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/statistiche/risultati_statistiche.dart';
 import 'package:diario_pesca/models/territorio/ambiente.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
@@ -286,6 +287,52 @@ void main() {
       expect(find.text('Molta (da 70 mm)'), findsNothing);
       // I 30 giorni non si propongono più
       expect(find.text('30 giorni'), findsNothing);
+    });
+
+    testWidgets('come ho pescato: senza voti lo spiega; con i voti fattori, nota sulla stima e filtro', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nessuna uscita votata'), findsOneWidget);
+      expect(find.textContaining('tiene conto anche di come hai pescato'), findsNothing);
+
+      // Una nuova schermata con le uscite votate
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(
+        dati: DatiStatistiche(
+          riepilogo: _dati.riepilogo,
+          specie: _dati.specie,
+          andamento: _dati.andamento,
+          perCategoria: _dati.perCategoria,
+          perSpot: _dati.perSpot,
+          perFascia: _dati.perFascia,
+          perVoto: MedieRaggruppate(const [
+            MediaPerGruppo(chiave: 'male', uscite: 2, catture: 2),
+            MediaPerGruppo(chiave: 'bene', uscite: 4, catture: 20),
+          ]),
+          fattori: const FattoriVoto(
+            fattori: {VotoPescata.male: 1.25, VotoPescata.normale: 1, VotoPescata.bene: 0.8},
+            giornate: {VotoPescata.male: 2, VotoPescata.normale: 0, VotoPescata.bene: 4},
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nessuna uscita votata'), findsNothing);
+      // Dal migliore, con il fattore in uso
+      expect(
+        tester.getTopLeft(find.text('Bene (fattore ×0,8)')).dy,
+        lessThan(tester.getTopLeft(find.text('Male (fattore ×1,25)')).dy),
+      );
+      // La nota c'è sotto le classifiche e nel meteo
+      expect(find.textContaining('tiene conto anche di come hai pescato (su 6 uscite votate)'), findsNWidgets(2));
+
+      // Filtro per voto
+      await tester.tap(find.widgetWithText(FilterChip, 'Come ho pescato'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Bene'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Pescato bene'), findsOneWidget);
+      expect(find.text('Azzera'), findsOneWidget);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {

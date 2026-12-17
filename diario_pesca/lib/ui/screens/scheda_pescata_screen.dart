@@ -218,6 +218,10 @@ class _Contenuto extends ConsumerWidget {
           ],
         ),
         _Meteo(pescata: pescata),
+        if (pescata.voto != null) ...[
+          const _Titolo('Come hai pescato'),
+          Text(etichettaVoto(pescata.voto!)),
+        ],
         if (pescata.note != null) ...[
           const _Titolo('Note'),
           Text(pescata.note!),

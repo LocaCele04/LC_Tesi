@@ -491,7 +491,7 @@ void main() {
       );
     });
 
-    test('Pescata: temp_acqua fuori range o fasciaOraria non valida rifiutate', () async {
+    test('Pescata: temp_acqua fuori range, fasciaOraria o voto non validi rifiutati', () async {
       expect(
         () => db.insert('Pescata', {
           'data': '2026-11-12',
@@ -507,6 +507,13 @@ void main() {
         }),
         throwsA(isA<DatabaseException>()),
       );
+      // Il voto è facoltativo, ma solo male, normale o bene
+      expect(
+        () => db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera', 'voto': 'ottimo'}),
+        throwsA(isA<DatabaseException>()),
+      );
+      await db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera', 'voto': 'bene'});
+      await db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera'});
     });
 
     test('Condizioni: valori di base, unicità senza maiuscole, FK composta e un valore per condizione', () async {
