@@ -4,6 +4,8 @@ Nota di lavoro per la tesi (capitolo sulle statistiche, REQ-FUN-20). Raccoglie c
 
 > I dati dello storico sono personali: qui non compaiono numeri reali, solo la forma dei risultati e degli esempi.
 
+**Indice:** 1. Dati osservazionali · 2. Cosa misurano · 3. Come si usano · 4. Il voto su come si è pescato · 5. Lo sforzo di pesca: quanta parte del tratto si è battuta · 6. Come si calcola la stima, tutto insieme · 7. Altri limiti · 8. Possibili sviluppi
+
 ## 1. Dati osservazionali, non sperimentali
 
 Le pescate vengono da un diario, non da un esperimento: nessuno ha scelto a caso quando e dove pescare. Il pescatore decide **quando** uscire e **dove** andare guardando proprio le condizioni che poi le statistiche mettono in relazione con le catture (pioggia, livello dell'acqua, stagione).
@@ -150,7 +152,7 @@ Con il voto la stima acquista molto significato: non è più solo "media prudent
 * le prime pescate votate saranno tutte della stessa stagione, quindi all'inizio i fattori possono riflettere la stagione più che la forma (la media pesata attenua l'effetto);
 * la correzione **non risolve la scelta** di dove e quando uscire (sezione 1): riduce il rumore della forma, non gli errori sistematici.
 
-## 5. Lo sforzo di pesca
+## 5. Lo sforzo di pesca: quanta parte del tratto si è battuta
 
 ### 5.1 Il problema
 
@@ -192,7 +194,68 @@ Le pescate senza indicazione contano come un'uscita intera: come per il voto, di
 * La scala è **soggettiva** come il voto, ma meno: quanto tratto si è battuto si ricorda più facilmente di come si è pescato.
 * Le catture non crescono per forza in proporzione al tratto battuto (le pozze migliori si fanno per prime): il peso proporzionale è un'approssimazione.
 
-## 6. Altri limiti
+## 6. Come si calcola la stima, tutto insieme
+
+Le sezioni 4 e 5 spiegano le due correzioni separatamente; qui il calcolo completo della **stima** che si vede a destra di ogni voce delle classifiche (categorie, spot, fasce orarie, meteo), con un esempio. Il riepilogo, le specie e l'andamento mensile non hanno stima e mostrano solo dati reali.
+
+### 6.1 Gli ingredienti
+
+| Ingrediente | Da dove viene | Si calcola su |
+|---|---|---|
+| **Catture** di una pescata | le catture delle specie cercate (regola delle specie) | la pescata |
+| **Fattore del voto** | *bene*, *normale* (sempre 1), *male* (sezione 4.4); 1 senza voto | tutto lo storico, uguale per ogni filtro |
+| **Peso dello sforzo** | *poco* 1/4, *in parte* 1/2, *tutto* 1; 1 se non indicato (sezione 5.2) | la pescata |
+| **k = 2** | uscite "tipiche" aggiunte a ogni voce per prudenza | fisso |
+
+### 6.2 I passi
+
+1. Per ogni pescata nel filtro: **catture corrette** = catture × fattore del voto, e **uscita pesata** = peso dello sforzo.
+2. Per ogni voce (uno spot, una categoria, una classe di pioggia…): si sommano catture corrette e uscite pesate delle sue pescate.
+3. **Media generale** della classifica: somma di tutte le catture corrette diviso somma di tutte le uscite pesate, sulle stesse pescate della classifica.
+4. **Stima** della voce = (catture corrette + k × media generale) / (uscite pesate + k).
+5. Sotto ogni voce resta il **dato reale**: catture vere, uscite vere, media vera.
+
+In una formula: stima = (Σ catture × fattore + 2 × media generale) / (Σ pesi + 2).
+
+### 6.3 Un esempio (numeri di fantasia)
+
+Fattori del voto già calcolati sullo storico: *bene* 0,8, *normale* 1, *male* 1,25. Due spot:
+
+| Pescata | Spot | Catture | Voto | Sforzo | Catture corrette | Uscita pesata |
+|---|---|---|---|---|---|---|
+| A | Ponte Ruga | 4 | bene | tutto | 4 × 0,8 = 3,2 | 1 |
+| B | Ponte Ruga | 1 | male | poco | 1 × 1,25 = 1,25 | 0,25 |
+| C | Ponte Ruga | 0 | — | — | 0 | 1 |
+| D | Lago Nero | 2 | normale | tutto | 2 | 1 |
+| E | Lago Nero | 3 | — | in parte | 3 | 0,5 |
+
+* **Ponte Ruga**: 4,45 catture corrette in 2,25 uscite pesate; dato reale 5 catture in 3 uscite (media 1,7).
+* **Lago Nero**: 5 catture corrette in 1,5 uscite pesate; dato reale 5 catture in 2 uscite (media 2,5).
+* **Media generale**: (4,45 + 5) / (2,25 + 1,5) = 9,45 / 3,75 = **2,52**.
+* **Stima di Ponte Ruga**: (4,45 + 2 × 2,52) / (2,25 + 2) = 9,49 / 4,25 = **2,2**.
+* **Stima di Lago Nero**: (5 + 2 × 2,52) / (1,5 + 2) = 10,04 / 3,5 = **2,9**.
+
+Come cambia la stima aggiungendo una correzione alla volta:
+
+| | Media generale | Ponte Ruga | Lago Nero |
+|---|---|---|---|
+| Solo media pesata (k = 2) | 2,00 | 1,80 | 2,25 |
+| + voto | 1,89 | 1,65 | 2,20 |
+| + sforzo | 2,67 | 2,43 | 2,95 |
+| Voto e sforzo | 2,52 | 2,23 | 2,87 |
+
+Si legge così:
+
+* **il voto** abbassa un po' Ponte Ruga: le 4 trote della pescata A sono arrivate pescando bene, quindi contano 3,2. La pescata B, pescata male, sale da 1 a 1,25, ma pesa meno perché ha meno catture;
+* **lo sforzo** alza entrambi gli spot: la pescata B (poche pozze) e la E (metà tratto) non contano più come uscite intere, quindi non abbassano la media come se il tratto fosse stato battuto tutto;
+* **k = 2** tiene tutte le stime vicine alla media generale: con così poche uscite nessuno dei due spot può allontanarsene molto. Con molte uscite la stima si avvicina alle catture corrette per uscita pesata dello spot;
+* la riga sotto resta sempre quella vera (Ponte Ruga: 5 catture in 3 uscite, media 1,7).
+
+### 6.4 Cosa succede con lo storico di oggi
+
+Le pescate già registrate non hanno voto né sforzo: fattore 1 e peso 1. Finché sono la maggioranza, la stima è quasi quella di prima (solo media pesata) e cambia man mano che si indicano voto e sforzo nelle nuove pescate. Con nessuna pescata votata o con sforzo indicato, la stima è esattamente quella di prima.
+
+## 7. Altri limiti
 
 * **Fattori sovrapposti**: la stagione si sovrappone al meteo (i periodi senza pioggia cadono spesso in piena estate); anno, specie e categoria aiutano a separarli, ma con filtri stretti i dati si riducono.
 * **Pochi dati**: con pochi casi una media è instabile; la media pesata (k = 2) attenua i casi estremi ma non crea informazione che non c'è.
@@ -200,7 +263,7 @@ Le pescate senza indicazione contano come un'uscita intera: come per il voto, di
 * **Finestre lunghe**: oltre due settimane quasi sempre piove qualcosa, quindi la pioggia cumulata si propone solo su 3, 7 e 14 giorni e il lungo periodo è coperto dai giorni dall'ultima pioggia.
 * **Caratteristiche sommate**: con più caratteristiche scelte una cattura che le ha tutte conta più volte (spiegato nell'app).
 
-## 7. Possibili sviluppi
+## 8. Possibili sviluppi
 
 * Una vista *dopo la pioggia, quale categoria rende meglio* (categorie incrociate con i giorni dall'ultima pioggia), o la stessa domanda posta all'assistente IA.
 * Registrare la durata della pescata (ora di inizio e di fine) per calcolare la CPUE vera e propria, in catture per ora.
