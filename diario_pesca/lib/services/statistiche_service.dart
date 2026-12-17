@@ -5,6 +5,7 @@ import '../models/pescate/riepilogo_specie.dart';
 import '../models/statistiche/filtro_statistiche.dart';
 import '../models/statistiche/risultati_statistiche.dart';
 import '../repositories/meteo_repository.dart';
+import 'vento.dart';
 
 /// Statistiche e riepiloghi calcolati sullo storico: medie, conteggi,
 /// confronti tra anni, progresso degli obiettivi.
@@ -245,6 +246,98 @@ class StatisticheService {
           cattureNonCercate: r['non_cercate'] as int,
         ),
     ]);
+  }
+
+  /// Catture secondo il meteo delle pescate nel [filtro] (vedi
+  /// [StatisticheMeteo]): pioggia dei [giorniPioggia] giorni prima, andamento
+  /// e livello della pressione, vento e temperatura dell'aria nelle ore della
+  /// fascia oraria. L'unità è la pescata, come per gli spot, e vale la stessa
+  /// regola delle specie; le pescate senza meteo scaricato sono solo contate.
+  ///
+  /// Le ore della fascia dipendono da alba e tramonto (vedi
+  /// `periodoDellaFascia`), quindi le classi si calcolano qui e non in SQL.
+  Future<StatisticheMeteo> getStatisticheMeteo(FiltroStatistiche filtro, {int giorniPioggia = 7}) async {
+    if (giorniPioggia < 1 || giorniPioggia > MeteoRepository.giorniPrecedenti) {
+      throw ArgumentError.value(giorniPioggia, 'giorniPioggia', 'deve essere tra 1 e ${MeteoRepository.giorniPrecedenti}');
+    }
+    final db = await _dbHelper.database;
+    final base = _PescateFiltrate(filtro);
+    final righe = await db.rawQuery('''
+      ${base.conCatturePerPescata}
+      SELECT c.id, c.data, c.cercate, c.non_cercate, p.fasciaOraria
+      FROM catture_per_pescata c
+      INNER JOIN Pescata p ON p.id = c.id
+      WHERE c.cercata = 1
+    ''', base.argomentiConCatture);
+
+    final gruppi = {
+      for (final g in ['pioggia', 'andamento', 'pressione', 'vento', 'temperatura']) g: <String, List<int>>{},
+    };
+    void conta(String grandezza, String classe, Map<String, Object?> r) {
+      final t = gruppi[grandezza]!.putIfAbsent(classe, () => [0, 0, 0]);
+      t[0] += 1;
+      t[1] += r['cercate'] as int;
+      t[2] += r['non_cercate'] as int;
+    }
+
+    var senzaMeteo = 0;
+    var conMeteo = 0;
+    for (final r in righe) {
+      final meteo = await _meteo.getMeteoPescata(r['id'] as int);
+      final cella = meteo.cella;
+      if (meteo.stato != StatoMeteo.scaricato || cella == null) {
+        senzaMeteo++;
+        continue;
+      }
+      conMeteo++;
+      final giorno = DateTime.parse(r['data'] as String);
+
+      // Pioggia dei giorni prima (il giorno della pescata escluso).
+      final dal = DateTime(giorno.year, giorno.month, giorno.day - giorniPioggia);
+      final piogge = [
+        for (final g in meteo.giorni)
+          if (g.pioggiaMm != null && !g.data.isBefore(dal) && g.data.isBefore(giorno)) g.pioggiaMm!,
+      ];
+      if (piogge.isNotEmpty) {
+        conta('pioggia', StatisticheMeteo.classePioggia(piogge.reduce((a, b) => a + b), giorniPioggia), r);
+      }
+
+      // Pressione, vento e temperatura nelle ore della fascia oraria.
+      final fascia = FasciaOraria.values.byName(r['fasciaOraria'] as String);
+      final periodo = periodoDellaFascia(fascia, giorno, cella.latitudine, cella.longitudine);
+      final pressione = pressioneNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
+      if (pressione != null) {
+        conta('pressione', StatisticheMeteo.classePressione(pressione.valore), r);
+        if (pressione.variazione != null) {
+          conta('andamento', StatisticheMeteo.classeAndamento(pressione.variazione!, soglia: sogliaPressioneStabile), r);
+        }
+      }
+      final vento = ventoNelPeriodo(meteo.ore, periodo.inizio, periodo.fine);
+      if (vento != null) conta('vento', StatisticheMeteo.classeVento(vento.velocita), r);
+      final temperature = [
+        for (final o in meteo.ore)
+          if (o.temperatura != null && !o.dataOra.isBefore(periodo.inizio) && o.dataOra.isBefore(periodo.fine))
+            o.temperatura!,
+      ];
+      if (temperature.isNotEmpty) {
+        conta('temperatura', StatisticheMeteo.classeTemperatura(temperature.reduce((a, b) => a + b) / temperature.length), r);
+      }
+    }
+
+    MedieRaggruppate medie(String grandezza) => MedieRaggruppate([
+          for (final MapEntry(key: classe, value: t) in gruppi[grandezza]!.entries)
+            MediaPerGruppo(chiave: classe, uscite: t[0], catture: t[1], cattureNonCercate: t[2]),
+        ]);
+    return StatisticheMeteo(
+      giorniPioggia: giorniPioggia,
+      pioggia: medie('pioggia'),
+      andamentoPressione: medie('andamento'),
+      pressione: medie('pressione'),
+      vento: medie('vento'),
+      temperatura: medie('temperatura'),
+      usciteConMeteo: conMeteo,
+      usciteSenzaMeteo: senzaMeteo,
+    );
   }
 }
 

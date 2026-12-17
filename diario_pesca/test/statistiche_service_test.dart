@@ -389,6 +389,107 @@ void main() {
       );
     });
 
+    test('meteo: classi di pioggia, pressione, vento e temperatura; senza meteo si conta a parte', () async {
+      await preparaStorico();
+
+      // Meteo di fantasia per tre pescate a Ponte Ruga, ognuna con la sua
+      // cella: pioggia uguale per i 30 giorni prima, e ore del giorno prima
+      // e del giorno della pescata (in UTC) con valori costanti.
+      var cella = 0;
+      Future<void> meteo(
+        int pescataId,
+        DateTime data, {
+        required double pioggiaAlGiorno,
+        required double pressionePrima,
+        required double pressione,
+        required double vento,
+        required double temperatura,
+      }) async {
+        cella++;
+        final id = await db.insert('CellaMeteo', {'latitudine': 44.26, 'longitudine': 8.14 + cella / 100, 'elevazione': 100});
+        String giorno(DateTime d) =>
+            '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        await db.insert('PescataMeteo', {
+          'pescata_id': pescataId,
+          'cella_id': id,
+          'data': giorno(data),
+          'latitudine': 44.26,
+          'longitudine': 8.14,
+        });
+        for (var i = 1; i <= 30; i++) {
+          await db.insert('MeteoGiornaliero', {
+            'cella_id': id,
+            'data': giorno(DateTime(data.year, data.month, data.day - i)),
+            'pioggia_mm': pioggiaAlGiorno,
+          });
+        }
+        for (var i = -1; i <= 0; i++) {
+          final d = DateTime.utc(data.year, data.month, data.day + i);
+          for (var h = 0; h < 24; h++) {
+            await db.insert('MeteoOrario', {
+              'cella_id': id,
+              'data_ora': '${giorno(d)}T${h.toString().padLeft(2, '0')}:00',
+              'pressione': i < 0 ? pressionePrima : pressione,
+              'vento': vento,
+              'temperatura': temperatura,
+            });
+          }
+        }
+      }
+
+      // 2025-05-10, 3 trote: asciutto, pressione normale e stabile, calmo, 12 °C
+      await meteo(idPescate[0], DateTime(2025, 5, 10),
+          pioggiaAlGiorno: 0, pressionePrima: 1015, pressione: 1015, vento: 5, temperatura: 12);
+      // 2025-06-01, cappotto: 3 mm al giorno, pressione bassa in calo, vento forte, 22 °C
+      await meteo(idPescate[2], DateTime(2025, 6, 1),
+          pioggiaAlGiorno: 3, pressionePrima: 1012, pressione: 1005, vento: 30, temperatura: 22);
+      // 2026-04-20, 4 trote: 10 mm al giorno, pressione alta in aumento, vento moderato, 3 °C
+      await meteo(idPescate[3], DateTime(2026, 4, 20),
+          pioggiaAlGiorno: 10, pressionePrima: 1020, pressione: 1025, vento: 15, temperatura: 3);
+
+      List<(String, int, int)> classi(MedieRaggruppate m) =>
+          [for (final g in m.gruppi) (g.chiave, g.uscite, g.catture)]..sort((a, b) => a.$1.compareTo(b.$1));
+
+      final m = await statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico);
+      expect(m.giorniPioggia, 7);
+      expect(m.usciteConMeteo, 3);
+      expect(m.usciteSenzaMeteo, 3);
+      expect(classi(m.pioggia), [('media', 1, 0), ('molta', 1, 4), ('nessuna', 1, 3)]);
+      expect(classi(m.andamentoPressione), [('aumento', 1, 4), ('calo', 1, 0), ('stabile', 1, 3)]);
+      expect(classi(m.pressione), [('alta', 1, 4), ('bassa', 1, 0), ('normale', 1, 3)]);
+      expect(classi(m.vento), [('calmo', 1, 3), ('forte', 1, 0), ('moderato', 1, 4)]);
+      expect(classi(m.temperatura), [('t0', 1, 4), ('t2', 1, 3), ('t4', 1, 0)]);
+
+      // La pioggia si misura sui giorni scelti: 3 mm al giorno sono "media"
+      // su 7 giorni (21 mm) come su 30 (90 mm)
+      final trenta = await statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico, giorniPioggia: 30);
+      expect(classi(trenta.pioggia), [('media', 1, 0), ('molta', 1, 4), ('nessuna', 1, 3)]);
+
+      // Con la specie contano solo le uscite in cui la si cercava: niente
+      // lago, e le tre uscite senza meteo diventano una sola
+      final trote = await statistiche.getStatisticheMeteo(const FiltroStatistiche(specie: {'Trota'}));
+      expect(trote.usciteConMeteo, 3);
+      expect(trote.usciteSenzaMeteo, 1);
+    });
+
+    test('classi del meteo: soglie per giorno di pioggia, pressione, vento, temperatura', () {
+      // 45 mm sono "molta" in 3 giorni, "tanta" in 7, "media" in 14, "poca" in 30
+      expect(StatisticheMeteo.classePioggia(45, 3), 'molta');
+      expect(StatisticheMeteo.classePioggia(45, 7), 'tanta');
+      expect(StatisticheMeteo.classePioggia(45, 14), 'media');
+      expect(StatisticheMeteo.classePioggia(45, 30), 'poca');
+      expect(StatisticheMeteo.classePioggia(0, 7), 'nessuna');
+      // La soglia appartiene alla classe sopra
+      expect(StatisticheMeteo.classePressione(1010), 'normale');
+      expect(StatisticheMeteo.classePressione(1020), 'alta');
+      expect(StatisticheMeteo.classeAndamento(-3), 'calo');
+      expect(StatisticheMeteo.classeAndamento(2.9), 'stabile');
+      expect(StatisticheMeteo.classeVento(25), 'forte');
+      expect(StatisticheMeteo.classeTemperatura(4.9), 't0');
+      expect(StatisticheMeteo.classeTemperatura(25), 't5');
+      expect(() => statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico, giorniPioggia: 31), throwsArgumentError);
+    });
+
     test('una pescata senza spot conta nello storico ma non nei filtri sul luogo', () async {
       await preparaStorico();
       await db.update('Pescata', {'spot_nome': null}, where: 'id = ?', whereArgs: [idPescate[4]]);

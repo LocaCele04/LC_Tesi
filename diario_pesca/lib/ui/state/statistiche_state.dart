@@ -122,3 +122,27 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
     perFascia: await servizio.getMediePer(Raggruppamento.fasciaOraria, filtro),
   );
 });
+
+/// Giorni prima della pescata su cui si somma la pioggia nelle statistiche
+/// sul meteo (3, 7, 14 o 30). Resta finché l'app è aperta.
+final giorniPioggiaProvider = NotifierProvider<GiorniPioggiaNotifier, int>(GiorniPioggiaNotifier.new);
+
+class GiorniPioggiaNotifier extends Notifier<int> {
+  /// Le scelte proposte.
+  static const scelte = [3, 7, 14, 30];
+
+  @override
+  int build() => 7;
+
+  void scegli(int giorni) => state = giorni;
+}
+
+/// Statistiche sul meteo per il filtro e i giorni di pioggia scelti. A parte
+/// da [datiStatisticheProvider] perché legge il meteo pescata per pescata:
+/// cambiando i giorni di pioggia non si ricalcola il resto.
+final meteoStatisticheProvider = FutureProvider.autoDispose<StatisticheMeteo>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  final filtro = ref.watch(filtroStatisticheProvider);
+  final giorni = ref.watch(giorniPioggiaProvider);
+  return ref.watch(statisticheServiceProvider).getStatisticheMeteo(filtro, giorniPioggia: giorni);
+});

@@ -74,6 +74,8 @@ class StatisticheScreen extends ConsumerWidget {
                   inOrdine: [for (final f in FasciaOraria.values) f.name],
                   etichetta: (nome) => etichettaFascia(FasciaOraria.values.byName(nome)),
                 ),
+                const _Titolo('Meteo'),
+                const _SezioneMeteo(),
               ],
             );
           }),
@@ -844,4 +846,102 @@ List<String> _nomiCaratteristiche(WidgetRef ref, FiltroStatistiche filtro) {
     for (final c in caratteristiche)
       if (filtro.caratteristiche.contains(c.id)) c.nome,
   ];
+}
+
+// ---------------------------------------------------------------------------
+// Meteo
+// ---------------------------------------------------------------------------
+
+/// Catture secondo il meteo: pioggia dei giorni prima (3, 7, 14 o 30, a
+/// scelta), andamento e livello della pressione, vento e temperatura
+/// dell'aria nella fascia oraria. Stesse classifiche e stessa stima degli
+/// spot; le classi restano nel loro ordine naturale.
+class _SezioneMeteo extends ConsumerWidget {
+  const _SezioneMeteo();
+
+  static String _mm(double v) => formattaNumero(v, decimali: v < 10 ? 1 : 0);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final giorni = ref.watch(giorniPioggiaProvider);
+    final testo = Theme.of(context).textTheme;
+    return sezioneAsincrona<StatisticheMeteo>(ref.watch(meteoStatisticheProvider), (m) {
+      if (m.usciteConMeteo == 0) {
+        return Text(
+          m.usciteSenzaMeteo == 0
+              ? 'Nessuna uscita con questi filtri.'
+              : 'Nessuna delle ${m.usciteSenzaMeteo} uscite ha il meteo scaricato.',
+        );
+      }
+      // Soglie della pioggia in mm per i giorni scelti.
+      final s = [for (final x in StatisticheMeteo.soglieMmAlGiorno) x * giorni];
+      final pioggia = {
+        'nessuna': 'Nessuna (sotto ${_mm(s[0])} mm)',
+        'poca': 'Poca (${_mm(s[0])}–${_mm(s[1])} mm)',
+        'media': 'Media (${_mm(s[1])}–${_mm(s[2])} mm)',
+        'tanta': 'Tanta (${_mm(s[2])}–${_mm(s[3])} mm)',
+        'molta': 'Molta (da ${_mm(s[3])} mm)',
+      };
+      const andamento = {'calo': 'In calo', 'stabile': 'Stabile', 'aumento': 'In aumento'};
+      const pressione = {
+        'bassa': 'Bassa (sotto 1010 hPa)',
+        'normale': 'Normale (1010–1020 hPa)',
+        'alta': 'Alta (da 1020 hPa)',
+      };
+      const vento = {
+        'calmo': 'Calmo (sotto 10 km/h)',
+        'moderato': 'Moderato (10–25 km/h)',
+        'forte': 'Forte (da 25 km/h)',
+      };
+      const temperatura = {
+        't0': 'Sotto 5 °C',
+        't1': '5–10 °C',
+        't2': '10–15 °C',
+        't3': '15–20 °C',
+        't4': '20–25 °C',
+        't5': 'Da 25 °C',
+      };
+
+      Widget sotto(String titolo) => Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 4),
+            child: Text(titolo, style: testo.titleSmall),
+          );
+      Widget classifica(MedieRaggruppate medie, Map<String, String> etichette) => _Classifica(
+            medie,
+            inOrdine: etichette.keys.toList(),
+            etichetta: (k) => etichette[k] ?? k,
+          );
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Su ${m.usciteConMeteo} ${m.usciteConMeteo == 1 ? 'uscita' : 'uscite'} con il meteo scaricato'
+            '${m.usciteSenzaMeteo == 0 ? '' : ' (${m.usciteSenzaMeteo} senza meteo non contano)'}. '
+            'Pressione, vento e temperatura sono quelli delle ore della fascia oraria.',
+            style: testo.bodySmall,
+          ),
+          sotto('Pioggia nei giorni prima'),
+          SegmentedButton<int>(
+            segments: [
+              for (final g in GiorniPioggiaNotifier.scelte) ButtonSegment(value: g, label: Text('$g giorni')),
+            ],
+            selected: {giorni},
+            showSelectedIcon: false,
+            onSelectionChanged: (scelta) => ref.read(giorniPioggiaProvider.notifier).scegli(scelta.first),
+          ),
+          const SizedBox(height: 8),
+          classifica(m.pioggia, pioggia),
+          sotto('Andamento della pressione nelle 24 ore'),
+          classifica(m.andamentoPressione, andamento),
+          sotto('Pressione'),
+          classifica(m.pressione, pressione),
+          sotto('Vento'),
+          classifica(m.vento, vento),
+          sotto('Temperatura dell\'aria'),
+          classifica(m.temperatura, temperatura),
+        ],
+      );
+    });
+  }
 }

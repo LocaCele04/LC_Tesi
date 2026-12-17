@@ -252,3 +252,80 @@ class MedieRaggruppate {
       return perUscite != 0 ? perUscite : a.chiave.compareTo(b.chiave);
     });
 }
+
+/// Catture secondo il meteo delle pescate: per ogni grandezza (pioggia dei
+/// giorni prima, andamento e livello della pressione, vento, temperatura
+/// dell'aria) le uscite divise in classi, con la stessa media pesata e la
+/// stessa regola delle specie di [MedieRaggruppate]. Le chiavi dei gruppi
+/// sono le classi qui sotto ([classiPioggia] ecc.).
+///
+/// Contano solo le pescate con il meteo scaricato; le altre sono in
+/// [usciteSenzaMeteo].
+class StatisticheMeteo {
+  /// Giorni prima della pescata su cui si somma la pioggia.
+  final int giorniPioggia;
+
+  final MedieRaggruppate pioggia;
+  final MedieRaggruppate andamentoPressione;
+  final MedieRaggruppate pressione;
+  final MedieRaggruppate vento;
+  final MedieRaggruppate temperatura;
+
+  /// Uscite del filtro con il meteo scaricato.
+  final int usciteConMeteo;
+
+  /// Uscite del filtro senza meteo scaricato (escluse da tutte le classi).
+  final int usciteSenzaMeteo;
+
+  StatisticheMeteo({
+    required this.giorniPioggia,
+    required this.pioggia,
+    required this.andamentoPressione,
+    required this.pressione,
+    required this.vento,
+    required this.temperatura,
+    required this.usciteConMeteo,
+    required this.usciteSenzaMeteo,
+  });
+
+  // --- Classi -------------------------------------------------------------
+
+  /// Classi della pioggia, dalla più asciutta.
+  static const classiPioggia = ['nessuna', 'poca', 'media', 'tanta', 'molta'];
+
+  /// Soglie tra le classi della pioggia in **mm al giorno**: moltiplicate
+  /// per i giorni, così 60 mm in 3 giorni sono "molta" e in 30 giorni "poca".
+  static const soglieMmAlGiorno = [0.3, 2.0, 5.0, 10.0];
+
+  /// Classe della pioggia di [mm] caduti in [giorni] giorni.
+  static String classePioggia(double mm, int giorni) => classiPioggia[_indice(mm / giorni, soglieMmAlGiorno)];
+
+  static const classiAndamento = ['calo', 'stabile', 'aumento'];
+
+  /// Classe dell'andamento della pressione dalla [variazione] in 24 ore
+  /// (hPa), con la stessa soglia della scheda della pescata.
+  static String classeAndamento(double variazione, {double soglia = 3}) =>
+      variazione <= -soglia ? 'calo' : (variazione >= soglia ? 'aumento' : 'stabile');
+
+  static const classiPressione = ['bassa', 'normale', 'alta'];
+  static const sogliePressione = [1010.0, 1020.0];
+  static String classePressione(double hPa) => classiPressione[_indice(hPa, sogliePressione)];
+
+  static const classiVento = ['calmo', 'moderato', 'forte'];
+  static const soglieVento = [10.0, 25.0];
+  static String classeVento(double kmh) => classiVento[_indice(kmh, soglieVento)];
+
+  static const classiTemperatura = ['t0', 't1', 't2', 't3', 't4', 't5'];
+  static const soglieTemperatura = [5.0, 10.0, 15.0, 20.0, 25.0];
+  static String classeTemperatura(double gradi) => classiTemperatura[_indice(gradi, soglieTemperatura)];
+
+  /// Posizione di [valore] tra [soglie] crescenti: 0 sotto la prima, poi
+  /// una classe per soglia superata (la soglia appartiene alla classe sopra).
+  static int _indice(double valore, List<double> soglie) {
+    var i = 0;
+    while (i < soglie.length && valore >= soglie[i]) {
+      i++;
+    }
+    return i;
+  }
+}

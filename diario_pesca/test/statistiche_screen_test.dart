@@ -63,6 +63,21 @@ final _dati = DatiStatistiche(
 Widget _app({DatiStatistiche? dati}) => ProviderScope(
       overrides: [
         datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
+        meteoStatisticheProvider.overrideWith(
+          (ref) async => StatisticheMeteo(
+            giorniPioggia: ref.watch(giorniPioggiaProvider),
+            pioggia: MedieRaggruppate(const [
+              MediaPerGruppo(chiave: 'molta', uscite: 1, catture: 4),
+              MediaPerGruppo(chiave: 'nessuna', uscite: 2, catture: 3),
+            ]),
+            andamentoPressione: MedieRaggruppate(const [MediaPerGruppo(chiave: 'calo', uscite: 3, catture: 7)]),
+            pressione: MedieRaggruppate(const [MediaPerGruppo(chiave: 'bassa', uscite: 3, catture: 7)]),
+            vento: MedieRaggruppate(const [MediaPerGruppo(chiave: 'calmo', uscite: 3, catture: 7)]),
+            temperatura: MedieRaggruppate(const [MediaPerGruppo(chiave: 't2', uscite: 3, catture: 7)]),
+            usciteConMeteo: 3,
+            usciteSenzaMeteo: 2,
+          ),
+        ),
         anniConPescateProvider.overrideWith((ref) async => const [2026, 2025]),
         ambientiProvider.overrideWith((ref) async => const [Ambiente(nome: 'Torrente'), Ambiente(nome: 'Lago')]),
         categorieProvider.overrideWith(_CategorieFinte.new),
@@ -81,7 +96,7 @@ Widget _app({DatiStatistiche? dati}) => ProviderScope(
 
 /// Schermo alto: tutta la pagina è costruita, grafico compreso.
 Future<void> _schermoAlto(WidgetTester tester) async {
-  await tester.binding.setSurfaceSize(const Size(800, 5000));
+  await tester.binding.setSurfaceSize(const Size(800, 8000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
 }
 
@@ -236,6 +251,29 @@ void main() {
       await tester.tap(find.text('6 catture in 3 uscite (media 2)'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilterChip, 'Valle'), findsOneWidget);
+    });
+
+    testWidgets('meteo: classi nel loro ordine, soglie della pioggia secondo i giorni scelti', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Su 3 uscite con il meteo scaricato (2 senza meteo non contano)'), findsOneWidget);
+      // Pioggia: "Nessuna" prima di "Molta" anche se Molta ha la stima più alta
+      expect(
+        tester.getTopLeft(find.text('Nessuna (sotto 2,1 mm)')).dy,
+        lessThan(tester.getTopLeft(find.text('Molta (da 70 mm)')).dy),
+      );
+      expect(find.text('In calo'), findsOneWidget);
+      expect(find.text('Bassa (sotto 1010 hPa)'), findsOneWidget);
+      expect(find.text('Calmo (sotto 10 km/h)'), findsOneWidget);
+      expect(find.text('10–15 °C'), findsOneWidget);
+
+      // Con 3 giorni le soglie della pioggia si riducono
+      await tester.tap(find.text('3 giorni'));
+      await tester.pumpAndSettle();
+      expect(find.text('Molta (da 30 mm)'), findsOneWidget);
+      expect(find.text('Molta (da 70 mm)'), findsNothing);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {
