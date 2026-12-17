@@ -734,7 +734,7 @@ void main() {
       expect(await db.query('Pescata_SpecieCercata'), isEmpty);
     });
 
-    test('il voto su come si è pescato si salva, si cambia e si toglie', () async {
+    test('voto e sforzo si salvano, si cambiano e si tolgono', () async {
       await inserisciSpotDiProva('Ponte Ruga');
       await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
       final salvata = await pescateRepo.salvaPescata(Pescata(
@@ -743,12 +743,15 @@ void main() {
         spotNome: 'Ponte Ruga',
         specieCercate: const ['Trota'],
         voto: VotoPescata.bene,
+        sforzo: SforzoPescata.poco,
       ));
       expect((await pescateRepo.getPescataCompleta(salvata.id!))!.voto, VotoPescata.bene);
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.sforzo, SforzoPescata.poco);
       expect((await pescateRepo.getPescate()).single.voto, VotoPescata.bene);
 
-      await pescateRepo.salvaPescata(salvata.copyWith(voto: VotoPescata.male));
+      await pescateRepo.salvaPescata(salvata.copyWith(voto: VotoPescata.male, sforzo: SforzoPescata.tutto));
       expect((await pescateRepo.getPescataCompleta(salvata.id!))!.voto, VotoPescata.male);
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.sforzo, SforzoPescata.tutto);
 
       // Senza voto resta vuoto, non "normale"
       final senza = await pescateRepo.salvaPescata(Pescata(
@@ -760,6 +763,7 @@ void main() {
       ));
       expect((await pescateRepo.getPescataCompleta(senza.id!))!.voto, isNull);
       expect((await db.query('Pescata')).single['voto'], isNull);
+      expect((await db.query('Pescata')).single['sforzo'], isNull);
     });
 
     test('ricavaSpecieCercateMancanti: le specie prese nello spot, solo per chi non ne ha', () async {

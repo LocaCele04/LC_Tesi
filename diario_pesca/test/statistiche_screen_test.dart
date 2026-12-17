@@ -335,6 +335,29 @@ void main() {
       expect(find.text('Azzera'), findsOneWidget);
     });
 
+    testWidgets('sforzo: se qualche uscita conta meno, la nota sotto le classifiche lo dice', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('contano meno nella stima'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(
+        dati: DatiStatistiche(
+          riepilogo: _dati.riepilogo,
+          specie: _dati.specie,
+          andamento: _dati.andamento,
+          perCategoria: _dati.perCategoria,
+          perSpot: MedieRaggruppate(const [MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 3, catture: 6, uscitePesate: 2)]),
+          perFascia: _dati.perFascia,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('contano meno nella stima'), findsOneWidget);
+      // Il dato reale resta quello delle uscite vere
+      expect(find.text('6 catture in 3 uscite (media 2)'), findsWidgets);
+    });
+
     testWidgets('senza pescate lo dice', (tester) async {
       await tester.pumpWidget(_app(
         dati: DatiStatistiche(

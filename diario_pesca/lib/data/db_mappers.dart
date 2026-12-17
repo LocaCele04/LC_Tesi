@@ -290,6 +290,10 @@ class DbMappers {
         final String v => VotoPescata.values.byName(v),
         _ => null,
       },
+      sforzo: switch (map['sforzo']) {
+        final String s => SforzoPescata.values.byName(s),
+        _ => null,
+      },
       esche: esche,
       foto: foto,
       cattureMemorabili: cattureMemorabili,
@@ -307,6 +311,7 @@ class DbMappers {
         'note': p.note,
         'spot_nome': p.spotNome,
         'voto': p.voto?.name,
+        'sforzo': p.sforzo?.name,
       };
 
   // --- STATISTICHE ---

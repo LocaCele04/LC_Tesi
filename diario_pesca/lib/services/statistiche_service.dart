@@ -238,14 +238,20 @@ class StatisticheService {
              SUM(c.cercate) AS catture,
              SUM(c.non_cercate) AS non_cercate,
              SUM(c.cercate * CASE p.voto WHEN 'male' THEN ? WHEN 'normale' THEN ? WHEN 'bene' THEN ? ELSE 1.0 END)
-               AS corrette
+               AS corrette,
+             SUM(c.cercata * CASE p.sforzo WHEN 'poco' THEN ? WHEN 'parte' THEN ? WHEN 'tutto' THEN ? ELSE 1.0 END)
+               AS uscite_pesate
       FROM catture_per_pescata c
       INNER JOIN Pescata p ON p.id = c.id
       LEFT JOIN Spot s ON s.nome = p.spot_nome
       WHERE $chiave IS NOT NULL
       GROUP BY $chiave
       HAVING SUM(c.cercata) > 0
-    ''', [...base.argomentiConCatture, for (final v in VotoPescata.values) f.fattore(v)]);
+    ''', [
+      ...base.argomentiConCatture,
+      for (final v in VotoPescata.values) f.fattore(v),
+      for (final s in SforzoPescata.values) s.peso,
+    ]);
     return MedieRaggruppate([
       for (final r in righe)
         MediaPerGruppo(
@@ -254,9 +260,13 @@ class StatisticheService {
           catture: r['catture'] as int,
           cattureNonCercate: r['non_cercate'] as int,
           cattureCorrette: f.attivi ? (r['corrette'] as num).toDouble() : null,
+          uscitePesate: _sePesate((r['uscite_pesate'] as num).toDouble(), r['uscite'] as int),
         ),
     ]);
   }
+
+  /// Le uscite pesate per lo sforzo, o `null` se sono tutte intere.
+  static double? _sePesate(double pesate, int uscite) => (pesate - uscite).abs() < 1e-9 ? null : pesate;
 
   /// Fattori del voto su come si è pescato, calcolati su **tutto lo
   /// storico** (vedi [FattoriVoto.calcola]): per ogni pescata la categoria
@@ -264,7 +274,7 @@ class StatisticheService {
   Future<FattoriVoto> getFattoriVoto() async {
     final db = await _dbHelper.database;
     final righe = await db.rawQuery('''
-      SELECT p.id, p.voto, s.categoria_nome AS categoria,
+      SELECT p.id, p.voto, p.sforzo, s.categoria_nome AS categoria,
              (SELECT group_concat(c.specie_nome, char(1)) FROM Pescata_SpecieCercata c WHERE c.pescata_id = p.id)
                AS specie,
              COALESCE((
@@ -285,6 +295,10 @@ class StatisticheService {
           voto: switch (r['voto']) {
             final String v => VotoPescata.values.byName(v),
             _ => null,
+          },
+          peso: switch (r['sforzo']) {
+            final String s => SforzoPescata.values.byName(s).peso,
+            _ => 1,
           },
         ),
     ]);
@@ -314,25 +328,28 @@ class StatisticheService {
     final base = _PescateFiltrate(filtro);
     final righe = await db.rawQuery('''
       ${base.conCatturePerPescata}
-      SELECT c.id, c.data, c.cercate, c.non_cercate, p.fasciaOraria, p.voto
+      SELECT c.id, c.data, c.cercate, c.non_cercate, p.fasciaOraria, p.voto, p.sforzo
       FROM catture_per_pescata c
       INNER JOIN Pescata p ON p.id = c.id
       WHERE c.cercata = 1
     ''', base.argomentiConCatture);
     final f = fattori ?? await getFattoriVoto();
 
-    // Per classe: uscite, catture, catture non cercate, catture corrette.
+    // Per classe: uscite, catture, catture non cercate, catture corrette,
+    // uscite pesate per lo sforzo.
     final gruppi = {
       for (final g in ['pioggia', 'giorniDallaPioggia', 'andamento', 'pressione', 'vento', 'temperatura'])
         g: <String, List<num>>{},
     };
     void conta(String grandezza, String classe, Map<String, Object?> r) {
-      final t = gruppi[grandezza]!.putIfAbsent(classe, () => <num>[0, 0, 0, 0.0]);
+      final t = gruppi[grandezza]!.putIfAbsent(classe, () => <num>[0, 0, 0, 0.0, 0.0]);
       final voto = r['voto'] as String?;
+      final sforzo = r['sforzo'] as String?;
       t[0] += 1;
       t[1] += r['cercate'] as int;
       t[2] += r['non_cercate'] as int;
       t[3] += (r['cercate'] as int) * f.fattore(voto == null ? null : VotoPescata.values.byName(voto));
+      t[4] += sforzo == null ? 1 : SforzoPescata.values.byName(sforzo).peso;
     }
 
     var senzaMeteo = 0;
@@ -407,6 +424,7 @@ class StatisticheService {
               catture: t[1].toInt(),
               cattureNonCercate: t[2].toInt(),
               cattureCorrette: f.attivi ? t[3].toDouble() : null,
+              uscitePesate: _sePesate(t[4].toDouble(), t[0].toInt()),
             ),
         ]);
     return StatisticheMeteo(

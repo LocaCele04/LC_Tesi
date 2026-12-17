@@ -442,6 +442,28 @@ void main() {
       expect(const FiltroStatistiche(voto: VotoPescata.bene).vuoto, isFalse);
     });
 
+    test('sforzo: le pescate brevi contano meno come uscite nella stima, il dato reale resta', () async {
+      await preparaStorico();
+      // Il cappotto del 2025-06-01 a Ponte Ruga: poche pozze
+      await db.update('Pescata', {'sforzo': 'poco'}, where: 'id = ?', whereArgs: [idPescate[2]]);
+      await db.update('Pescata', {'sforzo': 'tutto'}, where: 'id = ?', whereArgs: [idPescate[0]]);
+      final perSpot = await statistiche.getMediePer(Raggruppamento.spot, FiltroStatistiche.tuttoLoStorico);
+      final ponteRuga = perSpot.gruppi.firstWhere((g) => g.chiave == 'Ponte Ruga');
+      expect((ponteRuga.uscite, ponteRuga.catture), (4, 7));
+      expect(ponteRuga.uscitePesate, closeTo(3 + 1 / 4, 1e-9));
+      // Al Lago Nero tutte intere: nessun peso
+      expect(perSpot.gruppi.firstWhere((g) => g.chiave == 'Lago Nero').uscitePesate, isNull);
+      // Media generale e stima sulle uscite pesate: 10 catture in 5,25 uscite
+      expect(perSpot.mediaGenerale, closeTo(10 / (5 + 1 / 4), 1e-9));
+      expect(
+        ponteRuga.mediaPesata(perSpot.mediaGenerale),
+        closeTo((7 + 2 * perSpot.mediaGenerale) / (3 + 1 / 4 + 2), 1e-9),
+      );
+      // Anche le classifiche sul meteo pesano le uscite (senza meteo qui non ce ne sono)
+      final meteo = await statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico);
+      expect(meteo.usciteConMeteo, 0);
+    });
+
     test('meteo: classi di pioggia, pressione, vento e temperatura; senza meteo si conta a parte', () async {
       await preparaStorico();
 
@@ -679,6 +701,29 @@ void main() {
       for (final v in VotoPescata.values) {
         expect(perDieci.fattore(v), closeTo(f.fattore(v), 1e-9));
       }
+    });
+
+    test('lo sforzo: una giornata "bene" in poche pozze si confronta con quello che quelle pozze permettevano', () {
+      // Dieci giornate intere da 3 trote; una "bene" in cui si è pescato poco il
+      // tratto, con 2 trote: per un quarto di tratto è tanto. Senza lo sforzo
+      // sembrerebbe una giornata scarsa e il fattore di "bene" salirebbe sopra 1.
+      final giornate = [for (var i = 0; i < 10; i++) g(3)];
+      final conSforzo = FattoriVoto.calcola([
+        ...giornate,
+        GiornataPerFattori(
+          categoria: 'Valle',
+          specieCercate: const ['Trota'],
+          catture: 2,
+          voto: VotoPescata.bene,
+          peso: SforzoPescata.poco.peso,
+        ),
+      ]);
+      final senzaSforzo = FattoriVoto.calcola([...giornate, g(2, VotoPescata.bene)]);
+      // A mano: 32 trote in 10 + 1/4 uscite; atteso per un quarto di tratto 32 / 41;
+      // rapporto 2 / (32 / 41) = 2,5625; fattore 11 / (2,5625 + 10)
+      expect(conSforzo.fattore(VotoPescata.bene), closeTo(11 / (2 * 41 / 32 + 10), 1e-9));
+      expect(conSforzo.fattore(VotoPescata.bene), lessThan(1));
+      expect(senzaSforzo.fattore(VotoPescata.bene), greaterThan(1));
     });
 
     test('una giornata senza altre comparabili non dice niente sulla forma', () {

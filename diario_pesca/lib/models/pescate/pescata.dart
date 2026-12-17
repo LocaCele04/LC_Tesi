@@ -17,7 +17,9 @@ import 'riepilogo_specie.dart';
 /// è presa, così un cappotto conta solo per le specie cercate.
 ///
 /// [voto] dice come si è pescato (facoltativo): serve alle statistiche per
-/// correggere la stima secondo la forma del pescatore.
+/// correggere la stima secondo la forma del pescatore. [sforzo] dice quanto
+/// si è pescato il tratto (facoltativo): una pescata breve conta meno come
+/// uscita nella stima.
 class Pescata {
   final int? id;
   final DateTime data;
@@ -26,6 +28,7 @@ class Pescata {
   final String? note;
   final String? spotNome;
   final VotoPescata? voto;
+  final SforzoPescata? sforzo;
   final List<ValoreCondizione> valoriCondizioni;
   final List<Esca> esche;
   final List<Foto> foto;
@@ -41,6 +44,7 @@ class Pescata {
     this.note,
     this.spotNome,
     this.voto,
+    this.sforzo,
     this.valoriCondizioni = const [],
     this.esche = const [],
     this.foto = const [],
@@ -70,6 +74,7 @@ class Pescata {
     String? note,
     String? spotNome,
     VotoPescata? voto,
+    SforzoPescata? sforzo,
     List<ValoreCondizione>? valoriCondizioni,
     List<Esca>? esche,
     List<Foto>? foto,
@@ -85,6 +90,7 @@ class Pescata {
       note: note ?? this.note,
       spotNome: spotNome ?? this.spotNome,
       voto: voto ?? this.voto,
+      sforzo: sforzo ?? this.sforzo,
       valoriCondizioni: valoriCondizioni ?? this.valoriCondizioni,
       esche: esche ?? this.esche,
       foto: foto ?? this.foto,
@@ -109,6 +115,7 @@ class Pescata {
         other.note == note &&
         other.spotNome == spotNome &&
         other.voto == voto &&
+        other.sforzo == sforzo &&
         listeUguali(other.valoriCondizioni, valoriCondizioni) &&
         listeUguali(other.esche, esche) &&
         listeUguali(other.foto, foto) &&
@@ -126,6 +133,7 @@ class Pescata {
         note,
         spotNome,
         voto,
+        sforzo,
         Object.hashAll(valoriCondizioni),
         Object.hashAll(esche),
         Object.hashAll(foto),

@@ -53,7 +53,7 @@ class StatisticheScreen extends ConsumerWidget {
                 const _Titolo('Andamento nel tempo'),
                 _Andamento(d.andamento, oggi: ref.watch(orologioProvider)()),
                 const _Titolo('Categorie'),
-                _NotaStima(d.fattori),
+                _NotaStima(d.fattori, sforzo: _conSforzo([d.perCategoria, d.perSpot, d.perFascia])),
                 _Classifica(
                   d.perCategoria,
                   // Toccando una categoria il filtro passa a quella.
@@ -752,9 +752,12 @@ class _AndamentoState extends State<_Andamento> {
 // ---------------------------------------------------------------------------
 
 class _NotaStima extends StatelessWidget {
-  const _NotaStima(this.fattori);
+  const _NotaStima(this.fattori, {required this.sforzo});
 
   final FattoriVoto fattori;
+
+  /// `true` se qualche uscita conta meno per lo sforzo.
+  final bool sforzo;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -763,13 +766,21 @@ class _NotaStima extends StatelessWidget {
           'Qui ogni spot battuto è un\'uscita. La stima è la media di catture per uscita corretta per '
           'il numero di uscite: con un\'uscita sola si avvicina alla tua media generale, così un colpo '
           'di fortuna o un cappotto non bastano a mandare uno spot in cima o in fondo. Sotto c\'è il '
-          'dato reale.${fattori.attivi ? ' ${_notaVoto(fattori)}' : ''}',
+          'dato reale.${fattori.attivi ? ' ${_notaVoto(fattori)}' : ''}${sforzo ? ' $_notaSforzo' : ''}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       );
 }
 
 /// Riga che dice che la stima è corretta per come si è pescato.
+/// `true` se in qualche classifica delle [medie] un'uscita conta meno per
+/// lo sforzo.
+bool _conSforzo(List<MedieRaggruppate> medie) => medie.any((m) => m.gruppi.any((g) => g.uscitePesate != null));
+
+/// Riga che dice che le pescate brevi contano meno nella stima.
+const _notaSforzo = 'Le uscite in cui hai pescato poco o in parte il tratto contano meno nella stima '
+    '(un quarto o la metà).';
+
 String _notaVoto(FattoriVoto fattori) => 'La stima tiene conto anche di come hai pescato '
     '(su ${fattori.giornateVotate} ${fattori.giornateVotate == 1 ? 'uscita votata' : 'uscite votate'}).';
 
@@ -1000,7 +1011,8 @@ class _SezioneMeteo extends ConsumerWidget {
             'Su ${m.usciteConMeteo} ${m.usciteConMeteo == 1 ? 'uscita' : 'uscite'} con il meteo scaricato'
             '${m.usciteSenzaMeteo == 0 ? '' : ' (${m.usciteSenzaMeteo} senza meteo non contano)'}. '
             'Pressione, vento e temperatura sono quelli delle ore della fascia oraria.'
-            '${fattori.attivi ? ' ${_notaVoto(fattori)}' : ''}',
+            '${fattori.attivi ? ' ${_notaVoto(fattori)}' : ''}'
+            '${_conSforzo([m.pioggia, m.andamentoPressione]) ? ' $_notaSforzo' : ''}',
             style: testo.bodySmall,
           ),
           sotto('Pioggia nei giorni prima'),

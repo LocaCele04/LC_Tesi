@@ -288,6 +288,20 @@ void main() {
       await db.close();
     });
 
+    test('la versione 9 aggiunge lo sforzo e lascia senza sforzo le pescate già registrate', () async {
+      await creaDaFotografia(percorso, 8);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba', 'voto': 'bene'});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      final riga = (await db.query('Pescata')).single;
+      expect((riga['voto'], riga['sforzo']), ('bene', null));
+      await db.update('Pescata', {'sforzo': 'parte'}, where: 'id = 1');
+      expect(() => db.update('Pescata', {'sforzo': 'metà'}, where: 'id = 1'), throwsA(isA<DatabaseException>()));
+      await db.close();
+    });
+
     test('le versioni dei passaggi vanno da 2 alla versione attuale, senza buchi', () {
       expect(
         migrazioni.keys.toList()..sort(),

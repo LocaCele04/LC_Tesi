@@ -218,6 +218,10 @@ class _Contenuto extends ConsumerWidget {
           ],
         ),
         _Meteo(pescata: pescata),
+        if (pescata.sforzo != null) ...[
+          const _Titolo('Quanto hai pescato il tratto'),
+          Text(etichettaSforzo(pescata.sforzo!)),
+        ],
         if (pescata.voto != null) ...[
           const _Titolo('Come hai pescato'),
           Text(etichettaVoto(pescata.voto!)),

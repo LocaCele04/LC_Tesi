@@ -17,9 +17,19 @@ String etichettaVoto(VotoPescata voto) => switch (voto) {
       VotoPescata.bene => 'Bene',
     };
 
+String etichettaSforzo(SforzoPescata sforzo) => switch (sforzo) {
+      SforzoPescata.poco => 'Poco',
+      SforzoPescata.parte => 'In parte',
+      SforzoPescata.tutto => 'Tutto',
+    };
+
+/// Spiegazione breve dello sforzo, uguale nel modulo e nelle statistiche.
+const spiegazioneSforzo = 'Quanta parte del tratto hai battuto, o quanto tempo ci hai passato: una pescata '
+    'breve conta meno nelle statistiche. Facoltativo.';
+
 /// Spiegazione breve del voto, uguale nel modulo e nelle statistiche.
 const spiegazioneVoto = 'Non quanto hai preso, ma quanto ti sei avvicinato a quello che la giornata '
-    'permetteva senza errori (pesci persi, punti saltati, esca sbagliata). Facoltativo.';
+    'permetteva senza errori (pesci persi, punti saltati): corregge la stima nelle statistiche. Facoltativo.';
 
 const _giorni = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
 
