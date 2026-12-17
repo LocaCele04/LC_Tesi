@@ -58,7 +58,6 @@ class DatiStatistiche {
     required this.perCategoria,
     required this.perSpot,
     required this.perFascia,
-    this.perVoto,
     this.fattori = FattoriVoto.nessuno,
     this.annoPrima,
     this.confrontoParziale = false,
@@ -81,10 +80,6 @@ class DatiStatistiche {
   final MedieRaggruppate perCategoria;
   final MedieRaggruppate perSpot;
   final MedieRaggruppate perFascia;
-
-  /// Medie per voto su come si è pescato (solo le pescate votate, senza
-  /// correzione), o `null` se non calcolate.
-  final MedieRaggruppate? perVoto;
 
   /// Fattori del voto usati dalla stima delle classifiche.
   final FattoriVoto fattori;
@@ -130,7 +125,6 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
     perCategoria: await servizio.getMediePer(Raggruppamento.categoria, filtro, fattori: fattori),
     perSpot: await servizio.getMediePer(Raggruppamento.spot, filtro, fattori: fattori),
     perFascia: await servizio.getMediePer(Raggruppamento.fasciaOraria, filtro, fattori: fattori),
-    perVoto: await servizio.getMediePer(Raggruppamento.voto, filtro),
     fattori: fattori,
   );
 });

@@ -165,8 +165,7 @@ class AndamentoMese {
 }
 
 /// Per cosa si raggruppano le uscite nelle medie di [MedieRaggruppate].
-/// [voto] è il voto su come si è pescato (solo le pescate votate).
-enum Raggruppamento { spot, categoria, fasciaOraria, voto }
+enum Raggruppamento { spot, categoria, fasciaOraria }
 
 /// Uscite e catture di un gruppo (uno spot, una categoria, una fascia
 /// oraria) nel filtro scelto.

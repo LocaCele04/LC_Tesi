@@ -122,7 +122,7 @@ Questa suite verifica `StatisticheService`, il servizio di sola lettura per le s
   * una pescata il cui spot è stato eliminato conti nello storico ma non nei filtri sul luogo;
   * le statistiche per specie diano catture, giornate con almeno una cattura e caratteristiche, dalla specie più catturata, senza le specie mai prese nel filtro;
   * l'andamento mensile dia giornate e catture per ogni mese di ogni anno con almeno una giornata, anche filtrato per specie e anno.
-  * con il **voto** su come si è pescato: senza voti nessuna correzione; votando tre pescate i fattori, calcolati sullo storico, siano quelli del calcolo a mano (*bene* 41/43, *normale* 1, *male* 41/35); la stima usi le catture corrette mentre catture e uscite restano quelle vere, le pescate senza voto non si correggano, la media generale sia sulle catture corrette e i fattori non cambino con il filtro (anno); la classifica per voto contenga solo le pescate votate, senza correzione.
+  * con il **voto** su come si è pescato: senza voti nessuna correzione; votando tre pescate i fattori, calcolati sullo storico, siano quelli del calcolo a mano (*bene* 41/43, *normale* 1, *male* 41/35); la stima usi le catture corrette mentre catture e uscite restano quelle vere, le pescate senza voto non si correggano, la media generale sia sulle catture corrette e i fattori non cambino con il filtro (anno).
   * con lo **sforzo**: una pescata *poco* conta come un quarto di uscita nella stima e nella media generale (Ponte Ruga 3 + 1/4 uscite pesate), mentre uscite e catture restano quelle vere e uno spot con tutte le uscite intere non ha pesi;
 * **Calcolo dei fattori del voto** (`FattoriVoto.calcola`, senza database):
   * senza voti nessuna correzione;
@@ -321,6 +321,6 @@ Questa suite verifica la schermata `StatisticheScreen` senza database (risultati
 * scegliendo l'anno in corso dal pannello del periodo compare il confronto con l'anno prima fino allo stesso giorno, con le variazioni e la media dell'anno prima;
 * categorie, spot e fasce orarie mostrano la stima e sotto il dato reale (con le catture prese mentre si cercava altro); gli spot sono i primi 10, gli altri con *Mostra tutti*; le fasce sono nell'ordine della giornata; toccando una categoria il filtro passa a quella;
 * la sezione Meteo dice su quante uscite con meteo si basa, mostra le classi nel loro ordine naturale con le loro soglie, scegliendo 3 giorni le soglie della pioggia si riducono, i 30 giorni non sono proposti e i giorni dall'ultima pioggia compaiono nel loro ordine con la soglia scritta;
-* senza uscite votate la sezione *Come ho pescato* lo spiega e la stima non lo dice; con le uscite votate la classifica mostra i voti dal migliore con il loro fattore, la riga sulla stima corretta compare sotto le classifiche e nel meteo, e non c'è un chip per filtrare per voto;
-* se qualche uscita conta meno per lo sforzo la nota sotto le classifiche lo dice, mentre la riga di ogni classe resta con le uscite vere;
+* la spiegazione delle classifiche dice sempre che la stima tiene conto di quanto si è pescato il tratto (un quarto, metà) e di come si è pescato; senza uscite votate non mostra fattori, con le uscite votate la riga con il numero di uscite votate e i fattori di *bene* e *male* compare una volta sola, nella spiegazione *Come leggere le classifiche* che sta sopra le categorie, e non ci sono né una classifica né un filtro per voto;
+* con uscite che contano meno per lo sforzo la riga di ogni voce resta con le uscite vere;
 * senza pescate la schermata lo dice.

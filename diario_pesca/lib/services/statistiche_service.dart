@@ -218,8 +218,7 @@ class StatisticheService {
   /// cercava una delle specie scelte.
   ///
   /// La stima usa le catture corrette con i [fattori] del voto (calcolati
-  /// qui se non indicati); per [Raggruppamento.voto] no, perché la
-  /// correzione renderebbe uguali i voti che si vogliono confrontare.
+  /// qui se non indicati) e le uscite pesate per lo sforzo.
   Future<MedieRaggruppate> getMediePer(Raggruppamento per, FiltroStatistiche filtro, {FattoriVoto? fattori}) async {
     final db = await _dbHelper.database;
     final base = _PescateFiltrate(filtro);
@@ -227,10 +226,8 @@ class StatisticheService {
       Raggruppamento.spot => 'p.spot_nome',
       Raggruppamento.categoria => 's.categoria_nome',
       Raggruppamento.fasciaOraria => 'p.fasciaOraria',
-      Raggruppamento.voto => 'p.voto',
     };
-    final corregge = per != Raggruppamento.voto;
-    final f = corregge ? (fattori ?? await getFattoriVoto()) : FattoriVoto.nessuno;
+    final f = fattori ?? await getFattoriVoto();
     final righe = await db.rawQuery('''
       ${base.conCatturePerPescata}
       SELECT $chiave AS chiave,

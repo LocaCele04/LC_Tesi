@@ -111,15 +111,14 @@ Il fattore è dominato dalle coppie con più giornate votate, cioè dove il pesc
 | Rapporti e fattori (passi 2–4) | **escluse**: contano solo le giornate votate davvero; contarle come *normale* schiaccerebbe per sempre i fattori verso 1 |
 | Applicazione (passo 5) | **fattore 1**, cioè trattate *come* normali: di una giornata di cui non si sa com'è andata, la scelta più onesta è non correggerla |
 
-Il principio è: **una pescata senza voto non dà informazioni sulla forma, quindi non la corregge**. Finché le pescate senza voto sono la maggioranza, la correzione si nota poco nelle stime: è mancanza di informazione, non distorsione. Lasciare il voto vuoto permette anche di votare in seguito qualche pescata vecchia ricordata bene, che da quel momento conta, e tiene la classifica *Come ho pescato* libera da finti *normale*.
+Il principio è: **una pescata senza voto non dà informazioni sulla forma, quindi non la corregge**. Finché le pescate senza voto sono la maggioranza, la correzione si nota poco nelle stime: è mancanza di informazione, non distorsione. Lasciare il voto vuoto permette anche di votare in seguito qualche pescata vecchia ricordata bene, che da quel momento conta, e non mescola finti *normale* con i voti veri.
 
 La media pesata verso un valore di riferimento si usa così più volte con lo stesso significato: con pochi dati, fidarsi del riferimento; con molti, dei dati.
 
 ### 4.5 Dove si vede
 
 * **Solo nella stima.** La stima, che decide l'ordine delle classifiche, è calcolata sulle catture equivalenti; la riga sotto mostra sempre i **dati reali** (catture, uscite, media). Una grande differenza tra stima e media reale è essa stessa un'informazione: in quella classe si è pescato particolarmente bene o male.
-* **Nella classifica "Come ho pescato"**, che mostra la media per voto e quindi i fattori in uso: dice quanto conta la forma del pescatore rispetto alle condizioni.
-* Una riga sotto le classifiche indica su quante uscite votate si basa la correzione.
+* **Nella spiegazione delle classifiche** (*Come leggere le classifiche*, sopra le categorie), una riga dice su quante uscite votate si basa la correzione e quali fattori usa (es. "le catture contano ×0,8 se hai pescato bene e ×1,25 se hai pescato male"): è l'unico posto in cui si vedono, e dicono quanto conta la forma del pescatore rispetto alle condizioni. Non c'è una classifica per voto né un filtro per voto: la correzione è già in tutte le stime, e un filtro lascerebbe fuori tutto lo storico senza voto.
 
 ### 4.6 Fattori fissi o calcolati, e su quali pescate
 
@@ -182,7 +181,7 @@ Nelle statistiche lo sforzo dà a ogni pescata un **peso come uscita**:
 
 * **Stima delle classifiche**: le catture si dividono per le **uscite pesate**. Esempio (numeri di fantasia): 7 catture in 4 uscite, una delle quali *poco* → 3 + 1/4 uscite pesate. La media generale usata dalla stima si calcola allo stesso modo.
 * **Fattori del voto**: l'atteso di una pescata si moltiplica per il suo peso. Esempio: dieci giornate intere da 3 trote e una giornata *bene* in cui si è pescato poco il tratto, con 2 trote. Senza lo sforzo il rapporto sarebbe circa 0,69 (giornata scarsa) e il fattore di *bene* salirebbe sopra 1, come se pescando bene si prendesse meno; con lo sforzo l'atteso è circa 0,8 trote e il rapporto circa 2,6, coerente con *bene*.
-* **Dato reale**: la riga sotto ogni classe resta con le uscite vere; quando qualche uscita conta meno, una riga sotto le classifiche lo dice.
+* **Dato reale**: la riga sotto ogni classe resta con le uscite vere. La spiegazione delle classifiche dice sempre, come parte della definizione della stima, che un'uscita pescata poco conta un quarto e una pescata in parte la metà.
 
 Le pescate senza indicazione contano come un'uscita intera: come per il voto, di una pescata di cui non si sa niente la scelta più onesta è non correggerla, e le statistiche di oggi non cambiano.
 

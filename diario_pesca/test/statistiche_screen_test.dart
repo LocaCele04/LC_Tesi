@@ -289,12 +289,20 @@ void main() {
       expect(find.text('30 giorni'), findsNothing);
     });
 
-    testWidgets('come ho pescato: senza voti lo spiega; con i voti fattori e nota sulla stima', (tester) async {
+    testWidgets('stima: la spiegazione dice sempre di sforzo e voto; con i voti anche i fattori', (tester) async {
       await _schermoAlto(tester);
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
-      expect(find.textContaining('Nessuna uscita votata'), findsOneWidget);
-      expect(find.textContaining('tiene conto anche di come hai pescato'), findsNothing);
+      // Sforzo e voto fanno parte della definizione della stima, sempre
+      expect(
+        find.textContaining(
+          'La stima tiene conto anche di quanto hai pescato il tratto (un\'uscita in cui l\'hai pescato poco '
+          'conta un quarto, in parte la metà) e di come hai pescato, se l\'hai indicato.',
+        ),
+        findsOneWidget,
+      );
+      // Senza voti nessun fattore
+      expect(find.textContaining('uscite votate'), findsNothing);
 
       // Una nuova schermata con le uscite votate
       await tester.pumpWidget(const SizedBox());
@@ -306,10 +314,6 @@ void main() {
           perCategoria: _dati.perCategoria,
           perSpot: _dati.perSpot,
           perFascia: _dati.perFascia,
-          perVoto: MedieRaggruppate(const [
-            MediaPerGruppo(chiave: 'male', uscite: 2, catture: 2),
-            MediaPerGruppo(chiave: 'bene', uscite: 4, catture: 20),
-          ]),
           fattori: const FattoriVoto(
             fattori: {VotoPescata.male: 1.25, VotoPescata.normale: 1, VotoPescata.bene: 0.8},
             giornate: {VotoPescata.male: 2, VotoPescata.normale: 0, VotoPescata.bene: 4},
@@ -317,25 +321,21 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Nessuna uscita votata'), findsNothing);
-      // Dal migliore, con il fattore in uso
+      // La nota è una sola, nella spiegazione delle classifiche, che sta sopra le categorie
       expect(
-        tester.getTopLeft(find.text('Bene (fattore ×0,8)')).dy,
-        lessThan(tester.getTopLeft(find.text('Male (fattore ×1,25)')).dy),
+        find.textContaining('Su 6 uscite votate le catture contano ×0,8 se hai pescato bene e ×1,25 se hai pescato male.'),
+        findsOneWidget,
       );
-      // La nota c'è sotto le classifiche e nel meteo
-      expect(find.textContaining('tiene conto anche di come hai pescato (su 6 uscite votate)'), findsNWidgets(2));
-      // Non c'è un filtro per voto: "Come ho pescato" è solo la classifica
-      expect(find.widgetWithText(FilterChip, 'Come ho pescato'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Come leggere le classifiche')).dy,
+        lessThan(tester.getTopLeft(find.text('Categorie')).dy),
+      );
+      // Niente classifica né filtro per voto
+      expect(find.text('Come ho pescato'), findsNothing);
     });
 
-    testWidgets('sforzo: se qualche uscita conta meno, la nota sotto le classifiche lo dice', (tester) async {
+    testWidgets('sforzo: con uscite che contano meno la riga di ogni voce resta con le uscite vere', (tester) async {
       await _schermoAlto(tester);
-      await tester.pumpWidget(_app());
-      await tester.pumpAndSettle();
-      expect(find.textContaining('contano meno nella stima'), findsNothing);
-
-      await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(_app(
         dati: DatiStatistiche(
           riepilogo: _dati.riepilogo,
@@ -347,7 +347,6 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.textContaining('contano meno nella stima'), findsOneWidget);
       // Il dato reale resta quello delle uscite vere
       expect(find.text('6 catture in 3 uscite (media 2)'), findsWidgets);
     });
