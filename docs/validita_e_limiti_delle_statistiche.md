@@ -75,19 +75,33 @@ Il voto non cambia quanto una pescata *conta* nella media (un peso), ma **quanto
 
 ### 4.4 Il calcolo
 
-Media generale di tutte le uscite: 3 catture. Uscite votate: *bene* 20 uscite e 100 catture, *normale* 20 e 60, *male* 20 e 30.
+Il problema difficile è **calcolare i fattori**; una volta calcolati, nelle statistiche basta moltiplicare le catture di ogni pescata per il fattore del suo voto.
 
-1. **Media di ogni voto, pesata verso la media generale** (la stessa formula della stima, con k = 10 uscite "tipiche"):
-   * bene: (100 + 10 × 3) / (20 + 10) = 4,33
-   * normale: (60 + 30) / 30 = 3
-   * male: (30 + 30) / 30 = 2
-2. **Fattore** = media generale / media del voto: bene 0,69, normale 1, male 1,5.
-3. **Catture equivalenti** = catture × fattore: 6 pesci pescando bene valgono 4,1; pescando male 9; senza voto restano 6 (fattore 1).
-4. **Stima delle classifiche** (spot, categorie, fasce, meteo): la stessa media pesata di sempre (k = 2), calcolata sulle catture equivalenti.
+**Il voto si misura rispetto alle giornate comparabili.** Una giornata "bene" non ha la stessa scala ovunque: in fiume può essere un pesce, in torrente venti; nello stesso lago un luccio è una buona giornata, cento alborelle possono essere una giornata scarsa. Confrontare le catture con la media generale mescolerebbe queste scale: se per caso i voti *bene* cadessero soprattutto in fiume, la loro media sarebbe bassa e l'app concluderebbe che pescando bene si prende *meno*. Per questo ogni pescata votata si confronta con quello che ci si aspetta **nello stesso tipo di posto e con lo stesso obiettivo**.
 
-**Perché k = 10.** Con una sola giornata *bene* da 12 pesci, la media semplice darebbe un fattore 3 / 12 = 0,25: ogni futura giornata *bene* ridotta a un quarto per colpa di un solo giorno. Con k = 10 la media diventa (12 + 30) / 11 = 3,8 e il fattore 0,79. All'inizio i fattori restano vicini a 1 e quasi non correggono; man mano che i voti aumentano le uscite "tipiche" pesano sempre meno e i fattori si avvicinano a quelli reali. Così la correzione è attiva da subito, senza soglie né interruttori. Il k è più alto di quello delle classifiche (2) perché un fattore sbagliato sposta **tutte** le pescate con quel voto, non una sola classe.
+1. **Atteso di una pescata**: la media delle pescate con la stessa **categoria e le stesse specie cercate** (es. lago + luccio). Le combinazioni possono avere poche pescate, quindi si usa la media pesata a cascata: con pochi dati l'atteso si avvicina alla media della **specie** in tutte le categorie, e se anche la specie ha pochi dati alla **media generale**. La categoria, e non lo spot, è un compromesso: lo spot sarebbe più preciso ma molti spot hanno poche uscite.
+2. **Rapporto di ogni giornata** = catture / atteso (1 luccio contro 0,8 attesi → 1,25; 100 alborelle contro 120 → 0,83; 13 trote contro 10 → 1,30). Si calcola giornata per giornata, così **ogni giornata conta una volta** qualunque sia la scala: sommando prima catture e attesi, una giornata ad alborelle peserebbe quanto cento a lucci solo perché ha numeri grandi.
+3. **Rapporto di un voto**: media dei rapporti delle sue giornate, con l'aggiunta di **k = 10 giornate neutre** (rapporto 1). È equivalente a una media dei rapporti delle coppie specie + categoria **pesata con il numero di giornate votate** di ogni coppia.
+4. **Fattore** = 1 / rapporto del voto.
+5. **Catture equivalenti** = catture × fattore; le pescate senza voto hanno fattore 1.
+6. **Stima delle classifiche**: la solita media pesata (k = 2) sulle catture equivalenti.
 
-Si usa la media pesata due volte con lo stesso significato: con pochi dati, fidarsi della media generale; con molti, dei dati.
+Esempio per il voto *bene* (numeri di fantasia):
+
+| Coppia | Giornate *bene* | Rapporto medio |
+|---|---|---|
+| Trota + torrente | 40 | 1,30 |
+| Luccio + lago | 3 | 1,60 |
+| Alborella + lago | 2 | 1,10 |
+| Giornate neutre (k) | 10 | 1 |
+
+Rapporto = (40 × 1,30 + 3 × 1,60 + 2 × 1,10 + 10 × 1) / 55 = 1,25, fattore = 1 / 1,25 = **0,80**: 6 pesci presi pescando bene valgono 4,8 catture equivalenti.
+
+Il fattore è dominato dalle coppie con più giornate votate, cioè dove il pescatore ha più esperienza registrata; è voluto. Una giornata eccezionale con un atteso basso (3 lucci contro 0,8 attesi, rapporto 3,75) sposta il fattore di poco, perché è una giornata tra tante; quando le giornate votate sono ancora poche, le giornate neutre ne limitano l'effetto. Se tutte le combinazioni avessero la stessa media, il calcolo coinciderebbe con il confronto con la media generale: cambia solo il riferimento.
+
+**Perché k = 10.** Con una sola giornata *bene* di rapporto 4, senza giornate neutre il fattore sarebbe 0,25: ogni futura giornata *bene* ridotta a un quarto per colpa di un solo giorno. Con k = 10 il rapporto diventa (4 + 10) / 11 = 1,27 e il fattore 0,79. All'inizio i fattori restano vicini a 1 e quasi non correggono; man mano che i voti aumentano le giornate neutre pesano sempre meno. Così la correzione è attiva da subito, senza soglie né interruttori. Il k è più alto di quello delle classifiche (2) perché un fattore sbagliato sposta **tutte** le pescate con quel voto, non una sola classe.
+
+La media pesata verso un valore di riferimento si usa così più volte con lo stesso significato: con pochi dati, fidarsi del riferimento; con molti, dei dati.
 
 ### 4.5 Dove si vede
 
@@ -105,13 +119,23 @@ Si usa la media pesata due volte con lo stesso significato: con pochi dati, fida
 * la forma è una caratteristica del pescatore più che dello spot o della specie (ipotesi ragionevole, da dichiarare);
 * la stessa pescata vale le stesse catture equivalenti in ogni vista, quindi le classifiche restano confrontabili.
 
+Il filtro scelto in alto decide invece **a quali pescate si applicano**:
+
+| Passo | Pescate |
+|---|---|
+| 1–2. Medie per voto e fattori | tutte le pescate votate, qualunque sia il filtro |
+| 3. Catture equivalenti | solo le pescate nel filtro |
+| 4. Stima delle classifiche | solo le pescate nel filtro, con le catture equivalenti |
+
+Con il filtro *Trota + Laterali*, per esempio, i fattori restano quelli dello storico, si prendono solo le pescate a trote nei laterali e se ne moltiplicano le catture di trota per il fattore del voto. Vale la regola delle specie: si correggono solo le catture delle specie cercate, quelle prese per caso restano fuori. Anche la media generale che entra nella stima (k = 2) si calcola sulle catture equivalenti del filtro, così stima e media generale sono sulla stessa scala.
+
 ### 4.7 Valore e limiti
 
 Con il voto la stima acquista molto significato: non è più solo "media prudente", ma una stima di come sarebbe andata **a parità di modo di pescare**, cioè più vicina all'effetto delle condizioni, che è quello che il pescatore vuole sapere. Restano dei limiti:
 
 * il voto è **soggettivo**: il potenziale della giornata è immaginato dal pescatore, e lo immagina **dopo** aver visto il risultato, quindi tende a farsi influenzare (dopo un cappotto viene da pensare di aver pescato male, dopo una gran giornata di aver pescato bene); il voto vale quanto è onesto e costante il giudizio;
 * tre livelli sono una scala **grossolana**;
-* la correzione presume che la forma agisca in proporzione (pescare bene vale la stessa percentuale in più ovunque);
+* la correzione presume che la forma agisca **in proporzione e allo stesso modo ovunque** (pescare bene vale circa la stessa percentuale in più con le trote e con i lucci); se per una specie la forma contasse molto di più, il fattore, dominato dalle coppie con più giornate, la sottostimerebbe;
 * le prime pescate votate saranno tutte della stessa stagione, quindi all'inizio i fattori possono riflettere la stagione più che la forma (la media pesata attenua l'effetto);
 * la correzione **non risolve la scelta** di dove e quando uscire (sezione 1): riduce il rumore della forma, non gli errori sistematici.
 
