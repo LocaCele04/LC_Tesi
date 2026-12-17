@@ -39,7 +39,19 @@ const _voci = <(String, String)>[
 
 /// Mostra in un pannello dal basso la spiegazione dei dati meteo della
 /// scheda della pescata.
-Future<void> mostraSpiegazioneMeteo(BuildContext context) {
+Future<void> mostraSpiegazioneMeteo(BuildContext context) =>
+    mostraSpiegazione(context, titolo: 'I dati meteo', voci: _voci);
+
+/// Mostra in un pannello dal basso una spiegazione fatta di [voci]
+/// (titolo, testo) sotto un [titolo], con in fondo un eventuale widget
+/// [fondo]: lo stesso pannello per i dati meteo della pescata e per come si
+/// leggono le classifiche delle statistiche.
+Future<void> mostraSpiegazione(
+  BuildContext context, {
+  required String titolo,
+  required List<(String, String)> voci,
+  Widget? fondo,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -55,13 +67,14 @@ Future<void> mostraSpiegazioneMeteo(BuildContext context) {
           controller: scorrimento,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
           children: [
-            Text('I dati meteo', style: testo.titleLarge),
-            for (final (titolo, spiegazione) in _voci) ...[
+            Text(titolo, style: testo.titleLarge),
+            for (final (titolo, spiegazione) in voci) ...[
               const SizedBox(height: 14),
               Text(titolo, style: testo.titleSmall),
               const SizedBox(height: 2),
               Text(spiegazione),
             ],
+            if (fondo != null) fondo,
           ],
         ),
       );

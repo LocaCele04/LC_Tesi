@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
 import 'dipendenze.dart';
+import 'memoria_ui.dart';
 import 'pescate_state.dart';
 
 /// Filtro della schermata Statistiche. All'apertura dell'app è tutto lo
@@ -59,6 +60,7 @@ class DatiStatistiche {
     required this.perSpot,
     required this.perFascia,
     this.fattori = FattoriVoto.nessuno,
+    this.correzioneVoto = false,
     this.annoPrima,
     this.confrontoParziale = false,
   });
@@ -81,8 +83,13 @@ class DatiStatistiche {
   final MedieRaggruppate perSpot;
   final MedieRaggruppate perFascia;
 
-  /// Fattori del voto usati dalla stima delle classifiche.
+  /// Fattori del voto usati dalla stima delle classifiche
+  /// ([FattoriVoto.nessuno] con la correzione spenta).
   final FattoriVoto fattori;
+
+  /// `true` se la correzione della stima per il voto è accesa
+  /// ([correzioneVotoProvider]).
+  final bool correzioneVoto;
 }
 
 /// Anni con almeno una pescata, per il filtro. Si aggiorna con l'elenco
@@ -101,7 +108,8 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
   final servizio = ref.watch(statisticheServiceProvider);
   final oggi = ref.watch(orologioProvider)();
 
-  final fattori = await servizio.getFattoriVoto();
+  final correzione = ref.watch(correzioneVotoProvider);
+  final fattori = correzione ? await servizio.getFattoriVoto() : FattoriVoto.nessuno;
   RiepilogoGenerale? annoPrima;
   var parziale = false;
   final anno = filtro.anno;
@@ -126,8 +134,26 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
     perSpot: await servizio.getMediePer(Raggruppamento.spot, filtro, fattori: fattori),
     perFascia: await servizio.getMediePer(Raggruppamento.fasciaOraria, filtro, fattori: fattori),
     fattori: fattori,
+    correzioneVoto: correzione,
   );
 });
+
+/// Se la stima delle classifiche si corregge per come si è pescato (il
+/// voto). **Sperimentale e spenta in partenza**: il voto si raccoglie
+/// sempre, ma la correzione va verificata dopo una stagione di voti
+/// confrontando le classifiche con e senza. La scelta resta tra un avvio e
+/// l'altro ([MemoriaUi]).
+final correzioneVotoProvider = NotifierProvider<CorrezioneVotoNotifier, bool>(CorrezioneVotoNotifier.new);
+
+class CorrezioneVotoNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(memoriaUiProvider).leggi(ChiaviMemoria.correzioneVoto) == true;
+
+  void imposta(bool accesa) {
+    state = accesa;
+    ref.read(memoriaUiProvider).scrivi(ChiaviMemoria.correzioneVoto, accesa);
+  }
+}
 
 /// Giorni prima della pescata su cui si somma la pioggia nelle statistiche
 /// sul meteo (3, 7 o 14: su finestre più lunghe piove quasi sempre qualcosa,
@@ -152,5 +178,11 @@ final meteoStatisticheProvider = FutureProvider.autoDispose<StatisticheMeteo>((r
   await ref.watch(elencoPescateProvider.future);
   final filtro = ref.watch(filtroStatisticheProvider);
   final giorni = ref.watch(giorniPioggiaProvider);
-  return ref.watch(statisticheServiceProvider).getStatisticheMeteo(filtro, giorniPioggia: giorni);
+  final correzione = ref.watch(correzioneVotoProvider);
+  return ref.watch(statisticheServiceProvider).getStatisticheMeteo(
+        filtro,
+        giorniPioggia: giorni,
+        // Con la correzione spenta nessun fattore; accesa li calcola il servizio
+        fattori: correzione ? null : FattoriVoto.nessuno,
+      );
 });

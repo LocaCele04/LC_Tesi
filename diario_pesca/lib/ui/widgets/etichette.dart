@@ -29,7 +29,8 @@ const spiegazioneSforzo = 'Quanta parte del tratto hai battuto, o quanto tempo c
 
 /// Spiegazione breve del voto, uguale nel modulo e nelle statistiche.
 const spiegazioneVoto = 'Non quanto hai preso, ma quanto ti sei avvicinato a quello che la giornata '
-    'permetteva senza errori (pesci persi, punti saltati): corregge la stima nelle statistiche. Facoltativo.';
+    'permetteva senza errori (pesci persi, punti saltati): nelle statistiche può correggere la stima, se accendi la '
+    'correzione. Facoltativo.';
 
 const _giorni = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
 

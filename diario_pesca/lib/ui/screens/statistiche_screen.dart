@@ -10,6 +10,7 @@ import '../state/dipendenze.dart';
 import '../state/spot_state.dart';
 import '../state/statistiche_state.dart';
 import '../widgets/etichette.dart';
+import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
 import 'scheda_spot_screen.dart';
 
@@ -53,9 +54,22 @@ class StatisticheScreen extends ConsumerWidget {
                 const _Titolo('Andamento nel tempo'),
                 _Andamento(d.andamento, oggi: ref.watch(orologioProvider)()),
                 // La spiegazione vale per tutte le classifiche che seguono:
-                // ha un titolo suo, così non sembra solo delle categorie.
-                const _Titolo('Come leggere le classifiche'),
-                _NotaStima(d.fattori),
+                // sta in un pannello che si apre dalla "i", per non occupare
+                // spazio, e ha un titolo suo, così non sembra solo delle
+                // categorie.
+                Row(
+                  children: [
+                    const Expanded(child: _Titolo('Classifiche')),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: IconButton(
+                        tooltip: 'Come si leggono le classifiche',
+                        icon: const Icon(Icons.info_outline),
+                        onPressed: () => _spiegaClassifiche(context),
+                      ),
+                    ),
+                  ],
+                ),
                 const _Titolo('Categorie'),
                 _Classifica(
                   d.perCategoria,
@@ -735,26 +749,71 @@ class _AndamentoState extends State<_Andamento> {
 // Categorie, spot, fascia oraria
 // ---------------------------------------------------------------------------
 
-class _NotaStima extends StatelessWidget {
-  const _NotaStima(this.fattori);
+/// Spiegazione delle classifiche (categorie, spot, fasce orarie, meteo):
+/// cosa conta come uscita, la stima con lo sforzo, l'ordine e il dato reale;
+/// in fondo il voto, con l'interruttore della correzione sperimentale.
+Future<void> _spiegaClassifiche(BuildContext context) => mostraSpiegazione(
+      context,
+      titolo: 'Come si leggono le classifiche',
+      voci: [
+        (
+          'Uscite',
+          'Vale per categorie, spot, fasce orarie e meteo. Contano le pescate: ogni spot battuto è '
+              'un\'uscita.',
+        ),
+        (
+          'La stima',
+          'Il numero a destra è la media di catture per uscita corretta per il numero di uscite: con '
+              'un\'uscita sola si avvicina alla tua media generale, così un colpo di fortuna o un cappotto '
+              'non bastano a mandare una voce in cima o in fondo.',
+        ),
+        (
+          'Quanto hai pescato il tratto',
+          'Un\'uscita in cui hai pescato poco il tratto conta un quarto, in parte la metà: poche pozze '
+              'non abbassano la media come un tratto battuto tutto.',
+        ),
+        (
+          'Ordine e dato reale',
+          'Categorie e spot sono in ordine di stima, le altre nel loro ordine naturale. Sotto ogni voce '
+              'c\'è il dato reale: catture, uscite e media vere.',
+        ),
+      ],
+      fondo: const _CorrezioneVoto(),
+    );
 
-  final FattoriVoto fattori;
+/// In fondo alla spiegazione delle classifiche: cosa fa il voto e
+/// l'interruttore della correzione, sperimentale e spenta in partenza.
+/// Segue lo stato della correzione e i fattori dei dati ricalcolati.
+class _CorrezioneVoto extends ConsumerWidget {
+  const _CorrezioneVoto();
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          'Vale per tutte le classifiche qui sotto (categorie, spot, fasce orarie e meteo). '
-          'Contano le pescate: ogni spot battuto è un\'uscita. La stima, a destra, è la media di catture per '
-          'uscita corretta per il numero di uscite: con un\'uscita sola si avvicina alla tua media generale, '
-          'così un colpo di fortuna o un cappotto non bastano a mandare una voce in cima o in fondo. Categorie e '
-          'spot sono in ordine di stima, le altre nel loro ordine naturale; sotto ogni voce c\'è il dato reale. '
-          'La stima tiene conto anche di quanto hai pescato il tratto (un\'uscita in cui l\'hai pescato poco '
-          'conta un quarto, in parte la metà) e di come hai pescato, se l\'hai indicato.'
-          '${fattori.attivi ? ' ${_notaVoto(fattori)}' : ''}',
-          style: Theme.of(context).textTheme.bodySmall,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final testo = Theme.of(context).textTheme;
+    final accesa = ref.watch(correzioneVotoProvider);
+    final fattori = ref.watch(datiStatisticheProvider).value?.fattori ?? FattoriVoto.nessuno;
+    final spiegazione = !accesa
+        ? 'Il voto si registra, ma per ora non cambia la stima. Accendendo la correzione le catture si '
+            'riportano a una giornata pescata normalmente: è sperimentale, da verificare dopo una stagione '
+            'di voti confrontando le classifiche con e senza.'
+        : 'Le catture si riportano a una giornata pescata normalmente (sperimentale). '
+            '${fattori.attivi ? _notaVoto(fattori) : 'Per ora nessuna uscita votata: nessuna correzione.'}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        Text('Come hai pescato', style: testo.titleSmall),
+        const SizedBox(height: 2),
+        Text(spiegazione),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Correggi la stima per come ho pescato'),
+          value: accesa,
+          onChanged: ref.read(correzioneVotoProvider.notifier).imposta,
         ),
-      );
+      ],
+    );
+  }
 }
 
 /// Riga con i fattori del voto in uso e su quante uscite votate si basano:

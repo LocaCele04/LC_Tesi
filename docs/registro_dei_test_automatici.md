@@ -310,7 +310,7 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 
 Verifica il riordino delle foto nei moduli (pescata, esca, cattura memorabile), con percorsi di fantasia: tenendo premuta un'anteprima e trascinandola oltre le altre, l'elenco arriva nel nuovo ordine con le stesse foto; senza la funzione di riordino (nelle schede) o con una foto sola le anteprime non si spostano; la sezione *Foto* dei moduli spiega come spostarle quando ce n'è più di una.
 
-## 36. `test/statistiche_screen_test.dart` (10 test)
+## 36. `test/statistiche_screen_test.dart` (11 test)
 
 Questa suite verifica la schermata `StatisticheScreen` senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
 
@@ -321,6 +321,6 @@ Questa suite verifica la schermata `StatisticheScreen` senza database (risultati
 * scegliendo l'anno in corso dal pannello del periodo compare il confronto con l'anno prima fino allo stesso giorno, con le variazioni e la media dell'anno prima;
 * categorie, spot e fasce orarie mostrano la stima e sotto il dato reale (con le catture prese mentre si cercava altro); gli spot sono i primi 10, gli altri con *Mostra tutti*; le fasce sono nell'ordine della giornata; toccando una categoria il filtro passa a quella;
 * la sezione Meteo dice su quante uscite con meteo si basa, mostra le classi nel loro ordine naturale con le loro soglie, scegliendo 3 giorni le soglie della pioggia si riducono, i 30 giorni non sono proposti e i giorni dall'ultima pioggia compaiono nel loro ordine con la soglia scritta;
-* la spiegazione delle classifiche dice sempre che la stima tiene conto di quanto si è pescato il tratto (un quarto, metà) e di come si è pescato; senza uscite votate non mostra fattori, con le uscite votate la riga con il numero di uscite votate e i fattori di *bene* e *male* compare una volta sola, nella spiegazione *Come leggere le classifiche* che sta sopra le categorie, e non ci sono né una classifica né un filtro per voto;
+* la spiegazione delle classifiche non occupa spazio nella pagina: il titolo *Classifiche*, sopra le categorie, ha una «i» che apre il pannello; il pannello dice sempre come conta lo sforzo (un quarto, metà); la correzione per il voto parte spenta (il pannello dice che il voto non cambia la stima), si accende con l'interruttore e la scelta resta nella memoria dell'interfaccia; accesa e senza uscite votate dice che non c'è correzione, accesa e con le uscite votate mostra il numero di uscite votate e i fattori di *bene* e *male*; non ci sono né una classifica né un filtro per voto;
 * con uscite che contano meno per lo sforzo la riga di ogni voce resta con le uscite vere;
 * senza pescate la schermata lo dice.

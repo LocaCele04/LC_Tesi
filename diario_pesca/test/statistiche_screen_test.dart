@@ -7,6 +7,7 @@ import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/ui/screens/statistiche_screen.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
 import 'package:diario_pesca/ui/state/dipendenze.dart';
+import 'package:diario_pesca/ui/state/memoria_ui.dart';
 import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:diario_pesca/ui/state/statistiche_state.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -61,8 +62,9 @@ final _dati = DatiStatistiche(
   ]),
 );
 
-Widget _app({DatiStatistiche? dati}) => ProviderScope(
+Widget _app({DatiStatistiche? dati, MemoriaUi? memoria}) => ProviderScope(
       overrides: [
+        if (memoria != null) memoriaUiProvider.overrideWithValue(memoria),
         datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
         meteoStatisticheProvider.overrideWith(
           (ref) async => StatisticheMeteo(
@@ -289,24 +291,41 @@ void main() {
       expect(find.text('30 giorni'), findsNothing);
     });
 
-    testWidgets('stima: la spiegazione dice sempre di sforzo e voto; con i voti anche i fattori', (tester) async {
+    testWidgets('classifiche: la spiegazione si apre dalla "i"; il voto non corregge finché non si accende la correzione',
+        (tester) async {
       await _schermoAlto(tester);
-      await tester.pumpWidget(_app());
+      final memoria = MemoriaUiInRam();
+      await tester.pumpWidget(_app(memoria: memoria));
       await tester.pumpAndSettle();
-      // Sforzo e voto fanno parte della definizione della stima, sempre
+      // La spiegazione non occupa spazio nella pagina: c'è il titolo con la "i", sopra le categorie
+      expect(find.textContaining('conta un quarto'), findsNothing);
       expect(
-        find.textContaining(
-          'La stima tiene conto anche di quanto hai pescato il tratto (un\'uscita in cui l\'hai pescato poco '
-          'conta un quarto, in parte la metà) e di come hai pescato, se l\'hai indicato.',
-        ),
-        findsOneWidget,
+        tester.getTopLeft(find.text('Classifiche')).dy,
+        lessThan(tester.getTopLeft(find.text('Categorie')).dy),
       );
-      // Senza voti nessun fattore
-      expect(find.textContaining('uscite votate'), findsNothing);
+      await tester.tap(find.byTooltip('Come si leggono le classifiche'));
+      await tester.pumpAndSettle();
+      expect(find.text('Come si leggono le classifiche'), findsOneWidget);
+      expect(find.textContaining('conta un quarto, in parte la metà'), findsOneWidget);
+      // Correzione per il voto spenta in partenza: il voto non cambia la stima
+      expect(find.textContaining('per ora non cambia la stima'), findsOneWidget);
+      final interruttore = find.widgetWithText(SwitchListTile, 'Correggi la stima per come ho pescato');
+      expect(tester.widget<SwitchListTile>(interruttore).value, isFalse);
 
-      // Una nuova schermata con le uscite votate
-      await tester.pumpWidget(const SizedBox());
+      // Accendendola si ricorda tra un avvio e l'altro
+      await tester.ensureVisible(interruttore);
+      await tester.tap(interruttore);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(interruttore).value, isTrue);
+      expect(memoria.leggi(ChiaviMemoria.correzioneVoto), isTrue);
+      // Senza uscite votate nessun fattore
+      expect(find.textContaining('Per ora nessuna uscita votata'), findsOneWidget);
+    });
+
+    testWidgets('classifiche: con la correzione accesa e le uscite votate la spiegazione mostra i fattori', (tester) async {
+      await _schermoAlto(tester);
       await tester.pumpWidget(_app(
+        memoria: MemoriaUiInRam({ChiaviMemoria.correzioneVoto: true}),
         dati: DatiStatistiche(
           riepilogo: _dati.riepilogo,
           specie: _dati.specie,
@@ -314,6 +333,7 @@ void main() {
           perCategoria: _dati.perCategoria,
           perSpot: _dati.perSpot,
           perFascia: _dati.perFascia,
+          correzioneVoto: true,
           fattori: const FattoriVoto(
             fattori: {VotoPescata.male: 1.25, VotoPescata.normale: 1, VotoPescata.bene: 0.8},
             giornate: {VotoPescata.male: 2, VotoPescata.normale: 0, VotoPescata.bene: 4},
@@ -321,14 +341,15 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      // La nota è una sola, nella spiegazione delle classifiche, che sta sopra le categorie
+      await tester.tap(find.byTooltip('Come si leggono le classifiche'));
+      await tester.pumpAndSettle();
       expect(
         find.textContaining('Su 6 uscite votate le catture contano ×0,8 se hai pescato bene e ×1,25 se hai pescato male.'),
         findsOneWidget,
       );
       expect(
-        tester.getTopLeft(find.text('Come leggere le classifiche')).dy,
-        lessThan(tester.getTopLeft(find.text('Categorie')).dy),
+        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Correggi la stima per come ho pescato')).value,
+        isTrue,
       );
       // Niente classifica né filtro per voto
       expect(find.text('Come ho pescato'), findsNothing);
