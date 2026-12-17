@@ -486,7 +486,6 @@ class _PescateFiltrate {
       if (filtro.finoA != null) 'p.data <= ?',
       if (filtro.ambiente != null) 's.ambiente = ?',
       if (filtro.categoria != null) 's.categoria_nome = ?',
-      if (filtro.voto != null) 'p.voto = ?',
       if (_conSpecie)
         '($_cercataUna OR EXISTS (SELECT 1 FROM RiepilogoSpecie r WHERE r.pescata_id = p.id '
             'AND r.specie_nome IN ($segnaposti) AND r.quantita > 0))',
@@ -502,7 +501,6 @@ class _PescateFiltrate {
         if (filtro.finoA != null) _data(filtro.finoA!),
         if (filtro.ambiente != null) filtro.ambiente,
         if (filtro.categoria != null) filtro.categoria,
-        if (filtro.voto != null) filtro.voto!.name,
         ...specie,
         ...specie,
       ];

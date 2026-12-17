@@ -289,7 +289,7 @@ void main() {
       expect(find.text('30 giorni'), findsNothing);
     });
 
-    testWidgets('come ho pescato: senza voti lo spiega; con i voti fattori, nota sulla stima e filtro', (tester) async {
+    testWidgets('come ho pescato: senza voti lo spiega; con i voti fattori e nota sulla stima', (tester) async {
       await _schermoAlto(tester);
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
@@ -325,14 +325,8 @@ void main() {
       );
       // La nota c'è sotto le classifiche e nel meteo
       expect(find.textContaining('tiene conto anche di come hai pescato (su 6 uscite votate)'), findsNWidgets(2));
-
-      // Filtro per voto
-      await tester.tap(find.widgetWithText(FilterChip, 'Come ho pescato'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'Bene'));
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(FilterChip, 'Pescato bene'), findsOneWidget);
-      expect(find.text('Azzera'), findsOneWidget);
+      // Non c'è un filtro per voto: "Come ho pescato" è solo la classifica
+      expect(find.widgetWithText(FilterChip, 'Come ho pescato'), findsNothing);
     });
 
     testWidgets('sforzo: se qualche uscita conta meno, la nota sotto le classifiche lo dice', (tester) async {

@@ -389,7 +389,7 @@ void main() {
       );
     });
 
-    test('voto: fattori sullo storico, stima corretta, dato reale invariato, filtro e classifica per voto', () async {
+    test('voto: fattori sullo storico, stima corretta, dato reale invariato e classifica per voto', () async {
       await preparaStorico();
       // Senza voti nessuna correzione: le medie restano quelle di prima
       expect((await statistiche.getFattoriVoto()).attivi, isFalse);
@@ -434,12 +434,6 @@ void main() {
         [for (final g in perVoto.gruppi) (g.chiave, g.uscite, g.catture, g.cattureCorrette)]..sort((a, b) => a.$1.compareTo(b.$1)),
         [('bene', 1, 4, null), ('male', 1, 0, null), ('normale', 1, 3, null)],
       );
-
-      // Filtro per voto
-      final bene = await statistiche.getMediePer(Raggruppamento.spot, const FiltroStatistiche(voto: VotoPescata.bene));
-      expect([for (final g in bene.gruppi) (g.chiave, g.uscite, g.catture)], [('Ponte Ruga', 1, 4)]);
-      expect(const FiltroStatistiche(voto: VotoPescata.bene).copyWith(senzaVoto: true), FiltroStatistiche.tuttoLoStorico);
-      expect(const FiltroStatistiche(voto: VotoPescata.bene).vuoto, isFalse);
     });
 
     test('sforzo: le pescate brevi contano meno come uscite nella stima, il dato reale resta', () async {

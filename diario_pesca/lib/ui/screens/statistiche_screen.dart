@@ -14,7 +14,7 @@ import '../widgets/vista_asincrona.dart';
 import 'scheda_spot_screen.dart';
 
 /// Sezione Statistiche: un filtro in cima (periodo, ambiente, categoria,
-/// specie, voto su come si è pescato) e, sotto, riepilogo, catture per specie e andamento mese per
+/// specie) e, sotto, riepilogo, catture per specie e andamento mese per
 /// mese, tutti secondo il filtro.
 ///
 /// L'unità è la giornata di pesca. Con una o più specie scelte una cattura
@@ -149,11 +149,6 @@ class _Filtro extends ConsumerWidget {
             attivo: filtro.caratteristiche.isNotEmpty,
             onTap: () => _scegliCaratteristiche(context, ref, specie.single),
           ),
-        _ChipFiltro(
-          etichetta: filtro.voto == null ? 'Come ho pescato' : 'Pescato ${etichettaVoto(filtro.voto!).toLowerCase()}',
-          attivo: filtro.voto != null,
-          onTap: () => _scegliVoto(context, ref),
-        ),
         if (!filtro.vuoto)
           ActionChip(
             avatar: const Icon(Icons.filter_alt_off_outlined, size: 18),
@@ -204,18 +199,6 @@ class _Filtro extends ConsumerWidget {
       attuale: ref.read(filtroStatisticheProvider).categoria,
     );
     if (scelta != null) ref.read(filtroStatisticheProvider.notifier).scegliCategoria(scelta.valore);
-  }
-
-  Future<void> _scegliVoto(BuildContext context, WidgetRef ref) async {
-    final scelta = await _scegliUno<VotoPescata>(
-      context,
-      titolo: 'Come ho pescato',
-      tutti: 'Tutte le uscite',
-      valori: VotoPescata.values.reversed.toList(),
-      etichetta: etichettaVoto,
-      attuale: ref.read(filtroStatisticheProvider).voto,
-    );
-    if (scelta != null) ref.read(filtroStatisticheProvider.notifier).scegliVoto(scelta.valore);
   }
 
   Future<void> _scegliCaratteristiche(BuildContext context, WidgetRef ref, String specie) async {

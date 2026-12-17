@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/enums.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
 import 'dipendenze.dart';
@@ -41,10 +40,6 @@ class FiltroStatisticheNotifier extends Notifier<FiltroStatistiche> {
   /// Le caratteristiche scelte della specie (id); vuoto per tutte le
   /// catture della specie.
   void scegliCaratteristiche(Set<int> ids) => state = state.copyWith(caratteristiche: Set.unmodifiable(ids));
-
-  /// Solo le pescate con [voto], o `null` per tutte.
-  void scegliVoto(VotoPescata? voto) =>
-      state = voto == null ? state.copyWith(senzaVoto: true) : state.copyWith(voto: voto);
 
   /// Solo [specie]: toccando una specie nella sezione Specie la pagina
   /// diventa la sua.
