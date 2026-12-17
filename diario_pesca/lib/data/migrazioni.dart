@@ -41,6 +41,8 @@ const Map<int, Migrazione> migrazioni = {
   4: _versione4,
   5: _versione5,
   6: _versione6,
+  7: _versione7,
+  8: _versione8,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -219,6 +221,50 @@ Future<void> _versione6(DatabaseExecutor db) async {
       whereArgs: [meteoId, valore],
     );
   }
+}
+
+/// Versione 7: le **specie cercate** in ogni pescata.
+///
+/// Le statistiche di una specie contano le pescate in cui la si cercava o
+/// la si è presa: così un'uscita al mare non pesa sulle statistiche della
+/// trota, e un cappotto in un torrente sì.
+///
+/// Le pescate già registrate non hanno questo dato. Si ricava una volta
+/// sola: le specie cercate di una pescata diventano quelle prese almeno una
+/// volta in tutto lo storico nel suo spot, più quelle prese nella pescata
+/// stessa (per le pescate rimaste senza spot). Una pescata in uno spot dove
+/// non si è mai preso niente resta senza specie cercate: l'utente le indica
+/// riaprendola. Lo stesso calcolo, per le pescate importate, è in
+/// `PescateRepository.ricavaSpecieCercateMancanti`.
+Future<void> _versione7(DatabaseExecutor db) async {
+  await db.execute('''
+    CREATE TABLE Pescata_SpecieCercata (
+      pescata_id INTEGER NOT NULL,
+      specie_nome TEXT NOT NULL,
+      PRIMARY KEY (pescata_id, specie_nome),
+      FOREIGN KEY (pescata_id) REFERENCES Pescata (id) ON DELETE CASCADE,
+      FOREIGN KEY (specie_nome) REFERENCES Specie (nome) ON DELETE RESTRICT ON UPDATE CASCADE
+    )
+  ''');
+  await db.execute('CREATE INDEX idx_specie_cercata ON Pescata_SpecieCercata (specie_nome)');
+  await db.execute('''
+    INSERT OR IGNORE INTO Pescata_SpecieCercata (pescata_id, specie_nome)
+    SELECT p.id, r.specie_nome
+    FROM Pescata p
+    INNER JOIN Pescata altra ON altra.spot_nome = p.spot_nome
+    INNER JOIN RiepilogoSpecie r ON r.pescata_id = altra.id
+    WHERE r.quantita > 0
+    UNION
+    SELECT pescata_id, specie_nome FROM RiepilogoSpecie WHERE quantita > 0
+  ''');
+}
+
+/// Versione 8: il voto su come si è pescato (*male*, *normale*, *bene*),
+/// facoltativo. Le pescate già registrate restano senza voto: non si mettono
+/// a *normale*, perché una pescata senza voto non dà informazioni sulla
+/// forma del pescatore (vedi `FattoriVoto`).
+Future<void> _versione8(DatabaseExecutor db) async {
+  await db.execute("ALTER TABLE Pescata ADD COLUMN voto TEXT CHECK (voto IN ('male', 'normale', 'bene'))");
 }
 
 /// Ricostruisce la tabella [tabella] con la nuova definizione [creaTabella]

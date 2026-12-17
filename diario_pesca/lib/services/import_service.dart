@@ -443,6 +443,12 @@ class ImportService {
         ));
       }
       avanzamento?.call('Pescate', dati.pescate.length, dati.pescate.length);
+
+      // Lo storico non dice quali specie si cercavano: si ricavano dalle
+      // specie prese in ogni spot, come per le pescate registrate prima
+      // della versione 7 dello schema.
+      fase = 'specie cercate';
+      await _pescate.ricavaSpecieCercateMancanti();
     } catch (e) {
       throw ImportInterrotto(fase, e);
     }

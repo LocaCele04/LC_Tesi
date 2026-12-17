@@ -94,6 +94,7 @@ void main() {
               fasciaOraria: FasciaOraria.alba,
               spotNome: 'Valbrina',
               riepiloghiSpecie: catture,
+              specieCercate: const ['Trota'],
             ),
           );
 
@@ -159,6 +160,7 @@ void main() {
               spotNome: 'Valbrina',
               tempAcqua: 8.5,
               note: 'Prima uscita',
+              specieCercate: const ['Trota'],
               valoriCondizioni: [morbida],
               esche: [esca],
               riepiloghiSpecie: [
@@ -185,6 +187,7 @@ void main() {
       expect(bozza.esche.single.nome, 'Gomma verde');
       expect(bozza.catture.single.totale, 4);
       expect(bozza.catture.single.dettagli, {over30: 2});
+      expect(bozza.specieCercate, ['Trota']);
 
       // Le condizioni del modulo includono quelle usate dalla pescata
       final condizioni = await container.read(

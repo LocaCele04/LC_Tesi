@@ -88,6 +88,7 @@ void main() {
         'Scrivi il nome dello spot.',
         'Scegli la categoria.',
         'Scegli l\'ambiente.',
+        'Disegna il tratto o inserisci almeno un punto.',
       ]);
 
       m.impostaNome(' valbrina ');
@@ -97,6 +98,7 @@ void main() {
       m.impostaLunghezza('-3');
       expect(bozza().errori(nomi), [
         'Esiste già uno spot chiamato "valbrina".',
+        'Disegna il tratto o inserisci almeno un punto.',
         'Il voto deve essere un numero tra 0 e 10.',
         'La lunghezza deve essere un numero di metri maggiore di 0.',
       ]);
@@ -109,6 +111,8 @@ void main() {
       m.impostaNome('Valbrina alta');
       m.impostaVoto('7,5');
       m.impostaLunghezza('800');
+      // Basta un punto (es. una pozza)
+      m.aggiungiPunto('44.2612, 8.1401');
       expect(bozza().errori(nomi), isEmpty);
       expect(bozza().inSpot().voto, 7.5);
       expect(bozza().inSpot().lunghezzaMetri, 800);

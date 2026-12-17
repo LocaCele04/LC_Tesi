@@ -150,6 +150,10 @@ class BozzaSpot {
     if (nomeUsato != null) problemi.add('$nomeUsato.');
     if (categoriaNome == null) problemi.add('Scegli la categoria.');
     if (ambiente == null) problemi.add('Scegli l\'ambiente.');
+    // Uno spot è un tratto sulla mappa: senza punti non si vede e non ha
+    // meteo. Basta un punto (es. una pozza). Vale anche modificando uno
+    // spot che ne è rimasto senza.
+    if (coordinate.isEmpty) problemi.add('Disegna il tratto o inserisci almeno un punto.');
     final voto = erroreVoto;
     if (voto != null) problemi.add('$voto.');
     final lunghezza = erroreLunghezza;

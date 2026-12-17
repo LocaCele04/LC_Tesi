@@ -5,7 +5,9 @@ import '../../models/catalogo/esca.dart';
 import '../../models/catalogo/specie.dart';
 import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/enums.dart';
+import '../../models/territorio/coordinata.dart';
 import '../../models/territorio/spot.dart';
+import '../mappa/disegna_tratto_screen.dart';
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/modulo_pescata_state.dart';
@@ -51,12 +53,18 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
     if (spot != null && widget.apertura == null) {
       // Dopo il primo disegno: durante la costruzione dei widget non si
       // può modificare lo stato di un provider.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(moduloPescataProvider(null).notifier)
-            ..impostaSpot(spot.nome, spot.ambiente)
-            ..fissaComeIniziale();
-        }
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final modulo = ref.read(moduloPescataProvider(null).notifier)
+          ..impostaSpot(spot.nome, spot.ambiente)
+          ..fissaComeIniziale();
+        // Anche le specie cercate proposte per lo spot non sono una modifica
+        // dell'utente, se nel frattempo non ha toccato niente.
+        final proposta = await modulo.specieCercateProposte();
+        if (!mounted || modulo.modificato || ref.read(moduloPescataProvider(null)).spotNome != spot.nome) return;
+        modulo
+          ..usaSpecieCercateProposte(proposta)
+          ..fissaComeIniziale();
       });
     }
   }
@@ -99,6 +107,8 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
           children: [
             const SizedBox(height: 8),
             _SceltaSpot(widget.apertura),
+            const SizedBox(height: 4),
+            _SpecieCercate(widget.apertura),
             const SizedBox(height: 12),
             _CampoData(widget.apertura),
             const _Titolo('Fascia oraria'),
@@ -146,6 +156,22 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
             ),
             const _Titolo('Catture da ricordare'),
             _CattureMemorabili(widget.apertura),
+            const _Titolo('Come hai pescato'),
+            Text(spiegazioneVoto, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              // Toccando di nuovo il voto scelto lo si toglie.
+              children: [
+                for (final v in VotoPescata.values)
+                  ChoiceChip(
+                    label: Text(etichettaVoto(v)),
+                    selected: bozza.voto == v,
+                    onSelected: (scelto) => modulo.impostaVoto(scelto ? v : null),
+                  ),
+              ],
+            ),
             const _Titolo('Note'),
             TextFormField(
               initialValue: bozza.note,
@@ -201,12 +227,21 @@ class _SceltaSpot extends ConsumerWidget {
   final AperturaPescata? apertura;
 
   /// Crea uno spot al momento ([REQ-FUN-06]) e lo sceglie per la pescata.
+  /// Come dalla mappa: prima si disegna il tratto, poi si compila lo spot.
+  /// Chiudendo il disegno senza confermare non si apre niente.
   Future<void> _nuovoSpot(BuildContext context, WidgetRef ref) async {
     final modulo = ref.read(moduloPescataProvider(apertura).notifier);
-    final nuovo = await Navigator.of(context).push<Spot>(
-      MaterialPageRoute(builder: (_) => const ModuloSpotScreen()),
+    final navigatore = Navigator.of(context);
+    final punti = await navigatore.push<List<Coordinata>>(
+      MaterialPageRoute(builder: (_) => const DisegnaTrattoScreen(titolo: 'Nuovo spot')),
     );
-    if (nuovo != null) modulo.impostaSpot(nuovo.nome, nuovo.ambiente);
+    if (punti == null || punti.isEmpty || !context.mounted) return;
+    final nuovo = await navigatore.push<Spot>(
+      MaterialPageRoute(builder: (_) => ModuloSpotScreen(puntiIniziali: punti)),
+    );
+    if (nuovo == null) return;
+    modulo.impostaSpot(nuovo.nome, nuovo.ambiente);
+    if (context.mounted) await proponiSpecieCercate(context, ref, apertura);
   }
 
   @override
@@ -225,7 +260,9 @@ class _SceltaSpot extends ConsumerWidget {
             borderRadius: BorderRadius.circular(4),
             onTap: () async {
               final s = await scegliSpot(context, spot, attuale: spotNome);
-              if (s != null) ref.read(moduloPescataProvider(apertura).notifier).impostaSpot(s.nome, s.ambiente);
+              if (s == null) return;
+              ref.read(moduloPescataProvider(apertura).notifier).impostaSpot(s.nome, s.ambiente);
+              if (context.mounted) await proponiSpecieCercate(context, ref, apertura);
             },
             child: InputDecorator(
               decoration: const InputDecoration(
@@ -251,6 +288,109 @@ class _SceltaSpot extends ConsumerWidget {
   }
 }
 
+/// Propone le specie cercate per lo spot (e la data) della bozza di una
+/// pescata nuova, senza chiedere niente. Scegliendo uno spot ([dopoSpot])
+/// la proposta sostituisce le specie scelte, anche a mano: lo spot cambia
+/// il contesto, e la proposta si corregge con un tocco. Se per lo spot non
+/// c'è proposta restano le specie scelte a mano. Cambiando la data la
+/// proposta si usa solo se le specie non sono state scelte a mano. Una
+/// pescata già salvata tiene le sue: non si ricalcola niente.
+Future<void> proponiSpecieCercate(
+  BuildContext context,
+  WidgetRef ref,
+  AperturaPescata? apertura, {
+  bool dopoSpot = true,
+}) async {
+  if (apertura != null) return;
+  final modulo = ref.read(moduloPescataProvider(apertura).notifier);
+  final spot = ref.read(moduloPescataProvider(apertura)).spotNome;
+  final proposta = await modulo.specieCercateProposte();
+  if (!context.mounted) return;
+  final bozza = ref.read(moduloPescataProvider(apertura));
+  // Nel frattempo è stato scelto un altro spot: vale la sua proposta.
+  if (bozza.spotNome != spot) return;
+  final uguali = proposta.length == bozza.specieCercate.length && proposta.every(bozza.cerca);
+  if (uguali) return;
+  if (!modulo.specieCercateAMano || (dopoSpot && proposta.isNotEmpty)) {
+    modulo.usaSpecieCercateProposte(proposta);
+  }
+}
+
+/// Specie cercate nella pescata: almeno una. Contano per le statistiche,
+/// così un cappotto pesa solo sulle specie che si cercavano. In una pescata
+/// nuova le propone l'app quando si sceglie lo spot.
+class _SpecieCercate extends ConsumerStatefulWidget {
+  const _SpecieCercate(this.apertura);
+
+  final AperturaPescata? apertura;
+
+  @override
+  ConsumerState<_SpecieCercate> createState() => _SpecieCercateState();
+}
+
+class _SpecieCercateState extends ConsumerState<_SpecieCercate> {
+  Future<void> _nuova(List<Specie> catalogo) async {
+    final nome = await chiediNome(context, titolo: 'Specie cercata', etichetta: 'Nome della specie');
+    if (nome == null || !mounted) return;
+    ref.read(moduloPescataProvider(widget.apertura).notifier).aggiungiSpecieCercataNuova(nome, catalogo);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bozza = ref.watch(moduloPescataProvider(widget.apertura));
+    final modulo = ref.read(moduloPescataProvider(widget.apertura).notifier);
+    return sezioneAsincrona<List<Specie>>(ref.watch(specieProvider), (catalogo) {
+      // Prima le specie scritte ora (non ancora nel catalogo), poi quelle
+      // del catalogo; una specie nascosta resta solo se è già scelta.
+      final nomi = <String>[];
+      void aggiungi(String nome) {
+        if (!nomi.any((n) => n.trim().toLowerCase() == nome.trim().toLowerCase())) nomi.add(nome);
+      }
+
+      final nelCatalogo = {for (final s in catalogo) s.nome.toLowerCase()};
+      for (final n in [...bozza.specieCercate, ...bozza.nuoveSpecie]) {
+        if (!nelCatalogo.contains(n.trim().toLowerCase())) aggiungi(n);
+      }
+      for (final s in catalogo) {
+        if (s.attiva || bozza.cerca(s.nome)) aggiungi(s.nome);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Specie cercate', style: Theme.of(context).textTheme.titleSmall),
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            child: Text(
+              bozza.isNuova
+                  ? 'Proposte dall\'ultima pescata nello spot o nella sua categoria. '
+                      'Servono alle statistiche: un cappotto conta solo per le specie cercate.'
+                  : 'Servono alle statistiche: un cappotto conta solo per le specie cercate.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final n in nomi)
+                FilterChip(
+                  label: Text(nelCatalogo.contains(n.trim().toLowerCase()) ? n : '$n (nuova)'),
+                  selected: bozza.cerca(n),
+                  onSelected: (_) => modulo.alternaSpecieCercata(n),
+                ),
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 18),
+                label: const Text('Altra specie'),
+                onPressed: () => _nuova(catalogo),
+              ),
+            ],
+          ),
+        ],
+      );
+    });
+  }
+}
+
 class _CampoData extends ConsumerWidget {
   const _CampoData(this.apertura);
 
@@ -273,7 +413,12 @@ class _CampoData extends ConsumerWidget {
           firstDate: DateTime(2000),
           lastDate: oggi,
         );
-        if (scelta != null) ref.read(moduloPescataProvider(apertura).notifier).impostaData(scelta);
+        if (scelta == null) return;
+        ref.read(moduloPescataProvider(apertura).notifier).impostaData(scelta);
+        // La proposta dipende dalla data (l'ultima pescata fino a quel
+        // giorno), ma cambiando la data non si chiede niente: si aggiorna
+        // solo se l'utente non ha scelto le specie a mano.
+        if (context.mounted) await proponiSpecieCercate(context, ref, apertura, dopoSpot: false);
       },
     );
   }

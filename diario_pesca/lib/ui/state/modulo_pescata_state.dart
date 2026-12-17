@@ -85,6 +85,16 @@ class BozzaPescata {
   /// trote di cui una memorabile restano 4 trote).
   final List<CatturaMemorabile> memorabili;
 
+  /// Specie che si cercano (almeno una per salvare). In una pescata nuova
+  /// le propone l'app quando si sceglie lo spot (vedi
+  /// [ModuloPescataNotifier.specieCercateProposte]); una specie scritta al
+  /// momento nasce nel catalogo salvando la pescata.
+  final List<String> specieCercate;
+
+  /// Come si è pescato (facoltativo): la distanza tra le catture fatte e
+  /// quelle che la giornata permetteva senza errori.
+  final VotoPescata? voto;
+
   const BozzaPescata({
     this.originale,
     this.spotNome,
@@ -99,6 +109,8 @@ class BozzaPescata {
     this.note = '',
     this.foto = const [],
     this.memorabili = const [],
+    this.specieCercate = const [],
+    this.voto,
   });
 
   /// Bozza per modificare [pescata], salvata in uno spot di [ambiente]
@@ -129,6 +141,8 @@ class BozzaPescata {
         note: pescata.note ?? '',
         foto: pescata.foto,
         memorabili: pescata.cattureMemorabili,
+        specieCercate: pescata.specieCercate,
+        voto: pescata.voto,
       );
 
   bool get isNuova => originale == null;
@@ -141,8 +155,10 @@ class BozzaPescata {
     final condizioni = valori.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     final escheScelte = esche.map((e) => e.id?.toString() ?? 'nuova:${e.nome.trim().toLowerCase()}').toList()
       ..sort();
+    final cercate = specieCercate.map((s) => s.trim().toLowerCase()).toList()..sort();
     return [
       spotNome ?? '',
+      'cercate:${cercate.join(',')}',
       '${data.year}-${data.month}-${data.day}',
       fasciaOraria?.name ?? '',
       for (final v in condizioni) '${v.key}=${v.value.id ?? v.value.nome}',
@@ -158,6 +174,7 @@ class BozzaPescata {
           ].join('/'),
       tempAcqua.trim(),
       note.trim(),
+      'voto:${voto?.name ?? ''}',
       'foto:${foto.map((f) => f.percorso).join(',')}',
       for (final m in memorabili)
         [
@@ -184,6 +201,9 @@ class BozzaPescata {
     String? note,
     List<Foto>? foto,
     List<CatturaMemorabile>? memorabili,
+    List<String>? specieCercate,
+    VotoPescata? voto,
+    bool senzaVoto = false,
   }) {
     return BozzaPescata(
       originale: originale,
@@ -199,8 +219,14 @@ class BozzaPescata {
       note: note ?? this.note,
       foto: foto ?? this.foto,
       memorabili: memorabili ?? this.memorabili,
+      specieCercate: specieCercate ?? this.specieCercate,
+      voto: senzaVoto ? null : (voto ?? this.voto),
     );
   }
+
+  /// `true` se [nome] è tra le specie cercate (senza distinzione di
+  /// maiuscole e spazi).
+  bool cerca(String nome) => specieCercate.any((s) => _stessoNome(s, nome));
 
   /// Specie e caratteristiche ancora disponibili per una cattura
   /// memorabile. Ogni memorabile è una delle catture contate: una specie con
@@ -264,6 +290,7 @@ class BozzaPescata {
     // Una pescata già salvata può non avere più lo spot (spot eliminato).
     if (spotNome == null && isNuova) problemi.add('Scegli lo spot.');
     if (fasciaOraria == null) problemi.add('Scegli la fascia oraria.');
+    if (specieCercate.isEmpty) problemi.add('Indica almeno una specie cercata.');
 
     final adesso = oggi ?? DateTime.now();
     if (data.isAfter(DateTime(adesso.year, adesso.month, adesso.day))) {
@@ -404,6 +431,8 @@ class BozzaPescata {
       note: noteTrim.isEmpty ? null : noteTrim,
       valoriCondizioni: valori.values.toList(),
       esche: esche,
+      specieCercate: specieCercate,
+      voto: voto,
       riepiloghiSpecie: [
         for (final c in catture)
           RiepilogoSpecie(
@@ -477,6 +506,10 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
   /// Firma della bozza all'apertura, per sapere se ci sono modifiche.
   String _firmaIniziale = '';
 
+  /// `true` se l'utente ha scelto le specie cercate a mano: cambiando spot
+  /// la proposta del nuovo spot non le sostituisce senza chiedere.
+  bool _cercateAMano = false;
+
   @override
   BozzaPescata build() {
     final daModificare = apertura;
@@ -510,6 +543,57 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
       ambiente: ambiente,
       valori: stessoAmbiente ? state.valori : const {},
     );
+  }
+
+  /// `true` se le specie cercate le ha scelte l'utente (non sono la
+  /// proposta dell'app).
+  bool get specieCercateAMano => _cercateAMano;
+
+  /// Specie cercate da proporre per lo spot e la data della bozza: quelle
+  /// dell'ultima pescata nello spot o, per uno spot dove non si è ancora
+  /// pescato, dell'ultima pescata nella sua categoria (vedi
+  /// `PescateRepository.getSpecieCercateProposte`). Vuota senza spot.
+  Future<List<String>> specieCercateProposte() async {
+    final spot = state.spotNome;
+    if (spot == null) return const [];
+    return ref.read(pescateRepositoryProvider).getSpecieCercateProposte(
+          spotNome: spot,
+          data: state.data,
+          escludiPescataId: state.originale?.id,
+        );
+  }
+
+  /// Usa [specie] come specie cercate proposte dall'app: non conta come
+  /// scelta dell'utente.
+  void usaSpecieCercateProposte(List<String> specie) {
+    _cercateAMano = false;
+    state = state.copyWith(specieCercate: List.unmodifiable(specie));
+  }
+
+  /// Aggiunge o toglie [nome] dalle specie cercate.
+  void alternaSpecieCercata(String nome) {
+    _cercateAMano = true;
+    state = state.copyWith(
+      specieCercate: state.cerca(nome)
+          ? [for (final s in state.specieCercate) if (!_stessoNome(s, nome)) s]
+          : [...state.specieCercate, nome],
+    );
+  }
+
+  /// Aggiunge alle specie cercate una specie scritta al momento. Se
+  /// corrisponde a una specie del [catalogo] o a una già scritta nel modulo
+  /// (senza distinzione di maiuscole e spazi) usa quella; altrimenti la
+  /// specie nascerà nel catalogo salvando la pescata. Restituisce il nome
+  /// usato.
+  String aggiungiSpecieCercataNuova(String nome, List<Specie> catalogo) {
+    final pulito = nome.trim();
+    var scelto = pulito;
+    for (final s in [...catalogo.map((s) => s.nome), ...state.nuoveSpecie, ...state.specieCercate]) {
+      if (_stessoNome(s, pulito)) scelto = s;
+    }
+    if (!state.cerca(scelto)) alternaSpecieCercata(scelto);
+    _cercateAMano = true;
+    return scelto;
   }
 
   void impostaData(DateTime data) =>
@@ -604,10 +688,15 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
   /// compare tra le specie del modulo e nasce nel catalogo solo salvando la
   /// pescata. Restituisce il nome scelto.
   String aggiungiSpecieNuova(int chiave, String nome, List<Specie> catalogo) {
-    final pulito = nome.trim();
+    var pulito = nome.trim();
     String? esistente;
     for (final s in [...catalogo.map((s) => s.nome), ...state.nuoveSpecie]) {
       if (s.toLowerCase() == pulito.toLowerCase()) esistente = s;
+    }
+    // Una specie nuova già scritta tra quelle cercate: stesso nome, così
+    // non nascono due specie che differiscono solo per le maiuscole.
+    for (final s in state.specieCercate) {
+      if (esistente == null && _stessoNome(s, pulito)) pulito = s.trim();
     }
     if (esistente == null) {
       state = state.copyWith(nuoveSpecie: [...state.nuoveSpecie, pulito]);
@@ -671,6 +760,10 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
 
 
   void impostaNote(String testo) => state = state.copyWith(note: testo);
+
+  /// Come si è pescato; `null` toglie il voto.
+  void impostaVoto(VotoPescata? voto) =>
+      state = voto == null ? state.copyWith(senzaVoto: true) : state.copyWith(voto: voto);
 
   /// Aggiunge in fondo le foto appena scelte o scattate.
   void aggiungiFoto(List<Foto> nuove) => state = state.copyWith(foto: [...state.foto, ...nuove]);

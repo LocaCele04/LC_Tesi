@@ -240,6 +240,54 @@ void main() {
       await db.close();
     });
 
+    test('la versione 7 ricava le specie cercate dalle specie prese nello spot', () async {
+      // Database v6 con uno storico di fantasia:
+      //   Valbrina:     pescata 1 con 2 trote, pescata 2 senza catture
+      //   Riva Bassa:   pescata 3 senza catture (lì non si è mai preso niente)
+      //   senza spot:   pescata 4 con 1 cavedano
+      await creaDaFotografia(percorso, 6);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Riva Bassa', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      await vecchio.insert('Specie', {'nome': 'Trota'});
+      await vecchio.insert('Specie', {'nome': 'Cavedano'});
+      for (final (id, data, spot) in [
+        (1, '2026-02-10', 'Valbrina'),
+        (2, '2026-02-11', 'Valbrina'),
+        (3, '2026-02-12', 'Riva Bassa'),
+        (4, '2026-02-13', null),
+      ]) {
+        await vecchio.insert('Pescata', {'id': id, 'data': data, 'fasciaOraria': 'alba', 'spot_nome': spot});
+      }
+      await vecchio.insert('RiepilogoSpecie', {'pescata_id': 1, 'specie_nome': 'Trota', 'quantita': 2});
+      await vecchio.insert('RiepilogoSpecie', {'pescata_id': 4, 'specie_nome': 'Cavedano', 'quantita': 1});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      final cercate = await db.query('Pescata_SpecieCercata', orderBy: 'pescata_id, specie_nome');
+      expect([for (final r in cercate) '${r['pescata_id']}:${r['specie_nome']}'], [
+        '1:Trota',
+        '2:Trota', // il cappotto a Valbrina conta per la trota
+        '4:Cavedano',
+      ]);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      await db.close();
+    });
+
+    test('la versione 8 aggiunge il voto e lascia senza voto le pescate già registrate', () async {
+      await creaDaFotografia(percorso, 7);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba'});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      expect((await db.query('Pescata')).single['voto'], isNull);
+      await db.update('Pescata', {'voto': 'bene'}, where: 'id = 1');
+      expect(() => db.update('Pescata', {'voto': 'ottimo'}, where: 'id = 1'), throwsA(isA<DatabaseException>()));
+      await db.close();
+    });
+
     test('le versioni dei passaggi vanno da 2 alla versione attuale, senza buchi', () {
       expect(
         migrazioni.keys.toList()..sort(),

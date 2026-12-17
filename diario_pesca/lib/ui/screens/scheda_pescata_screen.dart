@@ -125,6 +125,13 @@ class _Contenuto extends ConsumerWidget {
           '${formattaData(pescata.data)} · ${etichettaFascia(pescata.fasciaOraria)}',
           style: testo.titleMedium,
         ),
+        const SizedBox(height: 4),
+        Text(
+          pescata.specieCercate.isEmpty
+              ? 'Specie cercate: non indicate (modifica la pescata per indicarle)'
+              : 'Specie cercate: ${pescata.specieCercate.join(', ')}',
+          style: testo.bodyMedium,
+        ),
         const _Titolo('Catture'),
         if (pescata.riepiloghiSpecie.isEmpty)
           const Text('Nessuna cattura.')
@@ -211,6 +218,10 @@ class _Contenuto extends ConsumerWidget {
           ],
         ),
         _Meteo(pescata: pescata),
+        if (pescata.voto != null) ...[
+          const _Titolo('Come hai pescato'),
+          Text(etichettaVoto(pescata.voto!)),
+        ],
         if (pescata.note != null) ...[
           const _Titolo('Note'),
           Text(pescata.note!),

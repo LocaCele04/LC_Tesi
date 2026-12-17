@@ -6,7 +6,7 @@ La verifica del livello di persistenza viene eseguita tramite la libreria `flutt
 
 Questa suite valida direttamente lo schema relazionale definito in `DatabaseHelper`, verificando che il database stesso impedisca l'inserimento di dati incoerenti indipendentemente dalla logica applicativa:
 
-* **Configurazione e struttura:** verifica che i vincoli di chiave esterna siano attivi (`PRAGMA foreign_keys = ON`) e che vengano create correttamente tutte le 26 tabelle e i 19 indici previsti.
+* **Configurazione e struttura:** verifica che i vincoli di chiave esterna siano attivi (`PRAGMA foreign_keys = ON`) e che vengano create correttamente tutte le 27 tabelle e i 20 indici previsti.
 
 * **Inserimenti validi:** popola in sequenza tutte e 24 le tabelle con dati completi e facoltativi (`NULL`), confermando la compatibilità generale dei tipi e delle relazioni.
 
@@ -22,7 +22,7 @@ Questa suite valida direttamente lo schema relazionale definito in `DatabaseHelp
 
 * **Integrità incrociata tra specie:** controlla che le chiavi esterne composte impediscano di associare a una cattura, a un riepilogo o a un obiettivo una caratteristica appartenente a una specie diversa.
 
-* **Azioni referenziali:** verifica il blocco dell'eliminazione (`ON DELETE RESTRICT`) per categorie, ambienti e specie ancora referenziati, la propagazione automatica delle rinomine (`ON UPDATE CASCADE`) su tabelle figlie e chiavi composte, e la pulizia coerente (`ON DELETE SET NULL` e `ON DELETE CASCADE`) alla rimozione di esche, spot e pescate.
+* **Azioni referenziali:** verifica il blocco dell'eliminazione (`ON DELETE RESTRICT`) per categorie, ambienti e specie ancora referenziati, la propagazione automatica delle rinomine (`ON UPDATE CASCADE`) su tabelle figlie e chiavi composte (comprese le specie cercate), e la pulizia coerente (`ON DELETE SET NULL` e `ON DELETE CASCADE`) alla rimozione di esche, spot e pescate.
 
 ## 2. `test/territorio_repository_test.dart` (15 test)
 
@@ -38,7 +38,7 @@ Questa suite verifica la traduzione tra righe SQLite e modelli immutabili Dart, 
 
 * **Condizioni al cambio di ambiente:** verifica che `getCondizioniNonPreviste` segnali le condizioni usate dalle pescate di uno spot e non previste dal nuovo ambiente (e nessuna se il nuovo ambiente le prevede tutte), e che il cambio di ambiente non tocchi i valori già salvati.
 
-## 3. `test/pescate_repository_test.dart` (11 test)
+## 3. `test/pescate_repository_test.dart` (14 test)
 
 Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gestite da `PescateRepository`, l'unico componente che scrive pescate, riepiloghi, catture memorabili e pianificazioni:
 
@@ -51,6 +51,10 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 * **Catture Memorabili e Dettaglio Completo:** verifica il salvataggio e il filtraggio delle catture con caratteristiche e foto, il cambio di specie in modifica, il blocco dell'associazione di caratteristiche appartenenti a una specie diversa, la creazione al volo di esche e caratteristiche nella stessa transazione della pescata (tramite `CatalogoRepository`) e la ricostruzione dell'intero aggregato `Pescata` tramite `getPescataCompleta`; le pescate in cui è usata un'esca (per la scheda dell'esca; dopo l'aggiornamento della pescata resta solo l'esca rimasta), le pescate con catture memorabili (per la stella nell'elenco), le pescate con foto proprie (per l'icona nell'elenco) e l'insieme di tutti i file usati da foto e anteprime di pescate, catture ed esche (per la pulizia all'avvio).
 
 * **Riepiloghi Specie e Dettagli:** testa il salvataggio e l'aggiornamento dei riepiloghi con i dettagli per caratteristica attraverso `salvaPescata`, il rifiuto di un dettaglio superiore al totale, di una caratteristica di un'altra specie e della stessa specie ripetuta nella pescata, l'assenza di dati parziali dopo una transazione fallita e la rimozione dei riepiloghi; la creazione, nella stessa transazione, di una specie scritta al momento e il riuso di una esistente scritta con maiuscole e spazi diversi.
+
+* **Specie cercate:** verifica che si salvino con la pescata, riconoscendo una specie del catalogo scritta con maiuscole e spazi diversi, creando quella nuova e salvando una volta sola una specie ripetuta; che modificando la pescata si sostituiscano e che eliminandola spariscano; che `ricavaSpecieCercateMancanti` dia a ogni pescata senza specie cercate quelle prese almeno una volta nel suo spot (anche a un cappotto), lasci com'è una pescata che le ha già, non ne dia a una pescata in uno spot dove non si è mai preso niente, e una seconda volta non cambi nulla.
+
+* **Voto:** verifica che il voto su come si è pescato si salvi, si cambi e si tolga, e che una pescata senza voto resti con il campo vuoto (non *normale*).
 
 ## 4. `test/catalogo_repository_test.dart` (15 test)
 
@@ -99,9 +103,32 @@ Questa suite verifica `MeteoService` senza accedere alla rete: un client HTTP si
 
 * **Previsioni:** verifica che `getPrevisioni` chieda i giorni indicati all'API delle previsioni, restituisca giorni e ore senza salvarli e rifiuti un numero di giorni non valido.
 
-## 8. `test/statistiche_service_test.dart` (1 test)
+## 8. `test/statistiche_service_test.dart` (22 test)
 
-Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche: la lettura dei riepiloghi filtrati per pescata o per specie su più pescate, completi dei dettagli per caratteristica, e il risultato vuoto per una specie mai catturata.
+Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche.
+
+* **Riepiloghi:** la lettura dei riepiloghi filtrati per pescata o per specie su più pescate, completi dei dettagli per caratteristica, e il risultato vuoto per una specie mai catturata.
+* **Statistiche filtrate:** su uno storico di fantasia di sei pescate in due anni, due spot (un torrente dove si cercano trote e un lago dove si cercano cavedani, in due categorie) e due specie, verifica che:
+  * senza pescate tutto sia a zero, le medie non esistano e non ci siano anni da scegliere;
+  * il riepilogo conti le **giornate**: due spot nello stesso giorno sono un'uscita sola (5 giornate e 6 pescate), con media per giornata e quota di giornate senza catture;
+  * il filtro per anno, anche fino a un certo giorno (per il confronto con lo stesso periodo dell'anno prima), e quelli per ambiente e categoria, anche combinati, contino solo le pescate giuste;
+  * con il filtro per specie giornate e giornate senza catture contino solo le pescate in cui la specie si cercava: le uscite al lago non toccano le trote, i cappotti nel torrente sì; una trota presa per caso al lago conta tra le catture (anche nella sezione Specie e nell'andamento mensile, come cattura non cercata) ma non cambia giornate, media per giornata e cappotti;
+  * con più specie insieme valga la stessa regola: la giornata conta se se ne cercava almeno una, ogni cattura vale per la media solo se la sua specie si cercava in quella pescata (una trota al lago tra i cavedani e un cavedano nel torrente tra le trote sono non cercate, e il cappotto nel torrente resta un cappotto anche per il gruppo), la sezione Specie mostra le specie scelte con tutte le loro catture e il filtro non dipende dall'ordine delle specie;
+  * le medie per spot, categoria e fascia oraria contino le pescate (non le giornate), con le specie solo quelle in cui la specie si cercava (il lago a cavedani sparisce dalle trote anche con una trota presa per caso), e siano ordinate per media pesata;
+  * la media pesata, sugli esempi del documento (Rio Alto, Rio Nuovo, Ponte Ruga, Fosso Secco), valga quanto atteso con media generale 2 e ordini i gruppi con il risultato confermato davanti allo spot promettente visitato una volta, che resta sopra lo spot costante, e il cappotto singolo in fondo; senza gruppi la media generale è 0;
+  * con una caratteristica (le trote *Over 30*) riepilogo, andamento e medie per spot contino solo le catture con quella caratteristica, con le uscite che restano quelle in cui si cercava la trota (le giornate con sole trote piccole sono senza catture), e che cambiando specie la caratteristica si tolga; con più caratteristiche (*Over 30* e *Over 40*, segnate solo nella soglia più alta) le catture si sommino e il filtro non dipenda dal loro ordine;
+  * con un meteo di fantasia per tre pescate, le classifiche sul meteo mettano ogni uscita nella classe giusta di pioggia dei giorni prima, andamento e livello della pressione, vento e temperatura, contino a parte le uscite senza meteo (anche con il filtro per specie) e misurino la pioggia sui giorni scelti; i giorni dall'ultima pioggia contino l'ultimo giorno con almeno 5 mm (una pioggia debole più recente non conta) e diano *più di 14 giorni* quando nei 30 giorni scaricati non ce n'è;
+  * le classi del meteo abbiano le soglie attese: 45 mm di pioggia sono *molta* in 3 giorni, *tanta* in 7, *media* in 14 e *poca* in 30, la soglia appartiene alla classe sopra, i giorni dall'ultima pioggia cadano nelle classi 1, 2–3, 4–7, 8–14 e oltre 14, e i giorni di pioggia oltre 30 sono rifiutati;
+  * una pescata il cui spot è stato eliminato conti nello storico ma non nei filtri sul luogo;
+  * le statistiche per specie diano catture, giornate con almeno una cattura e caratteristiche, dalla specie più catturata, senza le specie mai prese nel filtro;
+  * l'andamento mensile dia giornate e catture per ogni mese di ogni anno con almeno una giornata, anche filtrato per specie e anno.
+  * con il **voto** su come si è pescato: senza voti nessuna correzione; votando tre pescate i fattori, calcolati sullo storico, siano quelli del calcolo a mano (*bene* 41/43, *normale* 1, *male* 41/35); la stima usi le catture corrette mentre catture e uscite restano quelle vere, le pescate senza voto non si correggano, la media generale sia sulle catture corrette e i fattori non cambino con il filtro (anno); la classifica per voto contenga solo le pescate votate, senza correzione; il filtro per voto tenga solo quelle pescate.
+* **Calcolo dei fattori del voto** (`FattoriVoto.calcola`, senza database):
+  * senza voti nessuna correzione;
+  * un calcolo a mano: 16 uscite comparabili con media 3, con due giornate per voto, danno *bene* 12/14 e *male* 12/10 (rapporti sull'atteso, 10 giornate neutre, fattori rispetto a *normale*);
+  * una sola giornata *bene* da quattro volte il solito non porta il fattore a 0,25 ma resta tra 0,7 e 1;
+  * lucci e alborelle nello stesso lago si confrontano ognuno con le proprie giornate: *bene* riduce le catture, *male* le aumenta, e con dieci volte le catture i fattori sono gli stessi;
+  * una giornata senza altre comparabili (l'unica a lucci) ha rapporto 1 e non cambia il fattore.
 
 ## 9. `test/spot_state_test.dart` (5 test)
 
@@ -114,22 +141,25 @@ Questa suite verifica lo stato degli spot gestito con Riverpod (`lib/ui/state/sp
 
 Questa suite sostituisce quella dell'elenco degli spot, tolto insieme alla sezione Spot della barra in basso (gli spot si cercano dalla mappa e si consultano nella loro scheda). Verifica la sezione da aprire all'avvio: quella salvata per nome; la posizione numerica salvata dalle versioni con tre sezioni (2, la Mappa, resta la Mappa; 1, la vecchia sezione Spot, riparte dalle Pescate); nessun valore o un valore sconosciuto riparte dalle Pescate.
 
-## 11. `test/modulo_pescata_test.dart` (20 test)
+## 11. `test/modulo_pescata_test.dart` (24 test)
 
 Questa suite verifica le regole del modulo *Registra pescata* (`ModuloPescataNotifier` e `BozzaPescata`) senza interfaccia, sul database in memoria e con una data di "oggi" fissa (`orologioProvider`).
 
-* **Controlli:** verifica che la bozza parta dalla data di oggi e che senza spot e fascia oraria non si possa salvare; che vengano segnalati, con messaggi per l'utente, la data futura, la temperatura dell'acqua fuori intervallo, la riga di catture senza specie o senza totale, la caratteristica che supera il totale e la specie ripetuta (anche con maiuscole diverse); che, corretti i dati, la bozza sia valida e accetti la virgola decimale.
+* **Controlli:** verifica che la bozza parta dalla data di oggi e che senza spot, fascia oraria e almeno una specie cercata non si possa salvare; che vengano segnalati, con messaggi per l'utente, la data futura, la temperatura dell'acqua fuori intervallo, la riga di catture senza specie o senza totale, la caratteristica che supera il totale e la specie ripetuta (anche con maiuscole diverse); che, corretti i dati, la bozza sia valida e accetti la virgola decimale.
 * **Compilazione:** verifica che le condizioni proposte dipendano dall'ambiente dello spot (tutte per il torrente, solo il meteo per il lago), che toccare di nuovo un valore lo tolga e che passare a uno spot di un altro ambiente tolga i valori scelti; che un'esca nuova con il nome di una esistente (maiuscole e spazi diversi) selezioni quella e che la stessa esca nuova non si duplichi; che cambiare la specie di una riga ne tolga le caratteristiche; che una specie scritta al momento scelga quella del catalogo o una già scritta (senza duplicarla), resti in sospeso finché una riga la usa, venga segnalata da `specieScartata` solo quando togliere o cambiare la riga la scarterebbe, e non entri nel catalogo prima del salvataggio.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato, che una riga di catture vuota (o riportata a zero) non conti come modifica mentre fascia oraria e totali sì, e che lo spot già scelto all'apertura (pescata aperta dalla mappa) non sia una modifica dell'utente, a differenza del cambio di spot.
 * **Foto:** verifica che aggiungere e togliere foto cambi la bozza e conti come modifica (togliendole tutte il modulo torna non modificato); che cambiare l'ordine delle foto conti come modifica e che l'ordine si conservi salvando; che le foto si salvino con la pescata, con percorsi relativi di foto e anteprima, e che riaprendo la pescata siano nella bozza senza risultare una modifica.
 * **Catture memorabili:** verifica che le specie proponibili siano solo quelle con catture contate, con le loro caratteristiche contate; che una specie le cui catture sono già tutte memorabili e una caratteristica già usata tante volte quante è contata non si propongano più, tranne per la memorabile che si sta modificando; che cambiando le catture dopo aver aggiunto le memorabili il salvataggio sia bloccato con messaggi chiari (più memorabili che catture, caratteristica non più contata, specie tolta dalle catture); che togliendo dalla pescata un'esca usata da una memorabile (anche un'esca nuova, che viene scartata) la memorabile resti, senza esca e con il resto dei suoi dati; che togliendo la riga di una specie o cambiandone la specie le sue memorabili si tolgano (non se un'altra riga ha la stessa specie); che gli errori da mostrare subito sotto i campi (temperatura, specie ripetuta, caratteristica più del totale, problemi delle memorabili) coincidano con quelli del salvataggio (vedi `scelta_architetturale_controlli_dei_moduli.md`); che aggiungere, sostituire e togliere una cattura memorabile cambi la bozza (togliendola il modulo torna com'era); che le catture memorabili si salvino con la pescata (specie, esca, caratteristica, foto, descrizione) senza cambiare i conteggi, anche con una specie e un'esca nate con la pescata (l'esca è proprio quella appena creata, non un doppione); che riaprendo la pescata siano nella bozza senza risultare una modifica e che togliendone una e salvando sparisca.
+* **Specie cercate:** su uno storico di fantasia verifica che la proposta venga dall'ultima pescata nello spot fino alla data della pescata (registrando una pescata vecchia conta l'ultima fino a quel giorno), per uno spot mai pescato dall'ultima pescata della stessa categoria, e che senza spot o in una categoria senza pescate non ci sia proposta; che la proposta applicata non conti come scelta dell'utente mentre toccare un chip sì; che togliere una specie non dipenda da maiuscole e spazi; che una specie scritta al momento riconosca quella del catalogo, che una nuova nasca salvando la pescata e che riscritta nelle catture con un'altra grafia resti la stessa; che una specie solo cercata conti come usata nel catalogo; che riaprendo una pescata le specie cercate siano nella bozza senza risultare una modifica, che la proposta non venga dalla pescata stessa e che cambiandole e salvando si aggiornino.
+* **Voto:** verifica che il voto parta vuoto, si scelga e si cambi (è una modifica), che toccando di nuovo quello scelto si tolga (il modulo torna non modificato) e che passi alla pescata da salvare.
 * **Salvataggio:** verifica che il salvataggio registri la pescata completa (spot, data, fascia, temperatura, note ripulite, valore della condizione, esca esistente ed esca nuova con la sua descrizione, riepiloghi con dettagli) e che subito dopo l'elenco delle pescate, lo stato *battuto* dello spot e il catalogo delle esche risultino aggiornati; che una specie nuova entri nel catalogo (e nel provider delle specie) solo salvando la pescata.
 
-## 12. `test/registra_pescata_screen_test.dart` (5 test)
+## 12. `test/registra_pescata_screen_test.dart` (6 test)
 
 Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot, specie ed esche sono sostituiti da dati preparati nel test.
 
-* salvando il modulo vuoto il pulsante smette di mostrare il salvataggio in corso e compare il dialogo con i problemi (spot e fascia oraria mancanti);
+* salvando il modulo vuoto il pulsante smette di mostrare il salvataggio in corso e compare il dialogo con i problemi (spot, fascia oraria e specie cercata mancanti);
+* le specie cercate si scelgono con i chip; *Altra specie* aggiunge una specie nuova, che compare scelta e segnata come *nuova* e, tolta, sparisce dai chip;
 * scegliere una fascia oraria la evidenzia, selezionare un'esca aggiorna il conteggio delle selezionate e aggiungere una specie con il suo totale aggiorna il totale della pescata;
 * una temperatura dell'acqua fuori intervallo si segnala subito sotto il campo e il messaggio sparisce correggendola;
 * senza catture contate *Aggiungi cattura memorabile* è disattivato e un testo spiega che la cattura memorabile è una delle catture;
@@ -140,7 +170,7 @@ Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot,
 Questa suite verifica il modulo dello spot (`ModuloSpotNotifier`, `BozzaSpot` e `leggiCoordinata`) senza interfaccia, sul database in memoria.
 
 * **Lettura dei punti:** verifica che `leggiCoordinata` riconosca i formati copiati da Google Maps (due numeri con punto o virgola decimale, separati da virgola, spazio o punto e virgola; gradi-primi-secondi; link completo con il punto o con la vista) e rifiuti testo qualsiasi, un numero solo, coordinate fuori intervallo e i link brevi senza coordinate.
-* **Compilazione:** verifica i messaggi per nome mancante o già usato (anche con maiuscole diverse), categoria e ambiente mancanti, voto e lunghezza non validi (gli stessi errori, per nome già usato, voto e lunghezza, si vedono subito sotto i campi), e che la virgola decimale sia accettata; che i punti si aggiungano, spostino e tolgano, e che con due punti la lunghezza scritta a mano sia ignorata a favore di quella calcolata; che la difficoltà si tolga toccandola di nuovo.
+* **Compilazione:** verifica i messaggi per nome mancante o già usato (anche con maiuscole diverse), categoria, ambiente e tratto mancanti (basta un punto), voto e lunghezza non validi (gli stessi errori, per nome già usato, voto e lunghezza, si vedono subito sotto i campi), e che la virgola decimale sia accettata; che i punti si aggiungano, spostino e tolgano, e che con due punti la lunghezza scritta a mano sia ignorata a favore di quella calcolata; che la difficoltà si tolga toccandola di nuovo.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato e che un testo scritto e poi cancellato non conti; che, modificando uno spot esistente, aggiungere un punto al tratto sia una modifica e toglierlo torni allo stato iniziale, e che conti anche la difficoltà.
 * **Salvataggio:** verifica che uno spot nuovo, con una categoria scritta nel modulo (che entra nel catalogo solo salvando), si salvi con i punti, la lunghezza calcolata, l'accessibilità e le note ripulite; che rinominando lo spot e passando dal torrente al lago venga proposto di collegare il solo *Livello* usato nelle pescate (il meteo è già previsto per il lago), che dopo il collegamento il lago preveda entrambe e che la pescata segua il nuovo nome; che eliminando lo spot le sue pescate restino senza spot; che una categoria scritta al momento scelga quella esistente con lo stesso nome (maiuscole e spazi diversi), che `categoriaScartata` segnali quando sceglierne un'altra scarterebbe quella nuova e che un modulo abbandonato non lasci categorie nel catalogo.
 
@@ -148,7 +178,7 @@ Questa suite verifica il modulo dello spot (`ModuloSpotNotifier`, `BozzaSpot` e 
 
 Questa suite verifica la schermata `ModuloSpotScreen` senza database (spot, categorie e ambienti preparati nel test):
 
-* per uno spot nuovo non c'è il pulsante di eliminazione e salvando il modulo vuoto compare il dialogo con nome, categoria e ambiente mancanti;
+* per uno spot nuovo non c'è il pulsante di eliminazione e salvando il modulo vuoto compare il dialogo con nome, categoria, ambiente e tratto mancanti;
 * un testo che non è un punto mostra l'errore sotto il campo, mentre un punto valido, confermato con il pulsante *Aggiungi punto*, viene aggiunto all'elenco come primo punto, quello del meteo;
 * senza modifiche la freccia indietro chiude subito il modulo; dopo aver scritto il nome chiede *Uscire senza salvare?*: *Annulla* resta nel modulo, *Esci* lo chiude.
 
@@ -157,7 +187,7 @@ Questa suite verifica la schermata `ModuloSpotScreen` senza database (spot, cate
 Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo della pescata in modifica, sul database in memoria, con una data di "oggi" fissa e un Open-Meteo finto (`test/supporto/open_meteo_finto.dart`, condiviso con `meteo_service_test.dart`): nessuna richiesta esce dal test.
 
 * **Elenco:** verifica che l'elenco sia dalla più recente e che i totali delle catture e le pescate con il meteo da scaricare si aggiornino da soli dopo un salvataggio e un'eliminazione; che scaricare il meteo faccia una sola richiesta, porti la pescata a *scaricato*, renda disponibile la pioggia dei giorni precedenti, svuoti l'elenco del meteo mancante e produca il messaggio per l'utente, e che un secondo aggiornamento non faccia richieste e dica che è già tutto scaricato.
-* **Modifica:** verifica che il modulo aperto su una pescata salvata parta dai suoi dati (spot, fascia, temperatura, note, valore della condizione, esca, catture con caratteristiche), che le condizioni del modulo includano quelle usate, che una riga aggiunta riceva una chiave nuova e che il salvataggio aggiorni la stessa pescata (stesso id, nessuna pescata in più, dettagli e totali aggiornati); che una pescata rimasta senza spot si possa modificare senza sceglierne uno.
+* **Modifica:** verifica che il modulo aperto su una pescata salvata parta dai suoi dati (spot, fascia, temperatura, note, valore della condizione, esca, catture con caratteristiche, specie cercate), che le condizioni del modulo includano quelle usate, che una riga aggiunta riceva una chiave nuova e che il salvataggio aggiorni la stessa pescata (stesso id, nessuna pescata in più, dettagli e totali aggiornati); che una pescata rimasta senza spot si possa modificare senza sceglierne uno.
 
 ## 16. `test/elenco_pescate_screen_test.dart` (4 test)
 
@@ -167,11 +197,12 @@ Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * senza pescate compare l'invito a registrarne una.
 
-## 17. `test/migrazioni_test.dart` (13 test)
+## 17. `test/migrazioni_test.dart` (15 test)
 
 Verifica l'aggiornamento dello schema tra versioni (vedi `scelta_architetturale_migrazioni_del_database.md`). I test lavorano su file veri in una cartella temporanea, perché un database in memoria sparisce alla chiusura e non si potrebbe riaprirlo con una versione nuova. Si appoggiano alle fotografie dello schema in `test/schemi/` (istruzioni `CREATE` e dati iniziali di ogni versione) e a `test/supporto/fotografia_schema.dart`, che le scatta, le ricarica e confronta due database (schema normalizzato e contenuto di tutte le tabelle).
 
-* **Schema attuale:** `onCreate` crea esattamente lo schema della fotografia della versione attuale, quindi una modifica allo schema senza alzare la versione fa fallire il test; alla prima esecuzione dopo aver alzato la versione il test scatta la fotografia nuova e chiede di controllarla. Ogni versione fotografata precedente, aperta dall'app, viene aggiornata alla versione attuale e risulta identica a un database nuovo. I passaggi registrati vanno dalla versione 2 a quella attuale senza buchi. Un database della prima stesura della versione 3, con la colonna `icona` e un valore usato in una pescata, aggiornato alla 4 perde la colonna, tiene il valore della pescata con la chiave esterna funzionante e ha lo stesso schema di un database nuovo. Se l'archivio meteo contiene giorni senza codice del tempo, l'aggiornamento alla 5 lo svuota (giorni, ore e collegamenti delle pescate) lasciando pescate e celle; un archivio che ha già i codici resta com'è. L'aggiornamento alla 6 toglie *Plumbeo* e *Ventoso* dal Meteo solo se nessuna pescata li usa, dà le icone ai valori di base e rinumera i valori rimasti come in un database nuovo, con le pescate che seguono il nuovo numero e nessuna chiave esterna rotta.
+* **Schema attuale:** `onCreate` crea esattamente lo schema della fotografia della versione attuale, quindi una modifica allo schema senza alzare la versione fa fallire il test; alla prima esecuzione dopo aver alzato la versione il test scatta la fotografia nuova e chiede di controllarla. Ogni versione fotografata precedente, aperta dall'app, viene aggiornata alla versione attuale e risulta identica a un database nuovo. I passaggi registrati vanno dalla versione 2 a quella attuale senza buchi. Un database della prima stesura della versione 3, con la colonna `icona` e un valore usato in una pescata, aggiornato alla 4 perde la colonna, tiene il valore della pescata con la chiave esterna funzionante e ha lo stesso schema di un database nuovo. Se l'archivio meteo contiene giorni senza codice del tempo, l'aggiornamento alla 5 lo svuota (giorni, ore e collegamenti delle pescate) lasciando pescate e celle; un archivio che ha già i codici resta com'è. L'aggiornamento alla 6 toglie *Plumbeo* e *Ventoso* dal Meteo solo se nessuna pescata li usa, dà le icone ai valori di base e rinumera i valori rimasti come in un database nuovo, con le pescate che seguono il nuovo numero e nessuna chiave esterna rotta. L'aggiornamento alla 7 dà a ogni pescata come specie cercate quelle prese almeno una volta nel suo spot (anche a un cappotto in quello spot), più quelle prese nella pescata stessa se è rimasta senza spot, e nessuna a una pescata in uno spot dove non si è mai preso niente.
+* **Versione 8:** il voto si aggiunge vuoto alle pescate già registrate e accetta solo *male*, *normale* e *bene*.
 * **Meccanismo, con passaggi finti:** ricostruire la tabella `Spot` con un vincolo in più non tocca coordinate, pianificazioni e pescate (le azioni a cascata non partono), ricrea gli indici, lascia le chiavi esterne attive e funzionanti sulla tabella nuova e applica il nuovo vincolo; un passaggio che fallisce, o che lascia righe senza la riga a cui puntano, annulla l'intero aggiornamento lasciando versione e dati come prima; un passaggio mancante blocca l'aggiornamento; un database più recente dell'app non viene aperto né modificato.
 
 ## 18. `test/colori_mappa_test.dart` (10 test)
@@ -274,3 +305,17 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 ## 35. `test/foto_widgets_test.dart` (3 test)
 
 Verifica il riordino delle foto nei moduli (pescata, esca, cattura memorabile), con percorsi di fantasia: tenendo premuta un'anteprima e trascinandola oltre le altre, l'elenco arriva nel nuovo ordine con le stesse foto; senza la funzione di riordino (nelle schede) o con una foto sola le anteprime non si spostano; la sezione *Foto* dei moduli spiega come spostarle quando ce n'è più di una.
+
+## 36. `test/statistiche_screen_test.dart` (9 test)
+
+Questa suite verifica la schermata `StatisticheScreen` senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
+
+* il riepilogo mostra giornate, catture, media per giornata senza le catture non cercate, giornate senza catture con la quota e la riga delle catture prese mentre si cercava altro; senza anno non c'è confronto; le specie mostrano le giornate in cui sono state prese e le caratteristiche; c'è il grafico dell'andamento con la scelta *Catture* / *Media per giornata*;
+* toccando una specie il filtro passa a quella (il riepilogo ne mostra il nome in cima) e compare *Azzera*, che riporta a tutte le specie;
+* con una specie sola compare il chip *Caratteristica*: il riepilogo dice quante catture hanno ciascuna caratteristica; scegliendone una il riepilogo ne mostra il nome accanto alla specie, scegliendone due mostra entrambi i nomi e l'avviso che le catture si sommano; aggiungendo un'altra specie le caratteristiche e il loro chip spariscono;
+* dal pannello delle specie se ne scelgono più di una, le specie nascoste non si propongono e il chip mostra le specie scelte;
+* scegliendo l'anno in corso dal pannello del periodo compare il confronto con l'anno prima fino allo stesso giorno, con le variazioni e la media dell'anno prima;
+* categorie, spot e fasce orarie mostrano la stima e sotto il dato reale (con le catture prese mentre si cercava altro); gli spot sono i primi 10, gli altri con *Mostra tutti*; le fasce sono nell'ordine della giornata; toccando una categoria il filtro passa a quella;
+* la sezione Meteo dice su quante uscite con meteo si basa, mostra le classi nel loro ordine naturale con le loro soglie, scegliendo 3 giorni le soglie della pioggia si riducono, i 30 giorni non sono proposti e i giorni dall'ultima pioggia compaiono nel loro ordine con la soglia scritta;
+* senza uscite votate la sezione *Come ho pescato* lo spiega e la stima non lo dice; con le uscite votate la classifica mostra i voti dal migliore con il loro fattore, la riga sulla stima corretta compare sotto le classifiche e nel meteo, e dal chip *Come ho pescato* si filtra per voto (*Pescato bene*);
+* senza pescate la schermata lo dice.

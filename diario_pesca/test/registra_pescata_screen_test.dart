@@ -62,6 +62,9 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
+      // Con le specie cercate sotto lo spot il testo può essere fuori dalla
+      // parte di lista già costruita: prima ci si scorre.
+      await _scorriFino(tester, find.text('Scegli lo spot per vedere le condizioni del suo ambiente.'));
       expect(find.text('Scegli lo spot per vedere le condizioni del suo ambiente.'), findsOneWidget);
 
       await _scorriFino(tester, find.text('Salva pescata'));
@@ -80,6 +83,32 @@ void main() {
       expect(find.text('Controlla i dati'), findsOneWidget);
       expect(find.text('• Scegli lo spot.'), findsOneWidget);
       expect(find.text('• Scegli la fascia oraria.'), findsOneWidget);
+      expect(find.text('• Indica almeno una specie cercata.'), findsOneWidget);
+    });
+
+    testWidgets('le specie cercate si scelgono con i chip, anche una specie nuova', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Specie cercate'), findsOneWidget);
+      final trota = find.widgetWithText(FilterChip, 'Trota');
+      expect(tester.widget<FilterChip>(trota).selected, isFalse);
+      await tester.tap(trota);
+      await tester.pump();
+      expect(tester.widget<FilterChip>(trota).selected, isTrue);
+
+      await tester.tap(find.text('Altra specie'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Salmerino');
+      await tester.tap(find.text('Aggiungi'));
+      await tester.pumpAndSettle();
+      final salmerino = find.widgetWithText(FilterChip, 'Salmerino (nuova)');
+      expect(tester.widget<FilterChip>(salmerino).selected, isTrue);
+
+      // Tolta, una specie nuova sparisce dai chip
+      await tester.tap(salmerino);
+      await tester.pump();
+      expect(find.text('Salmerino (nuova)'), findsNothing);
     });
 
     testWidgets('fascia oraria, esche e catture si compilano e il totale si aggiorna', (tester) async {

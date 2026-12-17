@@ -6,9 +6,10 @@ import '../state/dipendenze.dart';
 import '../state/mappa_state.dart';
 import '../state/memoria_ui.dart';
 import 'elenco_pescate_screen.dart';
+import 'statistiche_screen.dart';
 
 /// Sezioni della schermata principale, nell'ordine della barra in basso.
-enum Sezione { pescate, mappa }
+enum Sezione { pescate, mappa, statistiche }
 
 /// Sezione da aprire all'avvio, da quella salvata nella [MemoriaUi].
 ///
@@ -22,12 +23,13 @@ Sezione sezioneDaMemoria(Object? salvata) => switch (salvata) {
       _ => Sezione.pescate,
     };
 
-/// Schermata principale: le sezioni dell'app (Pescate e Mappa) con la
+/// Schermata principale: le sezioni dell'app (Pescate, Mappa e Statistiche) con la
 /// barra di navigazione in basso. Gli spot si trovano dalla mappa (con la
 /// ricerca) e dai Cataloghi. Le sezioni restano in memoria passando
 /// dall'una all'altra, così non perdono la posizione nell'elenco o
 /// l'inquadratura della mappa. La mappa viene creata solo la prima volta
-/// che si apre la sua sezione, così non scarica tessere se non serve.
+/// che si apre la sua sezione, così non scarica tessere se non serve; lo
+/// stesso per le statistiche, che non fanno calcoli finché non si aprono.
 ///
 /// La sezione aperta si ricorda anche dopo la chiusura dell'app (vedi
 /// [MemoriaUi]): riaprendola si torna lì, per esempio sulla mappa.
@@ -41,12 +43,14 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   Sezione _sezione = Sezione.pescate;
   bool _mappaAperta = false;
+  bool _statisticheAperte = false;
 
   @override
   void initState() {
     super.initState();
     _sezione = sezioneDaMemoria(ref.read(memoriaUiProvider).leggi(ChiaviMemoria.sezione));
     _mappaAperta = _sezione == Sezione.mappa;
+    _statisticheAperte = _sezione == Sezione.statistiche;
     _eliminaFotoOrfane();
   }
 
@@ -66,6 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() {
       _sezione = sezione;
       if (sezione == Sezione.mappa) _mappaAperta = true;
+      if (sezione == Sezione.statistiche) _statisticheAperte = true;
     });
     ref.read(memoriaUiProvider).scrivi(ChiaviMemoria.sezione, sezione.name);
   }
@@ -83,6 +88,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         children: [
           const ElencoPescateScreen(),
           if (_mappaAperta) const MappaScreen() else const SizedBox.shrink(),
+          if (_statisticheAperte) const StatisticheScreen() else const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -98,6 +104,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
             label: 'Mappa',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart),
+            label: 'Statistiche',
           ),
         ],
       ),
