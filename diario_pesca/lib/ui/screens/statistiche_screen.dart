@@ -852,8 +852,8 @@ List<String> _nomiCaratteristiche(WidgetRef ref, FiltroStatistiche filtro) {
 // Meteo
 // ---------------------------------------------------------------------------
 
-/// Catture secondo il meteo: pioggia dei giorni prima (3, 7, 14 o 30, a
-/// scelta), andamento e livello della pressione, vento e temperatura
+/// Catture secondo il meteo: pioggia dei giorni prima (3, 7 o 14, a
+/// scelta), giorni dall'ultima pioggia, andamento e livello della pressione, vento e temperatura
 /// dell'aria nella fascia oraria. Stesse classifiche e stessa stima degli
 /// spot; le classi restano nel loro ordine naturale.
 class _SezioneMeteo extends ConsumerWidget {
@@ -881,6 +881,14 @@ class _SezioneMeteo extends ConsumerWidget {
         'media': 'Media (${_mm(s[1])}–${_mm(s[2])} mm)',
         'tanta': 'Tanta (${_mm(s[2])}–${_mm(s[3])} mm)',
         'molta': 'Molta (da ${_mm(s[3])} mm)',
+      };
+      final soglia = _mm(StatisticheMeteo.sogliaPioggiaSignificativa);
+      const giorniDallaPioggia = {
+        'g1': 'Ieri',
+        'g2': '2–3 giorni',
+        'g4': '4–7 giorni',
+        'g8': '8–14 giorni',
+        'g15': 'Più di 14 giorni',
       };
       const andamento = {'calo': 'In calo', 'stabile': 'Stabile', 'aumento': 'In aumento'};
       const pressione = {
@@ -932,6 +940,15 @@ class _SezioneMeteo extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           classifica(m.pioggia, pioggia),
+          sotto('Giorni dall\'ultima pioggia'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              'Dall\'ultimo giorno con almeno $soglia mm, senza contare il giorno della pescata.',
+              style: testo.bodySmall,
+            ),
+          ),
+          classifica(m.giorniDallaPioggia, giorniDallaPioggia),
           sotto('Andamento della pressione nelle 24 ore'),
           classifica(m.andamentoPressione, andamento),
           sotto('Pressione'),
@@ -939,6 +956,14 @@ class _SezioneMeteo extends ConsumerWidget {
           sotto('Vento'),
           classifica(m.vento, vento),
           sotto('Temperatura dell\'aria'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              'Media delle ore della fascia oraria, a 2 m dal suolo nella zona dello spot: '
+              'è l\'aria, non l\'acqua.',
+              style: testo.bodySmall,
+            ),
+          ),
           classifica(m.temperatura, temperatura),
         ],
       );

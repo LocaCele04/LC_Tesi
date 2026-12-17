@@ -124,12 +124,14 @@ final datiStatisticheProvider = FutureProvider.autoDispose<DatiStatistiche>((ref
 });
 
 /// Giorni prima della pescata su cui si somma la pioggia nelle statistiche
-/// sul meteo (3, 7, 14 o 30). Resta finché l'app è aperta.
+/// sul meteo (3, 7 o 14: su finestre più lunghe piove quasi sempre qualcosa,
+/// e il lungo periodo lo dicono i giorni dall'ultima pioggia). Resta finché
+/// l'app è aperta.
 final giorniPioggiaProvider = NotifierProvider<GiorniPioggiaNotifier, int>(GiorniPioggiaNotifier.new);
 
 class GiorniPioggiaNotifier extends Notifier<int> {
   /// Le scelte proposte.
-  static const scelte = [3, 7, 14, 30];
+  static const scelte = [3, 7, 14];
 
   @override
   int build() => 7;

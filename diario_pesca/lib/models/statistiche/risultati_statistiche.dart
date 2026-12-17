@@ -254,8 +254,8 @@ class MedieRaggruppate {
 }
 
 /// Catture secondo il meteo delle pescate: per ogni grandezza (pioggia dei
-/// giorni prima, andamento e livello della pressione, vento, temperatura
-/// dell'aria) le uscite divise in classi, con la stessa media pesata e la
+/// giorni prima, giorni dall'ultima pioggia, andamento e livello della
+/// pressione, vento, temperatura dell'aria) le uscite divise in classi, con la stessa media pesata e la
 /// stessa regola delle specie di [MedieRaggruppate]. Le chiavi dei gruppi
 /// sono le classi qui sotto ([classiPioggia] ecc.).
 ///
@@ -266,6 +266,10 @@ class StatisticheMeteo {
   final int giorniPioggia;
 
   final MedieRaggruppate pioggia;
+
+  /// Giorni dall'ultimo giorno con almeno [sogliaPioggiaSignificativa] mm.
+  final MedieRaggruppate giorniDallaPioggia;
+
   final MedieRaggruppate andamentoPressione;
   final MedieRaggruppate pressione;
   final MedieRaggruppate vento;
@@ -280,6 +284,7 @@ class StatisticheMeteo {
   StatisticheMeteo({
     required this.giorniPioggia,
     required this.pioggia,
+    required this.giorniDallaPioggia,
     required this.andamentoPressione,
     required this.pressione,
     required this.vento,
@@ -294,11 +299,27 @@ class StatisticheMeteo {
   static const classiPioggia = ['nessuna', 'poca', 'media', 'tanta', 'molta'];
 
   /// Soglie tra le classi della pioggia in **mm al giorno**: moltiplicate
-  /// per i giorni, così 60 mm in 3 giorni sono "molta" e in 30 giorni "poca".
+  /// per i giorni, così 45 mm in 3 giorni sono "molta" e in 14 giorni "media".
+  /// Proporzionarle ai giorni regge fino a due settimane: su finestre più
+  /// lunghe piove quasi sempre qualcosa, e per il lungo periodo c'è
+  /// [giorniDallaPioggia].
   static const soglieMmAlGiorno = [0.3, 2.0, 5.0, 10.0];
 
   /// Classe della pioggia di [mm] caduti in [giorni] giorni.
   static String classePioggia(double mm, int giorni) => classiPioggia[_indice(mm / giorni, soglieMmAlGiorno)];
+
+  /// Pioggia minima in un giorno perché conti come "ultima pioggia" (mm):
+  /// sotto, il terreno la assorbe e il corso d'acqua non cambia.
+  static const sogliaPioggiaSignificativa = 5.0;
+
+  /// Classi dei giorni dall'ultima pioggia: ieri, 2–3, 4–7, 8–14, oltre 14
+  /// (anche quando nei 30 giorni scaricati non è mai piovuto abbastanza).
+  static const classiGiorniDallaPioggia = ['g1', 'g2', 'g4', 'g8', 'g15'];
+  static const soglieGiorniDallaPioggia = [2.0, 4.0, 8.0, 15.0];
+
+  /// Classe di [giorni] dall'ultima pioggia (1 = ieri).
+  static String classeGiorniDallaPioggia(int giorni) =>
+      classiGiorniDallaPioggia[_indice(giorni.toDouble(), soglieGiorniDallaPioggia)];
 
   static const classiAndamento = ['calo', 'stabile', 'aumento'];
 

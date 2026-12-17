@@ -249,7 +249,8 @@ class StatisticheService {
   }
 
   /// Catture secondo il meteo delle pescate nel [filtro] (vedi
-  /// [StatisticheMeteo]): pioggia dei [giorniPioggia] giorni prima, andamento
+  /// [StatisticheMeteo]): pioggia dei [giorniPioggia] giorni prima, giorni
+  /// dall'ultima pioggia significativa, andamento
   /// e livello della pressione, vento e temperatura dell'aria nelle ore della
   /// fascia oraria. L'unità è la pescata, come per gli spot, e vale la stessa
   /// regola delle specie; le pescate senza meteo scaricato sono solo contate.
@@ -271,7 +272,7 @@ class StatisticheService {
     ''', base.argomentiConCatture);
 
     final gruppi = {
-      for (final g in ['pioggia', 'andamento', 'pressione', 'vento', 'temperatura']) g: <String, List<int>>{},
+      for (final g in ['pioggia', 'giorniDallaPioggia', 'andamento', 'pressione', 'vento', 'temperatura']) g: <String, List<int>>{},
     };
     void conta(String grandezza, String classe, Map<String, Object?> r) {
       final t = gruppi[grandezza]!.putIfAbsent(classe, () => [0, 0, 0]);
@@ -300,6 +301,26 @@ class StatisticheService {
       ];
       if (piogge.isNotEmpty) {
         conta('pioggia', StatisticheMeteo.classePioggia(piogge.reduce((a, b) => a + b), giorniPioggia), r);
+      }
+
+      // Giorni dall'ultimo giorno con pioggia significativa (1 = ieri). Se
+      // nei giorni scaricati non c'è, conta come "oltre 14" solo se i dati
+      // arrivano abbastanza indietro da dirlo.
+      int? giorniDallaPioggia;
+      var giorniNoti = 0;
+      for (final g in meteo.giorni) {
+        if (g.pioggiaMm == null || !g.data.isBefore(giorno)) continue;
+        final distanza = _giorniTra(g.data, giorno);
+        if (distanza > giorniNoti) giorniNoti = distanza;
+        if (g.pioggiaMm! >= StatisticheMeteo.sogliaPioggiaSignificativa &&
+            (giorniDallaPioggia == null || distanza < giorniDallaPioggia)) {
+          giorniDallaPioggia = distanza;
+        }
+      }
+      final ultimaSoglia = StatisticheMeteo.soglieGiorniDallaPioggia.last.toInt();
+      if (giorniDallaPioggia == null && giorniNoti >= ultimaSoglia) giorniDallaPioggia = ultimaSoglia;
+      if (giorniDallaPioggia != null) {
+        conta('giorniDallaPioggia', StatisticheMeteo.classeGiorniDallaPioggia(giorniDallaPioggia), r);
       }
 
       // Pressione, vento e temperatura nelle ore della fascia oraria.
@@ -331,6 +352,7 @@ class StatisticheService {
     return StatisticheMeteo(
       giorniPioggia: giorniPioggia,
       pioggia: medie('pioggia'),
+      giorniDallaPioggia: medie('giorniDallaPioggia'),
       andamentoPressione: medie('andamento'),
       pressione: medie('pressione'),
       vento: medie('vento'),
@@ -339,6 +361,11 @@ class StatisticheService {
       usciteSenzaMeteo: senzaMeteo,
     );
   }
+
+  /// Giorni di calendario da [da] ad [a] (in UTC, per non sbagliare di uno
+  /// al cambio dell'ora legale).
+  static int _giorniTra(DateTime da, DateTime a) =>
+      DateTime.utc(a.year, a.month, a.day).difference(DateTime.utc(da.year, da.month, da.day)).inDays;
 }
 
 /// Parte comune delle query delle statistiche.

@@ -70,6 +70,10 @@ Widget _app({DatiStatistiche? dati}) => ProviderScope(
               MediaPerGruppo(chiave: 'molta', uscite: 1, catture: 4),
               MediaPerGruppo(chiave: 'nessuna', uscite: 2, catture: 3),
             ]),
+            giorniDallaPioggia: MedieRaggruppate(const [
+              MediaPerGruppo(chiave: 'g15', uscite: 1, catture: 5),
+              MediaPerGruppo(chiave: 'g1', uscite: 2, catture: 2),
+            ]),
             andamentoPressione: MedieRaggruppate(const [MediaPerGruppo(chiave: 'calo', uscite: 3, catture: 7)]),
             pressione: MedieRaggruppate(const [MediaPerGruppo(chiave: 'bassa', uscite: 3, catture: 7)]),
             vento: MedieRaggruppate(const [MediaPerGruppo(chiave: 'calmo', uscite: 3, catture: 7)]),
@@ -253,7 +257,7 @@ void main() {
       expect(find.widgetWithText(FilterChip, 'Valle'), findsOneWidget);
     });
 
-    testWidgets('meteo: classi nel loro ordine, soglie della pioggia secondo i giorni scelti', (tester) async {
+    testWidgets('meteo: classi nel loro ordine, soglie della pioggia secondo i giorni scelti, giorni dall\'ultima pioggia', (tester) async {
       await _schermoAlto(tester);
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
@@ -264,6 +268,12 @@ void main() {
         tester.getTopLeft(find.text('Nessuna (sotto 2,1 mm)')).dy,
         lessThan(tester.getTopLeft(find.text('Molta (da 70 mm)')).dy),
       );
+      // Giorni dall'ultima pioggia: "Ieri" prima di "Più di 14 giorni", con la soglia scritta
+      expect(
+        tester.getTopLeft(find.text('Ieri')).dy,
+        lessThan(tester.getTopLeft(find.text('Più di 14 giorni')).dy),
+      );
+      expect(find.textContaining('almeno 5 mm'), findsOneWidget);
       expect(find.text('In calo'), findsOneWidget);
       expect(find.text('Bassa (sotto 1010 hPa)'), findsOneWidget);
       expect(find.text('Calmo (sotto 10 km/h)'), findsOneWidget);
@@ -274,6 +284,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Molta (da 30 mm)'), findsOneWidget);
       expect(find.text('Molta (da 70 mm)'), findsNothing);
+      // I 30 giorni non si propongono più
+      expect(find.text('30 giorni'), findsNothing);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {

@@ -455,15 +455,30 @@ void main() {
       expect(m.usciteConMeteo, 3);
       expect(m.usciteSenzaMeteo, 3);
       expect(classi(m.pioggia), [('media', 1, 0), ('molta', 1, 4), ('nessuna', 1, 3)]);
+      // Ultima pioggia di almeno 5 mm: ieri con 10 mm al giorno; con 0 o
+      // 3 mm al giorno mai nei 30 giorni, quindi "più di 14 giorni"
+      expect(classi(m.giorniDallaPioggia), [('g1', 1, 4), ('g15', 2, 3)]);
       expect(classi(m.andamentoPressione), [('aumento', 1, 4), ('calo', 1, 0), ('stabile', 1, 3)]);
       expect(classi(m.pressione), [('alta', 1, 4), ('bassa', 1, 0), ('normale', 1, 3)]);
       expect(classi(m.vento), [('calmo', 1, 3), ('forte', 1, 0), ('moderato', 1, 4)]);
       expect(classi(m.temperatura), [('t0', 1, 4), ('t2', 1, 3), ('t4', 1, 0)]);
 
       // La pioggia si misura sui giorni scelti: 3 mm al giorno sono "media"
-      // su 7 giorni (21 mm) come su 30 (90 mm)
-      final trenta = await statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico, giorniPioggia: 30);
-      expect(classi(trenta.pioggia), [('media', 1, 0), ('molta', 1, 4), ('nessuna', 1, 3)]);
+      // su 7 giorni (21 mm) come su 14 (42 mm)
+      final quattordici = await statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico, giorniPioggia: 14);
+      expect(classi(quattordici.pioggia), [('media', 1, 0), ('molta', 1, 4), ('nessuna', 1, 3)]);
+      // I giorni dall'ultima pioggia non dipendono dai giorni scelti
+      expect(classi(quattordici.giorniDallaPioggia), [('g1', 1, 4), ('g15', 2, 3)]);
+
+      // Una pioggia forte 5 giorni prima e una debole ieri: conta quella forte
+      await db.update('MeteoGiornaliero', {'pioggia_mm': 4},
+          where: 'data = ? AND cella_id = (SELECT cella_id FROM PescataMeteo WHERE pescata_id = ?)',
+          whereArgs: ['2025-05-09', idPescate[0]]);
+      await db.update('MeteoGiornaliero', {'pioggia_mm': 12},
+          where: 'data = ? AND cella_id = (SELECT cella_id FROM PescataMeteo WHERE pescata_id = ?)',
+          whereArgs: ['2025-05-05', idPescate[0]]);
+      final dopo = await statistiche.getStatisticheMeteo(FiltroStatistiche.tuttoLoStorico);
+      expect(classi(dopo.giorniDallaPioggia), [('g1', 1, 4), ('g15', 1, 0), ('g4', 1, 3)]);
 
       // Con la specie contano solo le uscite in cui la si cercava: niente
       // lago, e le tre uscite senza meteo diventano una sola
@@ -473,12 +488,16 @@ void main() {
     });
 
     test('classi del meteo: soglie per giorno di pioggia, pressione, vento, temperatura', () {
-      // 45 mm sono "molta" in 3 giorni, "tanta" in 7, "media" in 14, "poca" in 30
+      // 45 mm sono "molta" in 3 giorni, "tanta" in 7, "media" in 14 (e "poca"
+      // in 30: la funzione vale per ogni finestra anche se l'app non la propone)
       expect(StatisticheMeteo.classePioggia(45, 3), 'molta');
       expect(StatisticheMeteo.classePioggia(45, 7), 'tanta');
       expect(StatisticheMeteo.classePioggia(45, 14), 'media');
       expect(StatisticheMeteo.classePioggia(45, 30), 'poca');
       expect(StatisticheMeteo.classePioggia(0, 7), 'nessuna');
+      // Giorni dall'ultima pioggia: 1 ieri, poi 2–3, 4–7, 8–14, oltre 14
+      expect([for (final g in [1, 2, 3, 4, 7, 8, 14, 15, 30]) StatisticheMeteo.classeGiorniDallaPioggia(g)],
+          ['g1', 'g2', 'g2', 'g4', 'g4', 'g8', 'g8', 'g15', 'g15']);
       // La soglia appartiene alla classe sopra
       expect(StatisticheMeteo.classePressione(1010), 'normale');
       expect(StatisticheMeteo.classePressione(1020), 'alta');
