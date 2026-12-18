@@ -307,6 +307,14 @@ class _RigaPescata extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8),
                 child: Icon(iconaValore(nome), size: 16, color: colori.onSurfaceVariant),
               ),
+          if (iconaSforzo(pescata.sforzo) case final icona?)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                message: 'Tratto pescato ${etichettaSforzo(pescata.sforzo!).toLowerCase()}',
+                child: Icon(icona, size: 16, color: colori.onSurfaceVariant),
+              ),
+            ),
           if (haMemorabili)
             Padding(
               padding: const EdgeInsets.only(left: 8),

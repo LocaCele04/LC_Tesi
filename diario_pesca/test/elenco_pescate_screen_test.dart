@@ -118,6 +118,41 @@ void main() {
       expect(GiornataDiPesca.raggruppa(const []), isEmpty);
     });
 
+    testWidgets('lo sforzo: un cerchio pieno per un quarto o per metà, niente per tutto o senza', (tester) async {
+      await tester.pumpWidget(_app([
+        Pescata(
+          id: 4,
+          data: DateTime(2026, 11, 14),
+          fasciaOraria: FasciaOraria.alba,
+          spotNome: 'Valbrina',
+          sforzo: SforzoPescata.poco,
+        ),
+        Pescata(
+          id: 3,
+          data: DateTime(2026, 11, 14),
+          fasciaOraria: FasciaOraria.sera,
+          spotNome: 'Riva Bassa',
+          sforzo: SforzoPescata.parte,
+        ),
+        Pescata(
+          id: 2,
+          data: DateTime(2026, 11, 7),
+          fasciaOraria: FasciaOraria.sera,
+          spotNome: 'Ponte Ruga',
+          sforzo: SforzoPescata.tutto,
+        ),
+        Pescata(id: 1, data: DateTime(2026, 10, 4), fasciaOraria: FasciaOraria.mattina, spotNome: 'Lago Nero'),
+      ]));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.timelapse), findsOneWidget);
+      expect(find.byTooltip('Tratto pescato poco'), findsOneWidget);
+      expect(find.byIcon(Icons.contrast), findsOneWidget);
+      expect(find.byTooltip('Tratto pescato in parte'), findsOneWidget);
+      // Tutto e senza indicazione: il caso normale, nessuna icona
+      expect(find.byTooltip('Tratto pescato tutto'), findsNothing);
+    });
+
     testWidgets('senza pescate invita a registrarne una', (tester) async {
       await tester.pumpWidget(_app(const []));
       await tester.pumpAndSettle();
