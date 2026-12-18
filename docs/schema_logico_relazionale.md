@@ -1,6 +1,6 @@
 # Schema Logico Relazionale
 
-Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 8** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
+Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 9** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
 
 ---
 
@@ -93,6 +93,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `note`: TEXT *(NULL)*
 * *`spot_nome`*: TEXT *(FK, NULL)* $\rightarrow$ `Spot(nome)` — `ON DELETE SET NULL`, `ON UPDATE CASCADE`. Nullable solo per consentire il `SET NULL` quando uno spot viene eliminato: alla creazione lo spot è obbligatorio (vedi §3.4)
 * `voto`: TEXT *(NULL)* — `male | normale | bene`: come si è pescato, cioè quanto le catture fatte si avvicinano a quelle che la giornata permetteva senza errori. Facoltativo; le pescate registrate prima della versione 8 restano senza voto (non diventano *normale*). Serve a correggere la stima delle statistiche *(dalla versione 8)*
+* `sforzo`: TEXT *(NULL)* — `poco | parte | tutto`: quanto si è pescato il tratto (quanta parte se ne è battuta, o quanto tempo ci si è passato). Facoltativo; le pescate registrate prima della versione 9 restano senza. Nelle statistiche una pescata *poco* conta come un quarto di uscita, *parte* come metà *(dalla versione 9)*
 
 ### **Pescata_Condizione** *(valore scelto per una condizione in una pescata)*
 * *`pescata_id`*: INTEGER **(PK, FK)** $\rightarrow$ `Pescata(id)` — `ON DELETE CASCADE`

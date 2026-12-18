@@ -95,6 +95,9 @@ class BozzaPescata {
   /// quelle che la giornata permetteva senza errori.
   final VotoPescata? voto;
 
+  /// Quanto si è pescato il tratto (facoltativo).
+  final SforzoPescata? sforzo;
+
   const BozzaPescata({
     this.originale,
     this.spotNome,
@@ -111,6 +114,7 @@ class BozzaPescata {
     this.memorabili = const [],
     this.specieCercate = const [],
     this.voto,
+    this.sforzo,
   });
 
   /// Bozza per modificare [pescata], salvata in uno spot di [ambiente]
@@ -143,6 +147,7 @@ class BozzaPescata {
         memorabili: pescata.cattureMemorabili,
         specieCercate: pescata.specieCercate,
         voto: pescata.voto,
+        sforzo: pescata.sforzo,
       );
 
   bool get isNuova => originale == null;
@@ -175,6 +180,7 @@ class BozzaPescata {
       tempAcqua.trim(),
       note.trim(),
       'voto:${voto?.name ?? ''}',
+      'sforzo:${sforzo?.name ?? ''}',
       'foto:${foto.map((f) => f.percorso).join(',')}',
       for (final m in memorabili)
         [
@@ -204,6 +210,8 @@ class BozzaPescata {
     List<String>? specieCercate,
     VotoPescata? voto,
     bool senzaVoto = false,
+    SforzoPescata? sforzo,
+    bool senzaSforzo = false,
   }) {
     return BozzaPescata(
       originale: originale,
@@ -221,6 +229,7 @@ class BozzaPescata {
       memorabili: memorabili ?? this.memorabili,
       specieCercate: specieCercate ?? this.specieCercate,
       voto: senzaVoto ? null : (voto ?? this.voto),
+      sforzo: senzaSforzo ? null : (sforzo ?? this.sforzo),
     );
   }
 
@@ -433,6 +442,7 @@ class BozzaPescata {
       esche: esche,
       specieCercate: specieCercate,
       voto: voto,
+      sforzo: sforzo,
       riepiloghiSpecie: [
         for (final c in catture)
           RiepilogoSpecie(
@@ -764,6 +774,10 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
   /// Come si è pescato; `null` toglie il voto.
   void impostaVoto(VotoPescata? voto) =>
       state = voto == null ? state.copyWith(senzaVoto: true) : state.copyWith(voto: voto);
+
+  /// Quanto si è pescato il tratto; `null` lo toglie.
+  void impostaSforzo(SforzoPescata? sforzo) =>
+      state = sforzo == null ? state.copyWith(senzaSforzo: true) : state.copyWith(sforzo: sforzo);
 
   /// Aggiunge in fondo le foto appena scelte o scattate.
   void aggiungiFoto(List<Foto> nuove) => state = state.copyWith(foto: [...state.foto, ...nuove]);

@@ -7,6 +7,7 @@ import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/ui/screens/statistiche_screen.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
 import 'package:diario_pesca/ui/state/dipendenze.dart';
+import 'package:diario_pesca/ui/state/memoria_ui.dart';
 import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:diario_pesca/ui/state/statistiche_state.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -61,8 +62,9 @@ final _dati = DatiStatistiche(
   ]),
 );
 
-Widget _app({DatiStatistiche? dati}) => ProviderScope(
+Widget _app({DatiStatistiche? dati, MemoriaUi? memoria}) => ProviderScope(
       overrides: [
+        if (memoria != null) memoriaUiProvider.overrideWithValue(memoria),
         datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
         meteoStatisticheProvider.overrideWith(
           (ref) async => StatisticheMeteo(
@@ -289,16 +291,41 @@ void main() {
       expect(find.text('30 giorni'), findsNothing);
     });
 
-    testWidgets('come ho pescato: senza voti lo spiega; con i voti fattori, nota sulla stima e filtro', (tester) async {
+    testWidgets('classifiche: la spiegazione si apre dalla "i"; il voto non corregge finché non si accende la correzione',
+        (tester) async {
       await _schermoAlto(tester);
-      await tester.pumpWidget(_app());
+      final memoria = MemoriaUiInRam();
+      await tester.pumpWidget(_app(memoria: memoria));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Nessuna uscita votata'), findsOneWidget);
-      expect(find.textContaining('tiene conto anche di come hai pescato'), findsNothing);
+      // La spiegazione non occupa spazio nella pagina: c'è il titolo con la "i", sopra le categorie
+      expect(find.textContaining('conta un quarto'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Classifiche')).dy,
+        lessThan(tester.getTopLeft(find.text('Categorie')).dy),
+      );
+      await tester.tap(find.byTooltip('Come si leggono le classifiche'));
+      await tester.pumpAndSettle();
+      expect(find.text('Come si leggono le classifiche'), findsOneWidget);
+      expect(find.textContaining('conta un quarto, in parte la metà'), findsOneWidget);
+      // Correzione per il voto spenta in partenza: il voto non cambia la stima
+      expect(find.textContaining('per ora non cambia la stima'), findsOneWidget);
+      final interruttore = find.widgetWithText(SwitchListTile, 'Correggi la stima per come ho pescato');
+      expect(tester.widget<SwitchListTile>(interruttore).value, isFalse);
 
-      // Una nuova schermata con le uscite votate
-      await tester.pumpWidget(const SizedBox());
+      // Accendendola si ricorda tra un avvio e l'altro
+      await tester.ensureVisible(interruttore);
+      await tester.tap(interruttore);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(interruttore).value, isTrue);
+      expect(memoria.leggi(ChiaviMemoria.correzioneVoto), isTrue);
+      // Senza uscite votate nessun fattore
+      expect(find.textContaining('Per ora nessuna uscita votata'), findsOneWidget);
+    });
+
+    testWidgets('classifiche: con la correzione accesa e le uscite votate la spiegazione mostra i fattori', (tester) async {
+      await _schermoAlto(tester);
       await tester.pumpWidget(_app(
+        memoria: MemoriaUiInRam({ChiaviMemoria.correzioneVoto: true}),
         dati: DatiStatistiche(
           riepilogo: _dati.riepilogo,
           specie: _dati.specie,
@@ -306,10 +333,7 @@ void main() {
           perCategoria: _dati.perCategoria,
           perSpot: _dati.perSpot,
           perFascia: _dati.perFascia,
-          perVoto: MedieRaggruppate(const [
-            MediaPerGruppo(chiave: 'male', uscite: 2, catture: 2),
-            MediaPerGruppo(chiave: 'bene', uscite: 4, catture: 20),
-          ]),
+          correzioneVoto: true,
           fattori: const FattoriVoto(
             fattori: {VotoPescata.male: 1.25, VotoPescata.normale: 1, VotoPescata.bene: 0.8},
             giornate: {VotoPescata.male: 2, VotoPescata.normale: 0, VotoPescata.bene: 4},
@@ -317,22 +341,35 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Nessuna uscita votata'), findsNothing);
-      // Dal migliore, con il fattore in uso
+      await tester.tap(find.byTooltip('Come si leggono le classifiche'));
+      await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.text('Bene (fattore ×0,8)')).dy,
-        lessThan(tester.getTopLeft(find.text('Male (fattore ×1,25)')).dy),
+        find.textContaining('Su 6 uscite votate le catture contano ×0,8 se hai pescato bene e ×1,25 se hai pescato male.'),
+        findsOneWidget,
       );
-      // La nota c'è sotto le classifiche e nel meteo
-      expect(find.textContaining('tiene conto anche di come hai pescato (su 6 uscite votate)'), findsNWidgets(2));
+      expect(
+        tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Correggi la stima per come ho pescato')).value,
+        isTrue,
+      );
+      // Niente classifica né filtro per voto
+      expect(find.text('Come ho pescato'), findsNothing);
+    });
 
-      // Filtro per voto
-      await tester.tap(find.widgetWithText(FilterChip, 'Come ho pescato'));
+    testWidgets('sforzo: con uscite che contano meno la riga di ogni voce resta con le uscite vere', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(
+        dati: DatiStatistiche(
+          riepilogo: _dati.riepilogo,
+          specie: _dati.specie,
+          andamento: _dati.andamento,
+          perCategoria: _dati.perCategoria,
+          perSpot: MedieRaggruppate(const [MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 3, catture: 6, uscitePesate: 2)]),
+          perFascia: _dati.perFascia,
+        ),
+      ));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'Bene'));
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(FilterChip, 'Pescato bene'), findsOneWidget);
-      expect(find.text('Azzera'), findsOneWidget);
+      // Il dato reale resta quello delle uscite vere
+      expect(find.text('6 catture in 3 uscite (media 2)'), findsWidgets);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {

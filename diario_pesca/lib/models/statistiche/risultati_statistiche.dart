@@ -165,8 +165,7 @@ class AndamentoMese {
 }
 
 /// Per cosa si raggruppano le uscite nelle medie di [MedieRaggruppate].
-/// [voto] è il voto su come si è pescato (solo le pescate votate).
-enum Raggruppamento { spot, categoria, fasciaOraria, voto }
+enum Raggruppamento { spot, categoria, fasciaOraria }
 
 /// Uscite e catture di un gruppo (uno spot, una categoria, una fascia
 /// oraria) nel filtro scelto.
@@ -195,16 +194,25 @@ class MediaPerGruppo {
   /// [catture].
   final double? cattureCorrette;
 
+  /// [uscite] pesate per quanto si è pescato il tratto (vedi
+  /// [SforzoPescata]), o `null` se tutte valgono un'uscita intera. Entrano
+  /// solo nella stima: il dato reale resta [uscite].
+  final double? uscitePesate;
+
   const MediaPerGruppo({
     required this.chiave,
     required this.uscite,
     required this.catture,
     this.cattureNonCercate = 0,
     this.cattureCorrette,
+    this.uscitePesate,
   });
 
   /// Catture usate dalla stima: quelle corrette, se ci sono.
   double get catturePerStima => cattureCorrette ?? catture.toDouble();
+
+  /// Uscite usate dalla stima: quelle pesate per lo sforzo, se ci sono.
+  double get uscitePerStima => uscitePesate ?? uscite.toDouble();
 
   /// Catture per uscita, senza correzioni.
   double get mediaReale => uscite == 0 ? 0 : catture / uscite;
@@ -215,10 +223,11 @@ class MediaPerGruppo {
   /// fortunata (o un cappotto) in uno spot visto una volta sola non va da
   /// sola in cima (o in fondo) alla classifica, ma conta.
   ///
-  /// Usa [catturePerStima]: con il voto su come si è pescato è la stima "a
-  /// parità di modo di pescare".
+  /// Usa [catturePerStima] e [uscitePerStima]: con il voto su come si è
+  /// pescato e lo sforzo è la stima "a parità di modo di pescare e di tratto
+  /// battuto".
   double mediaPesata(double mediaGenerale, {int k = MedieRaggruppate.k}) =>
-      (catturePerStima + k * mediaGenerale) / (uscite + k);
+      (catturePerStima + k * mediaGenerale) / (uscitePerStima + k);
 
   @override
   bool operator ==(Object other) =>
@@ -228,14 +237,16 @@ class MediaPerGruppo {
           uscite == other.uscite &&
           catture == other.catture &&
           cattureNonCercate == other.cattureNonCercate &&
-          cattureCorrette == other.cattureCorrette;
+          cattureCorrette == other.cattureCorrette &&
+          uscitePesate == other.uscitePesate;
 
   @override
-  int get hashCode => Object.hash(chiave, uscite, catture, cattureNonCercate, cattureCorrette);
+  int get hashCode => Object.hash(chiave, uscite, catture, cattureNonCercate, cattureCorrette, uscitePesate);
 
   @override
   String toString() => 'MediaPerGruppo($chiave: $catture in $uscite uscite, $cattureNonCercate non cercate'
-      '${cattureCorrette == null ? '' : ', $cattureCorrette corrette'})';
+      '${cattureCorrette == null ? '' : ', $cattureCorrette corrette'}'
+      '${uscitePesate == null ? '' : ', $uscitePesate uscite pesate'})';
 }
 
 /// Le medie di tutti i gruppi di un [Raggruppamento], dal migliore per
@@ -246,8 +257,8 @@ class MedieRaggruppate {
   static const k = 2;
 
   /// Catture per uscita su tutte le uscite dei gruppi (con le catture
-  /// corrette, se ci sono, così stima e media generale sono sulla stessa
-  /// scala).
+  /// corrette e le uscite pesate, se ci sono, così stima e media generale
+  /// sono sulla stessa scala).
   final double mediaGenerale;
 
   /// Dal più alto per media pesata (a pari merito, più uscite prima).
@@ -258,7 +269,7 @@ class MedieRaggruppate {
         gruppi = List.unmodifiable(_ordina(gruppi, _mediaGenerale(gruppi)));
 
   static double _mediaGenerale(List<MediaPerGruppo> gruppi) {
-    final uscite = gruppi.fold<int>(0, (s, g) => s + g.uscite);
+    final uscite = gruppi.fold<double>(0, (s, g) => s + g.uscitePerStima);
     return uscite == 0 ? 0 : gruppi.fold<double>(0, (s, g) => s + g.catturePerStima) / uscite;
   }
 
@@ -284,11 +295,16 @@ class GiornataPerFattori {
 
   final VotoPescata? voto;
 
+  /// Quanto vale come uscita secondo lo sforzo ([SforzoPescata.peso]; 1
+  /// senza sforzo indicato).
+  final double peso;
+
   const GiornataPerFattori({
     required this.categoria,
     required this.specieCercate,
     required this.catture,
     this.voto,
+    this.peso = 1,
   });
 }
 
@@ -335,7 +351,10 @@ class FattoriVoto {
   ///    tutte le pescate, anche senza voto, compresa la giornata stessa: una
   ///    giornata senza altre comparabili ha atteso uguale alle sue catture,
   ///    cioè rapporto 1, e non dice niente sulla forma. Non si ripiega sulla
-  ///    media generale, che mescolerebbe scale diverse.
+  ///    media generale, che mescolerebbe scale diverse. L'atteso è per
+  ///    uscita intera ([GiornataPerFattori.peso] 1): le medie si calcolano
+  ///    sulle uscite pesate per lo sforzo e una pescata breve si aspetta
+  ///    meno catture (con "poco" un quarto).
   /// 2. **Rapporto** di ogni pescata votata: catture / atteso. Ogni giornata
   ///    conta una volta, qualunque sia la scala.
   /// 3. **Rapporto di un voto**: media dei rapporti con [k] giornate neutre.
@@ -350,27 +369,28 @@ class FattoriVoto {
     if (votate.values.every((n) => n == 0)) return nessuno;
 
     const kAtteso = MedieRaggruppate.k;
-    final perSpecie = <String, List<int>>{};
-    final perCoppia = <String, List<int>>{};
+    // Per gruppo: uscite pesate per lo sforzo e catture.
+    final perSpecie = <String, List<double>>{};
+    final perCoppia = <String, List<double>>{};
     String specieDi(GiornataPerFattori g) => g.specieCercate.join('|');
     String coppiaDi(GiornataPerFattori g) => '${g.categoria ?? ''}\u0001${specieDi(g)}';
-    void somma(Map<String, List<int>> m, String chiave, int catture) {
+    void somma(Map<String, List<double>> m, String chiave, GiornataPerFattori g) {
       final t = m.putIfAbsent(chiave, () => [0, 0]);
-      t[0] += 1;
-      t[1] += catture;
+      t[0] += g.peso;
+      t[1] += g.catture;
     }
 
     for (final g in giornate) {
-      somma(perSpecie, specieDi(g), g.catture);
-      somma(perCoppia, coppiaDi(g), g.catture);
+      somma(perSpecie, specieDi(g), g);
+      somma(perCoppia, coppiaDi(g), g);
     }
-    double media(List<int> t) => t[1] / t[0];
-    double pesata(List<int> t, double riferimento) => (t[1] + kAtteso * riferimento) / (t[0] + kAtteso);
+    double media(List<double> t) => t[1] / t[0];
+    double pesata(List<double> t, double riferimento) => (t[1] + kAtteso * riferimento) / (t[0] + kAtteso);
 
     final rapporti = {for (final v in VotoPescata.values) v: <double>[]};
     for (final g in giornate) {
       if (g.voto == null) continue;
-      final atteso = pesata(perCoppia[coppiaDi(g)]!, media(perSpecie[specieDi(g)]!));
+      final atteso = pesata(perCoppia[coppiaDi(g)]!, media(perSpecie[specieDi(g)]!)) * g.peso;
       if (atteso > 0) rapporti[g.voto!]!.add(g.catture / atteso);
     }
     double rapporto(VotoPescata v) => (rapporti[v]!.fold<double>(0, (s, r) => s + r) + k) / (rapporti[v]!.length + k);

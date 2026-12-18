@@ -4,6 +4,8 @@ Nota di lavoro per la tesi (capitolo sulle statistiche, REQ-FUN-20). Raccoglie c
 
 > I dati dello storico sono personali: qui non compaiono numeri reali, solo la forma dei risultati e degli esempi.
 
+**Indice:** 1. Dati osservazionali · 2. Cosa misurano · 3. Come si usano · 4. Il voto su come si è pescato · 5. Lo sforzo di pesca: quanta parte del tratto si è battuta · 6. Come si calcola la stima, tutto insieme · 7. Altri limiti · 8. Possibili sviluppi
+
 ## 1. Dati osservazionali, non sperimentali
 
 Le pescate vengono da un diario, non da un esperimento: nessuno ha scelto a caso quando e dove pescare. Il pescatore decide **quando** uscire e **dove** andare guardando proprio le condizioni che poi le statistiche mettono in relazione con le catture (pioggia, livello dell'acqua, stagione).
@@ -46,6 +48,8 @@ Non si arriva a dire che un fattore *causa* le catture, ma si può dire che "nel
 
 *I numeri degli esempi sono di fantasia.*
 
+> **Correzione sperimentale, spenta in partenza.** Il voto si raccoglie sempre, ma la correzione della stima si accende solo con un interruttore (sezione 4.8): va verificata dopo una stagione di voti. Questa sezione descrive come funziona quando è accesa.
+
 ### 4.1 Il problema: la forma del pescatore
 
 Le catture di un'uscita dipendono dalle condizioni (meteo, acqua, stagione) ma anche da **come si è pescato**: in una giornata con condizioni cattive, pescando bene si può prendere più che in una giornata ottima pescando male. Finché il diario registra solo le catture, la forma del giorno è **rumore** che si mescola all'effetto delle condizioni.
@@ -79,12 +83,12 @@ Il problema difficile è **calcolare i fattori**; una volta calcolati, nelle sta
 
 **Il voto si misura rispetto alle giornate comparabili.** Una giornata "bene" non ha la stessa scala ovunque: in fiume può essere un pesce, in torrente venti; nello stesso lago un luccio è una buona giornata, cento alborelle possono essere una giornata scarsa. Confrontare le catture con la media generale mescolerebbe queste scale: se per caso i voti *bene* cadessero soprattutto in fiume, la loro media sarebbe bassa e l'app concluderebbe che pescando bene si prende *meno*. Per questo ogni pescata votata si confronta con quello che ci si aspetta **nello stesso tipo di posto e con lo stesso obiettivo**.
 
-1. **Atteso di una pescata**: la media delle pescate con la stessa **categoria e le stesse specie cercate** (es. lago + luccio). Le combinazioni possono avere poche pescate, quindi si usa la media pesata: con pochi dati l'atteso si avvicina alla media della **specie** in tutte le categorie. La media comprende anche la giornata stessa: una giornata senza altre comparabili (l'unica uscita a lucci) ha atteso uguale alle sue catture, quindi rapporto 1, e **non dice niente sulla forma**, come è giusto. Non si ripiega invece sulla media generale: mescolerebbe scale diverse, e la sola giornata a lucci, confrontata con una media alzata dalle alborelle, sembrerebbe pessima anche pescando bene. La categoria, e non lo spot, è un compromesso: lo spot sarebbe più preciso ma molti spot hanno poche uscite.
+1. **Atteso di una pescata**: la media delle pescate con la stessa **categoria e le stesse specie cercate** (es. lago + luccio). Le combinazioni possono avere poche pescate, quindi si usa la media pesata: con pochi dati l'atteso si avvicina alla media della **specie** in tutte le categorie. La media comprende anche la giornata stessa: una giornata senza altre comparabili (l'unica uscita a lucci) ha atteso uguale alle sue catture, quindi rapporto 1, e **non dice niente sulla forma**, come è giusto. Non si ripiega invece sulla media generale: mescolerebbe scale diverse, e la sola giornata a lucci, confrontata con una media alzata dalle alborelle, sembrerebbe pessima anche pescando bene. La categoria, e non lo spot, è un compromesso: lo spot sarebbe più preciso ma molti spot hanno poche uscite. L'atteso tiene conto anche dello **sforzo** (sezione 5): le medie sono per uscita intera, calcolate sulle uscite pesate, e una pescata in cui si è battuto poco il tratto si aspetta un quarto delle catture.
 2. **Rapporto di ogni giornata** = catture / atteso (1 luccio contro 0,8 attesi → 1,25; 100 alborelle contro 120 → 0,83; 13 trote contro 10 → 1,30). Si calcola giornata per giornata, così **ogni giornata conta una volta** qualunque sia la scala: sommando prima catture e attesi, una giornata ad alborelle peserebbe quanto cento a lucci solo perché ha numeri grandi.
 3. **Rapporto di un voto**: media dei rapporti delle sue giornate, con l'aggiunta di **k = 10 giornate neutre** (rapporto 1). È equivalente a una media dei rapporti delle coppie specie + categoria **pesata con il numero di giornate votate** di ogni coppia.
 4. **Fattore** = rapporto di *normale* / rapporto del voto: *normale* ha sempre fattore 1, e *bene* e *male* si misurano rispetto a lui (vedi sotto).
 5. **Catture equivalenti** = catture × fattore; le pescate senza voto hanno fattore 1.
-6. **Stima delle classifiche**: la solita media pesata (k = 2) sulle catture equivalenti.
+6. **Stima delle classifiche**: la solita media pesata (k = 2) sulle catture equivalenti, divise per le uscite pesate per lo sforzo (sezione 5).
 
 Esempio per il voto *bene* (numeri di fantasia):
 
@@ -111,15 +115,14 @@ Il fattore è dominato dalle coppie con più giornate votate, cioè dove il pesc
 | Rapporti e fattori (passi 2–4) | **escluse**: contano solo le giornate votate davvero; contarle come *normale* schiaccerebbe per sempre i fattori verso 1 |
 | Applicazione (passo 5) | **fattore 1**, cioè trattate *come* normali: di una giornata di cui non si sa com'è andata, la scelta più onesta è non correggerla |
 
-Il principio è: **una pescata senza voto non dà informazioni sulla forma, quindi non la corregge**. Finché le pescate senza voto sono la maggioranza, la correzione si nota poco nelle stime: è mancanza di informazione, non distorsione. Lasciare il voto vuoto permette anche di votare in seguito qualche pescata vecchia ricordata bene, che da quel momento conta, e tiene la classifica *Come ho pescato* libera da finti *normale*.
+Il principio è: **una pescata senza voto non dà informazioni sulla forma, quindi non la corregge**. Finché le pescate senza voto sono la maggioranza, la correzione si nota poco nelle stime: è mancanza di informazione, non distorsione. Lasciare il voto vuoto permette anche di votare in seguito qualche pescata vecchia ricordata bene, che da quel momento conta, e non mescola finti *normale* con i voti veri.
 
 La media pesata verso un valore di riferimento si usa così più volte con lo stesso significato: con pochi dati, fidarsi del riferimento; con molti, dei dati.
 
 ### 4.5 Dove si vede
 
 * **Solo nella stima.** La stima, che decide l'ordine delle classifiche, è calcolata sulle catture equivalenti; la riga sotto mostra sempre i **dati reali** (catture, uscite, media). Una grande differenza tra stima e media reale è essa stessa un'informazione: in quella classe si è pescato particolarmente bene o male.
-* **Nella classifica "Come ho pescato"**, che mostra la media per voto e quindi i fattori in uso: dice quanto conta la forma del pescatore rispetto alle condizioni.
-* Una riga sotto le classifiche indica su quante uscite votate si basa la correzione.
+* **Nella spiegazione delle classifiche** (il pannello che si apre dalla «i» accanto al titolo *Classifiche*, sopra le categorie), in fondo, c'è l'interruttore *Correggi la stima per come ho pescato*. Con la correzione spenta il pannello dice che il voto si registra ma non cambia la stima; accesa, una riga dice su quante uscite votate si basa la correzione e quali fattori usa (es. "le catture contano ×0,8 se hai pescato bene e ×1,25 se hai pescato male"): è l'unico posto in cui si vedono, e dicono quanto conta la forma del pescatore rispetto alle condizioni. Non c'è una classifica per voto né un filtro per voto: la correzione è già in tutte le stime, e un filtro lascerebbe fuori tutto lo storico senza voto.
 
 ### 4.6 Fattori fissi o calcolati, e su quali pescate
 
@@ -151,7 +154,134 @@ Con il voto la stima acquista molto significato: non è più solo "media prudent
 * le prime pescate votate saranno tutte della stessa stagione, quindi all'inizio i fattori possono riflettere la stagione più che la forma (la media pesata attenua l'effetto);
 * la correzione **non risolve la scelta** di dove e quando uscire (sezione 1): riduce il rumore della forma, non gli errori sistematici.
 
-## 5. Altri limiti
+### 4.8 Perché è sperimentale e spenta in partenza
+
+Rivedendo il calcolo completo della stima, i tre strati non valgono allo stesso modo:
+
+* la **media pesata** (k = 2) è una tecnica standard (*shrinkage*, restringimento verso la media), semplice da spiegare e utile;
+* lo **sforzo** (sezione 5) è semplice, trasparente e corregge un errore grande e frequente: anche un peso approssimativo è meglio che contare uguale venti minuti e tre ore;
+* la **correzione per il voto** è invece sproporzionata rispetto all'informazione che usa: un giudizio soggettivo su tre livelli, dato dopo aver visto il risultato, passa per atteso, cascata, rapporti, giornate neutre e normalizzazione. Il rischio è una **precisione apparente**: numeri con due decimali costruiti su un'impressione.
+
+Altri motivi:
+
+* restano casi trattati in modo approssimato: le **pescate miste** (se si cercano insieme lucci e alborelle, il totale è dominato dalle alborelle e il rapporto della giornata dice poco sui lucci; una soluzione sarebbe un rapporto per specie, più complesso e con meno dati), la forma che pesa diversamente per specie, i primi voti tutti della stessa stagione, i voti dati a posteriori;
+* **le stime cambiano nel tempo**: ogni nuovo voto ricalcola i fattori, quindi la stima di uno spot si sposta anche se lì non è successo niente;
+* **non è verificabile per ora**: senza voti veri non si sa se migliora le stime o aggiunge rumore, e per mesi farebbe comunque poco.
+
+Per questo:
+
+* il **voto si raccoglie sempre** (un tocco nel modulo): il dato ha valore e non si recupera a posteriori;
+* la **correzione resta nel codice ma spenta**, con un interruttore *Correggi la stima per come ho pescato* nella spiegazione delle classifiche, ricordato tra un avvio e l'altro;
+* **la verifica**: dopo una stagione di voti si confrontano le classifiche con e senza correzione. Se cambiano poco o in modo poco sensato la correzione si toglie; se cambiano in modo convincente (e coerente con l'esperienza del pescatore) si tiene accesa.
+
+Così la correzione diventa un'**ipotesi da verificare sui dati**, non una regola data per buona.
+
+## 5. Lo sforzo di pesca: quanta parte del tratto si è battuta
+
+### 5.1 Il problema
+
+Spesso il pescatore registra uno spot con tutto il suo tratto ma ne batte solo un pezzo, o ci passa poco tempo: qualche pozza prima di spostarsi altrove. Le statistiche contano però ogni pescata come **un'uscita intera**, quindi uno spot battuto per tre ore e uno visto per venti minuti pesano allo stesso modo: le visite brevi abbassano la media di uno spot che non è peggiore.
+
+Nella biologia della pesca è il problema dello **sforzo di pesca**: le catture non si confrontano per uscita ma per unità di sforzo (ore di pesca, tratto battuto), e l'indicatore classico è la **CPUE** (*catch per unit effort*, catture per unità di sforzo).
+
+Il problema pesa in modo diverso sulle statistiche:
+
+* **classifiche per spot, categoria, fascia oraria e meteo**: l'unità è la pescata, quindi pesa molto;
+* **riepilogo per giornata**: pesa meno, perché lo sforzo di un'intera giornata varia molto meno di quello di un singolo tratto;
+* **fattori del voto**: in modo indiretto. Una giornata pescata bene in poche pozze ha poche catture rispetto all'atteso di un tratto intero, e sembrerebbe una giornata scarsa, tirando giù il fattore di *bene*.
+
+Il **voto** invece non va cambiato: se in quelle poche pozze si è pescato bene, *bene* è giusto. Il voto misura **come** si è pescato ciò che si è pescato, lo sforzo **quanto** se ne è pescato: sono due grandezze diverse e restano separate.
+
+### 5.2 La soluzione: quanto si è pescato il tratto
+
+Per ogni pescata il pescatore può indicare, facoltativamente, **quanto ha pescato il tratto**: *poco*, *in parte* o *tutto* (quanta parte del tratto ha battuto, o quanto tempo ci ha passato). Come per il voto basta un tocco, e le pescate già registrate restano senza indicazione.
+
+Nelle statistiche lo sforzo dà a ogni pescata un **peso come uscita**:
+
+| Sforzo | Peso |
+|---|---|
+| *poco* | 1/4 |
+| *in parte* | 1/2 |
+| *tutto* | 1 |
+| non indicato | 1 |
+
+* **Stima delle classifiche**: le catture si dividono per le **uscite pesate**. Esempio (numeri di fantasia): 7 catture in 4 uscite, una delle quali *poco* → 3 + 1/4 uscite pesate. La media generale usata dalla stima si calcola allo stesso modo.
+* **Fattori del voto**: l'atteso di una pescata si moltiplica per il suo peso. Esempio: dieci giornate intere da 3 trote e una giornata *bene* in cui si è pescato poco il tratto, con 2 trote. Senza lo sforzo il rapporto sarebbe circa 0,69 (giornata scarsa) e il fattore di *bene* salirebbe sopra 1, come se pescando bene si prendesse meno; con lo sforzo l'atteso è circa 0,8 trote e il rapporto circa 2,6, coerente con *bene*.
+* **Dato reale**: la riga sotto ogni classe resta con le uscite vere. La spiegazione delle classifiche dice sempre, come parte della definizione della stima, che un'uscita pescata poco conta un quarto e una pescata in parte la metà.
+
+Le pescate senza indicazione contano come un'uscita intera: come per il voto, di una pescata di cui non si sa niente la scelta più onesta è non correggerla, e le statistiche di oggi non cambiano.
+
+### 5.3 Perché così, e i limiti
+
+* **Tre livelli invece delle ore**: la durata in ore sarebbe la misura vera dello sforzo e permetterebbe la CPUE vera e propria, ma andrebbe annotata ogni volta ed è imprecisa a memoria. Tre livelli costano un tocco e bastano a distinguere la visita breve dal tratto battuto.
+* **I pesi 1/4 e 1/2 sono una scelta**, non una misura: dicono "poco" ≈ un quarto del tratto (qualche pozza), "in parte" ≈ metà. Sono semplici da spiegare; se servisse, si potrebbero rivedere.
+* La scala è **soggettiva** come il voto, ma meno: quanto tratto si è battuto si ricorda più facilmente di come si è pescato.
+* Le catture non crescono per forza in proporzione al tratto battuto (le pozze migliori si fanno per prime): il peso proporzionale è un'approssimazione.
+
+## 6. Come si calcola la stima, tutto insieme
+
+Le sezioni 4 e 5 spiegano le due correzioni separatamente; qui il calcolo completo della **stima** che si vede a destra di ogni voce delle classifiche (categorie, spot, fasce orarie, meteo), con un esempio. Il riepilogo, le specie e l'andamento mensile non hanno stima e mostrano solo dati reali.
+
+### 6.1 Gli ingredienti
+
+| Ingrediente | Da dove viene | Si calcola su |
+|---|---|---|
+| **Catture** di una pescata | le catture delle specie cercate (regola delle specie) | la pescata |
+| **Fattore del voto** | *bene*, *normale* (sempre 1), *male* (sezione 4.4); 1 senza voto. **Solo con la correzione accesa** (sezione 4.8); spenta, è 1 per tutte | tutto lo storico, uguale per ogni filtro |
+| **Peso dello sforzo** | *poco* 1/4, *in parte* 1/2, *tutto* 1; 1 se non indicato (sezione 5.2) | la pescata |
+| **k = 2** | uscite "tipiche" aggiunte a ogni voce per prudenza | fisso |
+
+### 6.2 I passi
+
+1. Per ogni pescata nel filtro: **catture corrette** = catture × fattore del voto, e **uscita pesata** = peso dello sforzo.
+2. Per ogni voce (uno spot, una categoria, una classe di pioggia…): si sommano catture corrette e uscite pesate delle sue pescate.
+3. **Media generale** della classifica: somma di tutte le catture corrette diviso somma di tutte le uscite pesate, sulle stesse pescate della classifica.
+4. **Stima** della voce = (catture corrette + k × media generale) / (uscite pesate + k).
+5. Sotto ogni voce resta il **dato reale**: catture vere, uscite vere, media vera.
+
+In una formula: stima = (Σ catture × fattore + 2 × media generale) / (Σ pesi + 2).
+
+### 6.3 Un esempio (numeri di fantasia)
+
+Con la correzione per il voto **accesa** e i fattori già calcolati sullo storico: *bene* 0,8, *normale* 1, *male* 1,25. Due spot:
+
+| Pescata | Spot | Catture | Voto | Sforzo | Catture corrette | Uscita pesata |
+|---|---|---|---|---|---|---|
+| A | Ponte Ruga | 4 | bene | tutto | 4 × 0,8 = 3,2 | 1 |
+| B | Ponte Ruga | 1 | male | poco | 1 × 1,25 = 1,25 | 0,25 |
+| C | Ponte Ruga | 0 | — | — | 0 | 1 |
+| D | Lago Nero | 2 | normale | tutto | 2 | 1 |
+| E | Lago Nero | 3 | — | in parte | 3 | 0,5 |
+
+* **Ponte Ruga**: 4,45 catture corrette in 2,25 uscite pesate; dato reale 5 catture in 3 uscite (media 1,7).
+* **Lago Nero**: 5 catture corrette in 1,5 uscite pesate; dato reale 5 catture in 2 uscite (media 2,5).
+* **Media generale**: (4,45 + 5) / (2,25 + 1,5) = 9,45 / 3,75 = **2,52**.
+* **Stima di Ponte Ruga**: (4,45 + 2 × 2,52) / (2,25 + 2) = 9,49 / 4,25 = **2,2**.
+* **Stima di Lago Nero**: (5 + 2 × 2,52) / (1,5 + 2) = 10,04 / 3,5 = **2,9**.
+
+Come cambia la stima aggiungendo una correzione alla volta:
+
+| | Media generale | Ponte Ruga | Lago Nero |
+|---|---|---|---|
+| Solo media pesata (k = 2) | 2,00 | 1,80 | 2,25 |
+| + voto | 1,89 | 1,65 | 2,20 |
+| + sforzo | 2,67 | 2,43 | 2,95 |
+| Voto e sforzo | 2,52 | 2,23 | 2,87 |
+
+Con la correzione per il voto **spenta** (come in partenza) vale la riga *+ sforzo*.
+
+Si legge così:
+
+* **il voto** abbassa un po' Ponte Ruga: le 4 trote della pescata A sono arrivate pescando bene, quindi contano 3,2. La pescata B, pescata male, sale da 1 a 1,25, ma pesa meno perché ha meno catture;
+* **lo sforzo** alza entrambi gli spot: la pescata B (poche pozze) e la E (metà tratto) non contano più come uscite intere, quindi non abbassano la media come se il tratto fosse stato battuto tutto;
+* **k = 2** tiene tutte le stime vicine alla media generale: con così poche uscite nessuno dei due spot può allontanarsene molto. Con molte uscite la stima si avvicina alle catture corrette per uscita pesata dello spot;
+* la riga sotto resta sempre quella vera (Ponte Ruga: 5 catture in 3 uscite, media 1,7).
+
+### 6.4 Cosa succede con lo storico di oggi
+
+La correzione per il voto è spenta in partenza, quindi oggi la stima è media pesata e sforzo. Le pescate già registrate non hanno voto né sforzo: fattore 1 e peso 1. Finché sono la maggioranza, la stima è quasi quella di prima (solo media pesata) e cambia man mano che si indicano voto e sforzo nelle nuove pescate. Con nessuna pescata votata o con sforzo indicato, la stima è esattamente quella di prima.
+
+## 7. Altri limiti
 
 * **Fattori sovrapposti**: la stagione si sovrappone al meteo (i periodi senza pioggia cadono spesso in piena estate); anno, specie e categoria aiutano a separarli, ma con filtri stretti i dati si riducono.
 * **Pochi dati**: con pochi casi una media è instabile; la media pesata (k = 2) attenua i casi estremi ma non crea informazione che non c'è.
@@ -159,7 +289,8 @@ Con il voto la stima acquista molto significato: non è più solo "media prudent
 * **Finestre lunghe**: oltre due settimane quasi sempre piove qualcosa, quindi la pioggia cumulata si propone solo su 3, 7 e 14 giorni e il lungo periodo è coperto dai giorni dall'ultima pioggia.
 * **Caratteristiche sommate**: con più caratteristiche scelte una cattura che le ha tutte conta più volte (spiegato nell'app).
 
-## 6. Possibili sviluppi
+## 8. Possibili sviluppi
 
 * Una vista *dopo la pioggia, quale categoria rende meglio* (categorie incrociate con i giorni dall'ultima pioggia), o la stessa domanda posta all'assistente IA.
+* Registrare la durata della pescata (ora di inizio e di fine) per calcolare la CPUE vera e propria, in catture per ora.
 * Annotare nelle pescate le uscite rinunciate per il meteo ridurrebbe il problema della scelta, ma costerebbe fatica al pescatore: per ora non previsto.

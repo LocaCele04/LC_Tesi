@@ -43,6 +43,7 @@ const Map<int, Migrazione> migrazioni = {
   6: _versione6,
   7: _versione7,
   8: _versione8,
+  9: _versione9,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -265,6 +266,13 @@ Future<void> _versione7(DatabaseExecutor db) async {
 /// forma del pescatore (vedi `FattoriVoto`).
 Future<void> _versione8(DatabaseExecutor db) async {
   await db.execute("ALTER TABLE Pescata ADD COLUMN voto TEXT CHECK (voto IN ('male', 'normale', 'bene'))");
+}
+
+/// Versione 9: quanto si è pescato il tratto (*poco*, *parte*, *tutto*),
+/// facoltativo. Le pescate già registrate restano senza: nella stima contano
+/// come un'uscita intera, come prima.
+Future<void> _versione9(DatabaseExecutor db) async {
+  await db.execute("ALTER TABLE Pescata ADD COLUMN sforzo TEXT CHECK (sforzo IN ('poco', 'parte', 'tutto'))");
 }
 
 /// Ricostruisce la tabella [tabella] con la nuova definizione [creaTabella]
