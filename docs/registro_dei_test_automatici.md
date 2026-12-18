@@ -198,7 +198,7 @@ Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate
 
 * le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora) e le icone delle catture memorabili e delle foto solo per le pescate che ne hanno, totale delle catture e l'icona del meteo da scaricare solo dove serve;
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
-* lo sforzo compare come icona solo per *poco* (cerchio pieno per un quarto) e *in parte* (cerchio pieno per metà), con la spiegazione al tocco prolungato; *tutto* e senza indicazione non hanno icona;
+* lo sforzo compare come icona (la stessa clessidra) solo per *poco* e *in parte*, con il livello nella spiegazione al tocco prolungato; *tutto* e senza indicazione non hanno icona;
 * senza pescate compare l'invito a registrarne una.
 
 ## 17. `test/migrazioni_test.dart` (16 test)

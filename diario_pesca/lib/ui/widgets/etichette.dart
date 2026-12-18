@@ -25,12 +25,12 @@ String etichettaSforzo(SforzoPescata sforzo) => switch (sforzo) {
       SforzoPescata.tutto => 'Tutto',
     };
 
-/// Icona dello sforzo, che mostra quanto conta la pescata come uscita: un
-/// cerchio pieno per un quarto (*poco*) o per metà (*in parte*). Nessuna
-/// icona per *tutto* e senza indicazione, il caso normale.
+/// Icona dello sforzo: una clessidra, uguale per *poco* e *in parte* (le
+/// pescate che contano meno come uscita nelle statistiche); il livello lo
+/// dicono il tooltip e la scheda. Nessuna icona per *tutto* e senza
+/// indicazione, il caso normale.
 IconData? iconaSforzo(SforzoPescata? sforzo) => switch (sforzo) {
-      SforzoPescata.poco => Icons.timelapse,
-      SforzoPescata.parte => Icons.contrast,
+      SforzoPescata.poco || SforzoPescata.parte => Icons.hourglass_bottom,
       _ => null,
     };
 
