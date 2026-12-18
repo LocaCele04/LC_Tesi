@@ -16,6 +16,8 @@ import 'package:diario_pesca/repositories/pescate_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -30,6 +32,7 @@ void main() {
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
     db = await dbHelper.database;
+    await aggiungiCondizioniDiProva(dbHelper);
     catalogoRepo = CatalogoRepository(dbHelper: dbHelper);
     pescateRepo = PescateRepository(dbHelper: dbHelper, catalogo: catalogoRepo);
   });
@@ -38,7 +41,8 @@ void main() {
     await dbHelper.close();
   });
 
-  /// Valore di base di una condizione (es. Livello / Morbida), già salvato.
+  /// Valore di una condizione (es. Livello / Morbida, dalle condizioni di
+  /// prova), già salvato.
   Future<ValoreCondizione> valore(String condizione, String nome) async {
     final condizioni = await catalogoRepo.getCondizioni();
     return condizioni

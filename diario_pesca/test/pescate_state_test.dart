@@ -22,6 +22,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
 import 'supporto/open_meteo_finto.dart';
 
 void main() {
@@ -38,6 +39,7 @@ void main() {
   setUp(() async {
     richieste.clear();
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
     container = ProviderContainer.test(
       overrides: [
         databaseHelperProvider.overrideWith((ref) => dbHelper),

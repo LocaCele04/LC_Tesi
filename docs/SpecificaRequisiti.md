@@ -265,7 +265,7 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
     * nel form di una pescata compaiono le condizioni attive collegate all'ambiente dello spot, più quelle che la pescata ha già compilato;
     * prima di cambiare l'ambiente di uno spot, l'app segnala le condizioni usate dalle sue pescate e non previste dal nuovo ambiente, proponendo di collegarle.
   * **Output**: Condizioni e valori disponibili nella registrazione delle pescate e nei filtri dello storico.
-  * **Valori iniziali**: *Livello* (Secca, Magra, Normale, Morbida, Piena), *Trasparenza* (Sporca, Velata, Chiara) e *Fondo* (Scuro, Normale, Pulito) collegate a Torrente e Fiume; *Meteo* (Sereno, Velato, Variabile, Coperto, Pioggia, ognuno con la sua icona) collegata a tutti gli ambienti di base.
+  * **Valori iniziali**: solo il *Meteo* (Sereno, Velato, Variabile, Coperto, Pioggia, ognuno con la sua icona), collegato a tutti gli ambienti di base: è l'unica condizione che vale in ogni ambiente, e non si può eliminare né rinominare. Le altre (per esempio livello, trasparenza o fondo per chi pesca nei corsi d'acqua, stato del mare per chi pesca al mare) sono personali come specie e caratteristiche e le aggiunge l'utente; il catalogo delle condizioni, finché c'è solo il Meteo, suggerisce di farlo. Fino alla versione 9 del database l'app creava anche Livello, Trasparenza e Fondo: aggiornando l'app restano se usate in almeno una pescata, altrimenti si tolgono.
 
 ---
 

@@ -18,6 +18,8 @@ import 'package:diario_pesca/services/statistiche_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -34,6 +36,7 @@ void main() {
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
     db = await dbHelper.database;
+    await aggiungiCondizioniDiProva(dbHelper);
     catalogoRepo = CatalogoRepository(dbHelper: dbHelper);
     obiettiviRepo = ObiettiviRepository(dbHelper: dbHelper, catalogo: catalogoRepo);
     pescateRepo = PescateRepository(dbHelper: dbHelper, catalogo: catalogoRepo);
@@ -390,7 +393,7 @@ void main() {
   });
 
   group('CatalogoRepository - Condizioni', () {
-    test('getCondizioni restituisce le condizioni di base, filtrabili per ambiente e per stato', () async {
+    test('getCondizioni restituisce le condizioni (Meteo e di prova), filtrabili per ambiente e per stato', () async {
       final tutte = await catalogoRepo.getCondizioni();
       expect(tutte.map((c) => c.nome), ['Livello', 'Trasparenza', 'Fondo', 'Meteo']);
       expect(

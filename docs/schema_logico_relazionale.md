@@ -1,6 +1,6 @@
 # Schema Logico Relazionale
 
-Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 9** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
+Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 10** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
 
 ---
 
@@ -30,7 +30,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `nome`: TEXT `COLLATE NOCASE` **(NOT NULL, UQ)** — non vuoto; unico senza distinzione tra maiuscole e minuscole
 * `ordine`: INTEGER **(NOT NULL)**, default 0 — posizione nel form della pescata
 * `attiva`: INTEGER **(NOT NULL)**, default 1 — 0/1; una condizione disattivata non è più proposta nelle nuove pescate
-* Popolata alla creazione del database con `Livello`, `Trasparenza`, `Fondo`, `Meteo` (vedi §3.7).
+* Popolata alla creazione del database con il solo `Meteo` (vedi §3.7).
 
 ### **ValoreCondizione**
 * **`id`**: INTEGER **(PK, autoincrement)**
@@ -243,7 +243,7 @@ Stringhe non vuote per i nomi, intervalli numerici (voto, temperature, coordinat
 ### 3.7 Condizioni e ambienti: una guida per il form, non un vincolo — *scelta progettuale*
 `Ambiente_Condizione` dice quali condizioni proporre registrando una pescata in uno spot di un certo ambiente (es. il Livello per il Torrente, lo Stato del mare per il Mare). Il database **non** impone però che le condizioni di una pescata siano previste dall'ambiente del suo spot: se lo facesse, cambiare l'ambiente di uno spot o scollegare una condizione renderebbe invalide le pescate già registrate. Le righe di `Pescata_Condizione` restano quindi valide qualunque cosa accada ai collegamenti, e il form mostra sempre le condizioni previste più quelle che la pescata ha già compilato.
 
-Alla creazione del database: `Livello` (Secca, Magra, Normale, Morbida, Piena), `Trasparenza` (Sporca, Velata, Chiara) e `Fondo` (Scuro, Normale, Pulito) sono collegate a Torrente e Fiume; `Meteo` (Sereno, Velato, Variabile, Coperto, Pioggia, con le icone `sole`, `velato`, `variabile`, `coperto`, `pioggia`) a tutti e quattro gli ambienti di base.
+Alla creazione del database c'è il solo `Meteo` (Sereno, Velato, Variabile, Coperto, Pioggia, con le icone `sole`, `velato`, `variabile`, `coperto`, `pioggia`), collegato a tutti e quattro gli ambienti di base; le altre condizioni le crea l'utente. Fino alla versione 9 c'erano anche `Livello` (Secca, Magra, Normale, Morbida, Piena), `Trasparenza` (Sporca, Velata, Chiara) e `Fondo` (Scuro, Normale, Pulito), collegate a Torrente e Fiume: la migrazione alla versione 10 le toglie solo se nessuna pescata le usa.
 
 ### 3.8 Archivio meteo e stato calcolato — *scelta progettuale*
 I dati meteo non sono copiati in ogni pescata ma archiviati per **cella della griglia del modello meteo** (circa 2 km, alla quota del punto) e per giorno (`MeteoGiornaliero`) o ora (`MeteoOrario`): pescate vicine nello spazio e nel tempo condividono le stesse righe, e un giorno già in archivio non viene riscaricato. Per ogni pescata servono i 30 giorni precedenti più il giorno della pescata (giornalieri) e il giorno prima più il giorno della pescata (orari); le finestre statistiche (es. pioggia degli ultimi 14 giorni) si calcolano con query su questi dati.

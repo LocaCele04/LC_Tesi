@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 9;
+  static const int versioneSchema = 10;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -135,11 +135,11 @@ class DatabaseHelper {
   static const List<String> ambientiDiBase = ['Torrente', 'Fiume', 'Lago', 'Mare'];
 
   /// Condizioni presenti alla prima apertura, con i valori nell'ordine della
-  /// loro scala. L'utente può modificarle, disattivarle o aggiungerne altre.
+  /// loro scala: solo il **Meteo**, l'unica che vale in ogni ambiente e che
+  /// non si può eliminare né rinominare. Le altre (livello, trasparenza…)
+  /// sono personali come specie e caratteristiche: le aggiunge l'utente,
+  /// secondo come pesca (dalla versione 10 dello schema).
   static const Map<String, List<String>> condizioniDiBase = {
-    'Livello': ['Secca', 'Magra', 'Normale', 'Morbida', 'Piena'],
-    'Trasparenza': ['Sporca', 'Velata', 'Chiara'],
-    'Fondo': ['Scuro', 'Normale', 'Pulito'],
     'Meteo': [
       'Sereno',
       'Velato',
@@ -163,9 +163,6 @@ class DatabaseHelper {
 
   /// Ambienti a cui sono collegate le condizioni di base.
   static const Map<String, List<String>> ambientiCondizioniDiBase = {
-    'Livello': ['Torrente', 'Fiume'],
-    'Trasparenza': ['Torrente', 'Fiume'],
-    'Fondo': ['Torrente', 'Fiume'],
     'Meteo': ambientiDiBase,
   };
 
