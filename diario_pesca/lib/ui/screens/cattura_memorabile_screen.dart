@@ -12,6 +12,7 @@ import '../widgets/dialoghi.dart';
 import '../widgets/etichette.dart';
 import '../widgets/foto_widgets.dart';
 import '../widgets/vista_asincrona.dart';
+import 'scheda_pescata_screen.dart';
 
 /// Una specie della pescata con le caratteristiche contate nelle sue
 /// catture: tra queste si sceglie quella della cattura memorabile.
@@ -308,15 +309,26 @@ class RigaCatturaMemorabile extends StatelessWidget {
   }
 }
 
-/// Cattura memorabile in sola lettura, aperta dalla scheda della pescata:
-/// foto, specie, spot e data, esca, caratteristiche e descrizione. In alto
-/// la matita la modifica (con le stesse regole del modulo della pescata) e
-/// il cestino la toglie dalla pescata; le catture contate restano.
+/// Cattura memorabile in sola lettura, aperta dalla scheda della pescata o
+/// dalla galleria: foto, specie, spot e data, esca, caratteristiche e
+/// descrizione. In alto la matita la modifica (con le stesse regole del
+/// modulo della pescata) e il cestino la toglie dalla pescata; le catture
+/// contate restano. Aperta dalla galleria ([conApriPescata]) ha in fondo
+/// *Apri la pescata*, per passare dal ricordo alla giornata intera.
 class SchedaCatturaMemorabileScreen extends ConsumerWidget {
-  const SchedaCatturaMemorabileScreen({super.key, required this.pescataId, required this.catturaId});
+  const SchedaCatturaMemorabileScreen({
+    super.key,
+    required this.pescataId,
+    required this.catturaId,
+    this.conApriPescata = false,
+  });
 
   final int pescataId;
   final int catturaId;
+
+  /// Mostra *Apri la pescata*: non serve se la scheda si apre già dalla
+  /// pescata.
+  final bool conApriPescata;
 
   Future<void> _modifica(BuildContext context, WidgetRef ref, Pescata pescata, int indice) async {
     final messaggi = ScaffoldMessenger.of(context);
@@ -397,6 +409,11 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
             ? const Center(child: Text('La cattura da ricordare non esiste più.'))
             : _ContenutoCattura(
                 cattura: cattura,
+                onApriPescata: conApriPescata
+                    ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => SchedaPescataScreen(id: pescataId)),
+                        )
+                    : null,
                 sottotitolo: [
                   if (pescata!.spotNome != null) pescata.spotNome!,
                   formattaData(pescata.data),
@@ -408,10 +425,11 @@ class SchedaCatturaMemorabileScreen extends ConsumerWidget {
 }
 
 class _ContenutoCattura extends StatelessWidget {
-  const _ContenutoCattura({required this.cattura, required this.sottotitolo});
+  const _ContenutoCattura({required this.cattura, required this.sottotitolo, this.onApriPescata});
 
   final CatturaMemorabile cattura;
   final String sottotitolo;
+  final VoidCallback? onApriPescata;
 
   @override
   Widget build(BuildContext context) {
@@ -440,6 +458,17 @@ class _ContenutoCattura extends StatelessWidget {
         if (descrizione.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text(descrizione),
+        ],
+        if (onApriPescata != null) ...[
+          const SizedBox(height: 24),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: onApriPescata,
+              icon: const Icon(Icons.event_note_outlined),
+              label: const Text('Apri la pescata'),
+            ),
+          ),
         ],
       ],
     );

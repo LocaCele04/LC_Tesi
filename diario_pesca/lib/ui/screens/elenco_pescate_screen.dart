@@ -10,6 +10,7 @@ import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'backup_screen.dart';
 import 'cataloghi/cataloghi_screen.dart';
+import 'galleria_screen.dart';
 import 'importa_screen.dart';
 import 'registra_pescata_screen.dart';
 import 'scheda_pescata_screen.dart';
@@ -56,6 +57,13 @@ class ElencoPescateScreen extends ConsumerWidget {
               onPressed: () => _aggiornaMeteo(context, ref),
               icon: const Icon(Icons.cloud_download_outlined),
             ),
+          IconButton(
+            tooltip: 'Catture da ricordare',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const GalleriaScreen()),
+            ),
+            icon: const Icon(Icons.photo_library_outlined),
+          ),
           PopupMenuButton<String>(
             onSelected: (voce) => Navigator.of(context).push(
               MaterialPageRoute<void>(

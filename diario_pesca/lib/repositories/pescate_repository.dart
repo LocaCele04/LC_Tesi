@@ -14,6 +14,7 @@ import '../models/pescate/pescata.dart';
 import '../models/pescate/pianificazione.dart';
 import '../models/pescate/riepilogo_caratteristica.dart';
 import '../models/pescate/riepilogo_specie.dart';
+import '../models/pescate/voce_galleria.dart';
 import 'catalogo_repository.dart';
 
 /// Pescate con tutto ciò che contengono (riepiloghi specie con dettagli,
@@ -146,6 +147,30 @@ class PescateRepository {
     return {
       for (final r in righe) r['pescata_id'] as int: (r['totale'] as num).toInt(),
     };
+  }
+
+  /// Tutte le catture da ricordare per la galleria, complete di foto, con la
+  /// data e lo spot della loro pescata: dalla più recente (a parità di
+  /// giorno, dall'ultima inserita). I filtri (anno, specie) li applica la
+  /// galleria: le catture da ricordare sono poche.
+  Future<List<VoceGalleria>> getGalleria() async {
+    final db = await _dbHelper.database;
+    final catture = {for (final c in await _queryCattureConDettagli(db)) c.id!: c};
+    final righe = await db.rawQuery('''
+      SELECT cm.id, p.data, p.spot_nome
+      FROM CatturaMemorabile cm
+      INNER JOIN Pescata p ON p.id = cm.pescata_id
+      ORDER BY p.data DESC, cm.id DESC
+    ''');
+    return [
+      for (final r in righe)
+        if (catture[r['id'] as int] case final cattura?)
+          VoceGalleria(
+            cattura: cattura,
+            data: DateTime.parse(r['data'] as String),
+            spotNome: r['spot_nome'] as String?,
+          ),
+    ];
   }
 
   /// Id delle pescate con almeno una cattura memorabile (per la stella

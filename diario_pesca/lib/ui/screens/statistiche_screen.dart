@@ -10,6 +10,7 @@ import '../state/dipendenze.dart';
 import '../state/spot_state.dart';
 import '../state/statistiche_state.dart';
 import '../widgets/etichette.dart';
+import '../widgets/filtri.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
 import 'scheda_spot_screen.dart';
@@ -134,22 +135,22 @@ class _Filtro extends ConsumerWidget {
       spacing: 8,
       runSpacing: 4,
       children: [
-        _ChipFiltro(
+        ChipFiltro(
           etichetta: filtro.anno == null ? 'Tutto lo storico' : '${filtro.anno}',
           attivo: filtro.anno != null,
           onTap: () => _scegliAnno(context, ref),
         ),
-        _ChipFiltro(
+        ChipFiltro(
           etichetta: filtro.ambiente ?? 'Ambiente',
           attivo: filtro.ambiente != null,
           onTap: () => _scegliAmbiente(context, ref),
         ),
-        _ChipFiltro(
+        ChipFiltro(
           etichetta: filtro.categoria ?? 'Categoria',
           attivo: filtro.categoria != null,
           onTap: () => _scegliCategoria(context, ref),
         ),
-        _ChipFiltro(
+        ChipFiltro(
           etichetta: specie.isEmpty ? 'Specie' : specie.join(', '),
           attivo: specie.isNotEmpty,
           onTap: () => _scegliSpecie(context, ref),
@@ -157,7 +158,7 @@ class _Filtro extends ConsumerWidget {
         // Le caratteristiche sono di una specie: il chip c'è solo con una
         // specie sola.
         if (specie.length == 1)
-          _ChipFiltro(
+          ChipFiltro(
             etichetta: _nomiCaratteristiche(ref, filtro).isEmpty
                 ? 'Caratteristica'
                 : _nomiCaratteristiche(ref, filtro).join(', '),
@@ -177,7 +178,7 @@ class _Filtro extends ConsumerWidget {
   Future<void> _scegliAnno(BuildContext context, WidgetRef ref) async {
     final anni = await ref.read(anniConPescateProvider.future);
     if (!context.mounted) return;
-    final scelta = await _scegliUno<int>(
+    final scelta = await scegliUno<int>(
       context,
       titolo: 'Periodo',
       tutti: 'Tutto lo storico',
@@ -191,7 +192,7 @@ class _Filtro extends ConsumerWidget {
   Future<void> _scegliAmbiente(BuildContext context, WidgetRef ref) async {
     final ambienti = await ref.read(ambientiProvider.future);
     if (!context.mounted) return;
-    final scelta = await _scegliUno<String>(
+    final scelta = await scegliUno<String>(
       context,
       titolo: 'Ambiente',
       tutti: 'Tutti gli ambienti',
@@ -205,7 +206,7 @@ class _Filtro extends ConsumerWidget {
   Future<void> _scegliCategoria(BuildContext context, WidgetRef ref) async {
     final categorie = await ref.read(categorieProvider.future);
     if (!context.mounted) return;
-    final scelta = await _scegliUno<String>(
+    final scelta = await scegliUno<String>(
       context,
       titolo: 'Categoria',
       tutti: 'Tutte le categorie',
@@ -265,76 +266,6 @@ class _Filtro extends ConsumerWidget {
     );
     if (scelte != null) ref.read(filtroStatisticheProvider.notifier).scegliSpecie(scelte);
   }
-}
-
-class _ChipFiltro extends StatelessWidget {
-  const _ChipFiltro({required this.etichetta, required this.attivo, required this.onTap});
-
-  final String etichetta;
-  final bool attivo;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => FilterChip(
-        label: Text(etichetta, overflow: TextOverflow.ellipsis),
-        selected: attivo,
-        showCheckmark: false,
-        avatar: const Icon(Icons.arrow_drop_down, size: 18),
-        onSelected: (_) => onTap(),
-      );
-}
-
-/// Scelta di un valore da un pannello in basso: la prima voce ([tutti])
-/// toglie il filtro. Restituisce `null` se il pannello si chiude senza
-/// scegliere, altrimenti la scelta (con `valore` nullo per [tutti]).
-Future<({T? valore})?> _scegliUno<T>(
-  BuildContext context, {
-  required String titolo,
-  required String tutti,
-  required List<T> valori,
-  required String Function(T) etichetta,
-  required T? attuale,
-}) =>
-    showModalBottomSheet<({T? valore})>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(titolo, style: Theme.of(context).textTheme.titleMedium),
-              ),
-              _VoceScelta(testo: tutti, scelta: attuale == null, onTap: () => Navigator.of(context).pop((valore: null))),
-              for (final v in valori)
-                _VoceScelta(
-                  testo: etichetta(v),
-                  scelta: v == attuale,
-                  onTap: () => Navigator.of(context).pop((valore: v)),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-class _VoceScelta extends StatelessWidget {
-  const _VoceScelta({required this.testo, required this.scelta, required this.onTap});
-
-  final String testo;
-  final bool scelta;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        title: Text(testo),
-        trailing: scelta ? const Icon(Icons.check) : null,
-        onTap: onTap,
-      );
 }
 
 /// Pannello in basso per scegliere più voci (specie o caratteristiche),

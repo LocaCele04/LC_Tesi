@@ -38,7 +38,7 @@ Questa suite verifica la traduzione tra righe SQLite e modelli immutabili Dart, 
 
 * **Condizioni al cambio di ambiente:** verifica che `getCondizioniNonPreviste` segnali le condizioni usate dalle pescate di uno spot e non previste dal nuovo ambiente (e nessuna se il nuovo ambiente le prevede tutte), e che il cambio di ambiente non tocchi i valori già salvati.
 
-## 3. `test/pescate_repository_test.dart` (14 test)
+## 3. `test/pescate_repository_test.dart` (15 test)
 
 Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gestite da `PescateRepository`, l'unico componente che scrive pescate, riepiloghi, catture memorabili e pianificazioni:
 
@@ -53,6 +53,8 @@ Questa suite valida le operazioni, i filtri e le transazioni multi-tabella gesti
 * **Riepiloghi Specie e Dettagli:** testa il salvataggio e l'aggiornamento dei riepiloghi con i dettagli per caratteristica attraverso `salvaPescata`, il rifiuto di un dettaglio superiore al totale, di una caratteristica di un'altra specie e della stessa specie ripetuta nella pescata, l'assenza di dati parziali dopo una transazione fallita e la rimozione dei riepiloghi; la creazione, nella stessa transazione, di una specie scritta al momento e il riuso di una esistente scritta con maiuscole e spazi diversi.
 
 * **Specie cercate:** verifica che si salvino con la pescata, riconoscendo una specie del catalogo scritta con maiuscole e spazi diversi, creando quella nuova e salvando una volta sola una specie ripetuta; che modificando la pescata si sostituiscano e che eliminandola spariscano; che `ricavaSpecieCercateMancanti` dia a ogni pescata senza specie cercate quelle prese almeno una volta nel suo spot (anche a un cappotto), lasci com'è una pescata che le ha già, non ne dia a una pescata in uno spot dove non si è mai preso niente, e una seconda volta non cambi nulla.
+
+* **Galleria:** verifica che `getGalleria` restituisca le catture da ricordare con la data e lo spot della loro pescata, dalla più recente e, nello stesso giorno, dall'ultima inserita; con le foto, e anche le catture senza foto.
 
 * **Voto e sforzo:** verifica che il voto su come si è pescato e quanto si è pescato il tratto si salvino, si cambino e si tolgano, e che una pescata senza resti con i campi vuoti (il voto non diventa *normale*).
 
@@ -198,6 +200,7 @@ Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate
 
 * le pescate compaiono divise per mese e raggruppate per giorno: l'intestazione di ogni giornata riporta data, numero di tratti e catture totali (al singolare o al plurale); ogni riga ha spot (o *Spot eliminato*), fascia con le icone delle condizioni osservate (un nome di icona sconosciuto si ignora) e le icone delle catture memorabili e delle foto solo per le pescate che ne hanno, totale delle catture e l'icona del meteo da scaricare solo dove serve;
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
+* in alto c'è l'icona *Catture da ricordare* che apre la galleria;
 * lo sforzo compare come icona (la stessa clessidra) solo per *poco* e *in parte*, con il livello nella spiegazione al tocco prolungato; *tutto* e senza indicazione non hanno icona;
 * senza pescate compare l'invito a registrarne una.
 
@@ -305,7 +308,8 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 * uscendo con modifiche si chiede conferma e, confermando, al modulo non torna niente;
 * la scheda in sola lettura mostra specie, spot e data, esca, caratteristiche e descrizione, senza campi da compilare, con *Modifica* ed *Elimina*;
 * la matita apre il modulo con la specie ancora sceglibile (la cattura che si modifica non conta tra quelle già memorabili) e salva solo quella cattura, con il suo id e la sua pescata;
-* il cestino chiede conferma, elimina la cattura e chiude la scheda.
+* il cestino chiede conferma, elimina la cattura e chiude la scheda;
+* aperta dalla pescata la scheda non ha *Apri la pescata* (c'è solo se aperta dalla galleria).
 
 ## 35. `test/foto_widgets_test.dart` (3 test)
 
@@ -325,3 +329,13 @@ Questa suite verifica la schermata `StatisticheScreen` senza database (risultati
 * la spiegazione delle classifiche non occupa spazio nella pagina: il titolo *Classifiche*, sopra le categorie, ha una «i» che apre il pannello; il pannello dice sempre come conta lo sforzo (un quarto, metà); la correzione per il voto parte spenta (il pannello dice che il voto non cambia la stima), si accende con l'interruttore e la scelta resta nella memoria dell'interfaccia; accesa e senza uscite votate dice che non c'è correzione, accesa e con le uscite votate mostra il numero di uscite votate e i fattori di *bene* e *male*; non ci sono né una classifica né un filtro per voto;
 * con uscite che contano meno per lo sforzo la riga di ogni voce resta con le uscite vere;
 * senza pescate la schermata lo dice.
+
+## 37. `test/galleria_screen_test.dart` (6 test)
+
+Verifica la galleria delle catture da ricordare senza database (catture di fantasia come le dà il repository, già dalla più recente):
+
+* `filtraGalleria` tiene solo l'anno e la specie scelti, nello stesso ordine; le scelte dei filtri sono gli anni dal più recente e le specie in ordine alfabetico;
+* la griglia ha una casella per cattura con specie e data (senza il giorno della settimana) e il numero di catture; senza foto c'è l'icona del pesce;
+* scegliendo anno e specie la griglia si riduce e il numero si aggiorna; le specie proposte vengono da tutte le catture, non solo da quelle già filtrate; senza risultati lo dice; *Azzera* riporta a tutte;
+* toccando una casella si apre la scheda della cattura giusta, con *Apri la pescata*;
+* senza catture da ricordare dice dove si aggiungono e non mostra i filtri.

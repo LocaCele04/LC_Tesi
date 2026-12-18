@@ -76,6 +76,8 @@ void main() {
       expect(find.byTooltip('Con foto'), findsOneWidget);
       // ...e anche una cattura memorabile
       expect(find.byTooltip('Con catture da ricordare'), findsOneWidget);
+      // In alto l'accesso alla galleria delle catture da ricordare
+      expect(find.byTooltip('Catture da ricordare'), findsOneWidget);
     });
 
     testWidgets('le pescate dello stesso giorno stanno insieme, in ordine di fascia', (tester) async {
