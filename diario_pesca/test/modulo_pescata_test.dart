@@ -105,8 +105,6 @@ void main() {
       expect(bozza().errori(oggi: oggi), [
         'La data non può essere nel futuro.',
         'La temperatura dell\'acqua deve essere tra 0 e 35 °C.',
-        'Scegli la specie della riga 1 delle catture.',
-        'Indica quante catture di specie n. 1 (o togli la riga).',
         '"Over 30" (Trota): 3 è più del totale (2).',
         'trota compare due volte nelle catture.',
       ]);
@@ -226,6 +224,9 @@ void main() {
       m.impostaTotale(chiave, 3);
       expect(m.modificato, isTrue);
       m.impostaTotale(chiave, 0);
+      expect(m.modificato, isFalse);
+      // Anche con la specie, senza catture la riga non si salva: non conta
+      m.impostaSpecie(chiave, 'Trota');
       expect(m.modificato, isFalse);
 
       m.impostaFascia(FasciaOraria.alba);
@@ -587,6 +588,41 @@ void main() {
       expect(await m.specieCercateProposte(), isEmpty);
     });
 
+    test('la proposta mette una riga per ogni specie cercata; le righe senza catture non si salvano', () async {
+      final m = modulo();
+      m.impostaSpot('Valbrina', 'Torrente');
+      m.impostaData(DateTime(2026, 2, 18));
+      m.impostaFascia(FasciaOraria.alba);
+      m.usaSpecieCercateProposte(const ['Trota', 'Temolo']);
+      expect(bozza().catture.map((c) => c.specieNome), ['Trota', 'Temolo']);
+      expect(bozza().catture.every((c) => c.vuota), isTrue);
+
+      // Un'altra proposta: la riga vuota del temolo se ne va...
+      m.impostaTotale(bozza().catture.first.chiave, 2);
+      m.usaSpecieCercateProposte(const ['Trota']);
+      expect(bozza().catture.map((c) => c.specieNome), ['Trota']);
+      // ...mentre la trota, con le sue catture, resta anche se non è più cercata
+      m.usaSpecieCercateProposte(const ['Temolo']);
+      expect(bozza().catture.map((c) => (c.specieNome, c.totale)), [('Trota', 2), ('Temolo', 0)]);
+
+      // Il temolo senza totale non blocca il salvataggio: niente temoli presi
+      expect(bozza().errori(oggi: oggi), isEmpty);
+      final salvata = await m.salva();
+      final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
+      expect(completa!.riepiloghiSpecie.map((r) => r.specieNome), ['Trota']);
+      expect(completa.specieCercate, ['Temolo']);
+
+      // Riaprendola il temolo cercato torna come riga vuota, senza contare come modifica
+      final apertura = (pescata: completa, ambiente: 'Torrente');
+      container.listen(moduloPescataProvider(apertura), (_, _) {});
+      final riaperto = container.read(moduloPescataProvider(apertura).notifier);
+      expect(
+        container.read(moduloPescataProvider(apertura)).catture.map((c) => (c.specieNome, c.totale)),
+        [('Trota', 2), ('Temolo', 0)],
+      );
+      expect(riaperto.modificato, isFalse);
+    });
+
     test('scelte a mano o proposte; almeno una per salvare; specie nuove come nelle catture', () async {
       final m = modulo();
       m.impostaSpot('Valbrina', 'Torrente');
@@ -612,9 +648,10 @@ void main() {
       expect(m.aggiungiSpecieCercataNuova(' Salmerino ', catalogo), 'Salmerino');
       expect(bozza().specieCercate, ['Temolo', 'Salmerino']);
       // Riscritta nelle catture con un'altra grafia, resta la stessa specie
+      // (la prima riga è quella della trota proposta, rimasta vuota)
       m.aggiungiCattura();
-      expect(m.aggiungiSpecieNuova(bozza().catture.single.chiave, 'salmerino', catalogo), 'Salmerino');
-      m.impostaTotale(bozza().catture.single.chiave, 1);
+      expect(m.aggiungiSpecieNuova(bozza().catture.last.chiave, 'salmerino', catalogo), 'Salmerino');
+      m.impostaTotale(bozza().catture.last.chiave, 1);
 
       final salvata = await m.salva();
       final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);

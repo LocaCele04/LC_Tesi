@@ -164,7 +164,7 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
 * **[REQ-FUN-07]** - *Must have*
   * **Descrizione**: Il sistema deve permettere di registrare, all'interno di una pescata, il riepilogo delle catture per specie e di allegare foto alla pescata.
   * **Input**: Una o più coppie specie–quantità; per ciascuna specie, facoltativamente, la quantità di esemplari che soddisfano ogni caratteristica personale definita per quella specie; foto acquisite da fotocamera o selezionate da galleria.
-  * **Elaborazione**: Verifica che ogni specie compaia al massimo una volta nella pescata e che la quantità di ogni caratteristica non superi il totale della specie. Ridimensionamento e compressione delle foto prima del salvataggio su file system; generazione di un'anteprima (thumbnail) per la visualizzazione in elenco; salvataggio del percorso del file immagine come riferimento, senza memorizzare il file binario nel database.
+  * **Elaborazione**: Scelto lo spot, il modulo propone una riga per ogni specie cercata (vedi [REQ-FUN-06]), da completare con il solo totale; una riga lasciata senza catture non viene salvata, e per quella specie la pescata risulta senza catture. Verifica che ogni specie compaia al massimo una volta nella pescata e che la quantità di ogni caratteristica non superi il totale della specie. Ridimensionamento e compressione delle foto prima del salvataggio su file system; generazione di un'anteprima (thumbnail) per la visualizzazione in elenco; salvataggio del percorso del file immagine come riferimento, senza memorizzare il file binario nel database.
   * **Output / Risposta**: Riepiloghi e foto salvati e associati alla pescata, con foto e anteprime consultabili nella scheda.
 
 * **[REQ-FUN-08]** - *Should have*

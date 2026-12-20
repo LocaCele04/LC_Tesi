@@ -164,6 +164,13 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
             const _Titolo('Esche usate'),
             _Esche(widget.apertura),
             const _Titolo('Catture'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Scelto lo spot, qui compaiono le specie cercate: lascia vuoto il totale di quelle che non hai preso.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
             for (final c in bozza.catture)
               _SchedaCattura(key: ValueKey(c.chiave), chiave: c.chiave, apertura: widget.apertura),
             OutlinedButton.icon(
