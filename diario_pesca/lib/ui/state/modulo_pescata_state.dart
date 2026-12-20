@@ -7,6 +7,7 @@ import '../../models/catalogo/specie.dart';
 import '../../models/catalogo/valore_condizione.dart';
 import '../../models/enums.dart';
 import '../../models/foto.dart';
+import '../../models/obiettivi/progresso_obiettivo.dart';
 import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/pescate/pescata.dart';
 import '../../models/pescate/riepilogo_caratteristica.dart';
@@ -15,6 +16,7 @@ import 'bozza_non_valida.dart';
 import 'dipendenze.dart';
 
 export 'bozza_non_valida.dart';
+import 'obiettivi_state.dart';
 import 'pescate_state.dart';
 
 /// Catture di una specie nel modulo: specie, totale e quante catture hanno
@@ -819,6 +821,22 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     final problemi = state.errori(oggi: ref.read(orologioProvider)());
     if (problemi.isNotEmpty) throw BozzaNonValida(problemi);
     return ref.read(elencoPescateProvider.notifier).salva(state.inPescata());
+  }
+
+  /// Come [salva], e in più restituisce gli obiettivi che la pescata ha
+  /// fatto raggiungere (vedi [obiettiviAppenaRaggiunti]), per l'avviso.
+  /// Gli obiettivi si leggono solo con la bozza valida.
+  Future<({Pescata pescata, List<ProgressoObiettivo> obiettiviRaggiunti})> salvaControllandoObiettivi() async {
+    final problemi = state.errori(oggi: ref.read(orologioProvider)());
+    if (problemi.isNotEmpty) throw BozzaNonValida(problemi);
+    final obiettivi = ref.read(obiettiviRepositoryProvider);
+    final statistiche = ref.read(statisticheServiceProvider);
+    final prima = await obiettiviRaggiunti(obiettivi, statistiche);
+    final pescata = await salva();
+    return (
+      pescata: pescata,
+      obiettiviRaggiunti: await obiettiviAppenaRaggiunti(obiettivi, statistiche, prima),
+    );
   }
 
   void _modificaCattura(int chiave, BozzaCattura Function(BozzaCattura) modifica) {

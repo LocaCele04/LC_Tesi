@@ -301,6 +301,43 @@ class StatisticheService {
     ]);
   }
 
+  // ---------------------------------------------------------------------
+  // Obiettivi
+  // ---------------------------------------------------------------------
+
+  /// Catture fatte per ogni obiettivo (id → catture), solo per quelli
+  /// dell'[anno] o per tutti se `null`.
+  ///
+  /// Per un obiettivo sull'intera specie è la somma dei riepiloghi di quella
+  /// specie nelle pescate del suo anno; per uno legato a una caratteristica
+  /// la somma dei dettagli con quella caratteristica. Conta ogni cattura,
+  /// anche quando la specie non si cercava: per un obiettivo un pesce preso
+  /// è un pesce preso. Sforzo e voto non c'entrano, e le catture da
+  /// ricordare non si contano a parte (sono già nei riepiloghi).
+  Future<Map<int, int>> getCatturePerObiettivo({int? anno}) async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('''
+      SELECT o.id,
+             CASE WHEN o.caratteristica_id IS NULL THEN (
+               SELECT COALESCE(SUM(r.quantita), 0)
+               FROM RiepilogoSpecie r
+               INNER JOIN Pescata p ON p.id = r.pescata_id
+               WHERE r.specie_nome = o.specie_nome
+                 AND CAST(substr(p.data, 1, 4) AS INTEGER) = o.anno
+             ) ELSE (
+               SELECT COALESCE(SUM(d.quantita), 0)
+               FROM DettaglioRiepilogo d
+               INNER JOIN RiepilogoSpecie r ON r.id = d.riepilogo_specie_id
+               INNER JOIN Pescata p ON p.id = r.pescata_id
+               WHERE d.caratteristica_id = o.caratteristica_id
+                 AND CAST(substr(p.data, 1, 4) AS INTEGER) = o.anno
+             ) END AS catture
+      FROM Obiettivo o
+      ${anno == null ? '' : 'WHERE o.anno = ?'}
+    ''', [?anno]);
+    return {for (final r in righe) r['id'] as int: r['catture'] as int};
+  }
+
   /// Catture secondo il meteo delle pescate nel [filtro] (vedi
   /// [StatisticheMeteo]): pioggia dei [giorniPioggia] giorni prima, giorni
   /// dall'ultima pioggia significativa, andamento

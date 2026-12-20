@@ -13,6 +13,7 @@ import '../widgets/etichette.dart';
 import '../widgets/filtri.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
+import 'obiettivi_screen.dart';
 import 'scheda_spot_screen.dart';
 
 /// Sezione Statistiche: un filtro in cima (periodo, ambiente, categoria,
@@ -30,7 +31,18 @@ class StatisticheScreen extends ConsumerWidget {
     final dati = ref.watch(datiStatisticheProvider);
     final filtro = ref.watch(filtroStatisticheProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Statistiche')),
+      appBar: AppBar(
+        title: const Text('Statistiche'),
+        actions: [
+          IconButton(
+            tooltip: 'Obiettivi',
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ObiettiviScreen()),
+            ),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [

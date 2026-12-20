@@ -189,8 +189,8 @@ Documento utile anche ai relatori di tesi per comprendere quale potrebbe essere 
 * **[REQ-FUN-11]** - *Should have*
   * **Descrizione**: Il sistema dovrebbe permettere la definizione di obiettivi per la stagione; tutti gli obiettivi terminano di validità a fine anno solare.
   * **Input**: L'utente seleziona la specie per cui vuole aggiungere l'obiettivo e la quantità; può associare l'obiettivo a una sola caratteristica di quella specie (vedi [REQ-DES-04]).
-  * **Elaborazione**: Il progresso è calcolato sommando le quantità dei riepiloghi (o dei dettagli per caratteristica) delle pescate dell'anno dell'obiettivo.
-  * **Output**: Monitoraggio e stato di avanzamento degli obiettivi, avvisi al raggiungimento, riepilogo di fine anno.
+  * **Elaborazione**: Il progresso è calcolato sommando le quantità dei riepiloghi (o dei dettagli per caratteristica) delle pescate dell'anno dell'obiettivo. Conta ogni cattura, anche quando la specie non era tra quelle cercate: a differenza delle classifiche delle statistiche, per un obiettivo un pesce preso è un pesce preso. I filtri delle statistiche, lo sforzo e il voto non c'entrano, e le catture da ricordare non si contano due volte (vedi [REQ-DES-06]). Per ogni anno c'è al massimo un obiettivo per specie, o per caratteristica.
+  * **Output**: Per l'anno scelto, una barra per obiettivo con le catture fatte su quelle da fare e quante ne mancano; per un anno concluso è il riepilogo di fine anno, con gli obiettivi raggiunti e quelli mancati e il numero finale. Quando il salvataggio di una pescata fa raggiungere uno o più obiettivi compare un avviso, con il pulsante per aprirli. Gli obiettivi si aprono da un'icona in alto nella schermata delle statistiche, non da una sezione della barra in basso.
 
 * **[REQ-FUN-12]** - *Won't have*
   * **Descrizione**: Il sistema non prevede obiettivi diversi da quelli sulle quantità di specie e caratteristiche, ad esempio obiettivi sul numero di pescate (es. "30 pescate all'alba"), sulle pescate con almeno N catture o sulla scoperta di nuovi spot.
