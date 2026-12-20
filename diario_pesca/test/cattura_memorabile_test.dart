@@ -213,6 +213,8 @@ void main() {
       expect(find.text('Over 30'), findsOneWidget);
       expect(find.text('Sotto il ponte'), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
+      // Aperta dalla pescata non serve tornarci: niente "Apri la pescata"
+      expect(find.text('Apri la pescata'), findsNothing);
       expect(find.byTooltip('Modifica'), findsOneWidget);
       expect(find.byTooltip('Elimina'), findsOneWidget);
     });

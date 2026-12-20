@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../../models/enums.dart';
 
 // Testi mostrati all'utente per i valori del dominio.
@@ -21,6 +23,15 @@ String etichettaSforzo(SforzoPescata sforzo) => switch (sforzo) {
       SforzoPescata.poco => 'Poco',
       SforzoPescata.parte => 'In parte',
       SforzoPescata.tutto => 'Tutto',
+    };
+
+/// Icona dello sforzo: una clessidra, uguale per *poco* e *in parte* (le
+/// pescate che contano meno come uscita nelle statistiche); il livello lo
+/// dicono il tooltip e la scheda. Nessuna icona per *tutto* e senza
+/// indicazione, il caso normale.
+IconData? iconaSforzo(SforzoPescata? sforzo) => switch (sforzo) {
+      SforzoPescata.poco || SforzoPescata.parte => Icons.hourglass_bottom,
+      _ => null,
     };
 
 /// Spiegazione breve dello sforzo, uguale nel modulo e nelle statistiche.

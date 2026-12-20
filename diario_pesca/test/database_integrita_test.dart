@@ -2,6 +2,8 @@ import 'package:diario_pesca/data/database_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -14,13 +16,15 @@ void main() {
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
     db = await dbHelper.database;
+    await aggiungiCondizioniDiProva(dbHelper);
   });
 
   tearDown(() async {
     await dbHelper.close();
   });
 
-  /// Id di un valore di base e della sua condizione (es. Livello / Morbida).
+  /// Id di un valore e della sua condizione (es. Livello / Morbida, dalle
+  /// condizioni di prova).
   Future<({int valoreId, int condizioneId})> valore(
     String condizione,
     String nome,
@@ -522,7 +526,7 @@ void main() {
       await db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera'});
     });
 
-    test('Condizioni: valori di base, unicità senza maiuscole, FK composta e un valore per condizione', () async {
+    test('Condizioni: valori (di prova) in ordine, unicità senza maiuscole, FK composta e un valore per condizione', () async {
       final condizioni = await db.query('Condizione', orderBy: 'ordine ASC');
       expect(
         condizioni.map((r) => r['nome']),

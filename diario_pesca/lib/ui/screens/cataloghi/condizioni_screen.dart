@@ -68,6 +68,18 @@ class _CondizioniScreenState extends ConsumerState<CondizioniScreen> {
           return ReorderableListView.builder(
             padding: const EdgeInsets.only(bottom: 88),
             buildDefaultDragHandles: false,
+            // Con il solo Meteo (come alla prima apertura) un suggerimento
+            // su cosa si può aggiungere
+            header: elenco.length == 1
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Text(
+                      'Aggiungi le condizioni che ti interessano, per esempio il livello o la trasparenza '
+                      'dell\'acqua: si propongono nel modulo della pescata secondo l\'ambiente dello spot.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  )
+                : null,
             itemCount: elenco.length,
             // onReorderItem dà la posizione finale, già corretta per la riga tolta.
             onReorderItem: (da, a) => _riordina(elenco, da, a),

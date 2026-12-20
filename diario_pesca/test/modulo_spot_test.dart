@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -22,6 +24,7 @@ void main() {
 
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
     container = ProviderContainer.test(
       overrides: [databaseHelperProvider.overrideWith((ref) => dbHelper)],
       retry: (tentativo, errore) => null,

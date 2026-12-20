@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:diario_pesca/data/database_helper.dart';
 import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/territorio/coordinata.dart';
@@ -10,6 +9,8 @@ import 'package:diario_pesca/repositories/territorio_repository.dart';
 import 'package:diario_pesca/services/import_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'supporto/condizioni_di_prova.dart';
 
 // Dati di prova inventati: i dati veri da importare non devono mai finire
 // nel repository.
@@ -84,8 +85,9 @@ void main() {
   late PescateRepository pescate;
   late ImportService servizio;
 
-  setUp(() {
+  setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
     territorio = TerritorioRepository(dbHelper: dbHelper);
     catalogo = CatalogoRepository(dbHelper: dbHelper);
     pescate = PescateRepository(dbHelper: dbHelper, catalogo: catalogo);

@@ -17,6 +17,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 /// "Oggi" per tutti i test.
 final oggi = DateTime(2026, 2, 20, 12);
 
@@ -32,6 +34,7 @@ void main() {
 
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
     container = ProviderContainer.test(
       overrides: [
         databaseHelperProvider.overrideWith((ref) => dbHelper),

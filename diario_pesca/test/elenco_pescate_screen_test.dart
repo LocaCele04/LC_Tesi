@@ -76,6 +76,8 @@ void main() {
       expect(find.byTooltip('Con foto'), findsOneWidget);
       // ...e anche una cattura memorabile
       expect(find.byTooltip('Con catture da ricordare'), findsOneWidget);
+      // In alto l'accesso alla galleria delle catture da ricordare
+      expect(find.byTooltip('Catture da ricordare'), findsOneWidget);
     });
 
     testWidgets('le pescate dello stesso giorno stanno insieme, in ordine di fascia', (tester) async {
@@ -116,6 +118,41 @@ void main() {
       expect(giornate.map((g) => g.data), [DateTime(2026, 3, 14), DateTime(2026, 3, 8)]);
       expect(giornate.first.pescate.map((p) => p.id), [2, 3]);
       expect(GiornataDiPesca.raggruppa(const []), isEmpty);
+    });
+
+    testWidgets('lo sforzo: la clessidra per poco e in parte, niente per tutto o senza', (tester) async {
+      await tester.pumpWidget(_app([
+        Pescata(
+          id: 4,
+          data: DateTime(2026, 11, 14),
+          fasciaOraria: FasciaOraria.alba,
+          spotNome: 'Valbrina',
+          sforzo: SforzoPescata.poco,
+        ),
+        Pescata(
+          id: 3,
+          data: DateTime(2026, 11, 14),
+          fasciaOraria: FasciaOraria.sera,
+          spotNome: 'Riva Bassa',
+          sforzo: SforzoPescata.parte,
+        ),
+        Pescata(
+          id: 2,
+          data: DateTime(2026, 11, 7),
+          fasciaOraria: FasciaOraria.sera,
+          spotNome: 'Ponte Ruga',
+          sforzo: SforzoPescata.tutto,
+        ),
+        Pescata(id: 1, data: DateTime(2026, 10, 4), fasciaOraria: FasciaOraria.mattina, spotNome: 'Lago Nero'),
+      ]));
+      await tester.pumpAndSettle();
+
+      // La stessa clessidra per entrambi; il livello lo dice il tooltip
+      expect(find.byIcon(Icons.hourglass_bottom), findsNWidgets(2));
+      expect(find.byTooltip('Tratto pescato poco'), findsOneWidget);
+      expect(find.byTooltip('Tratto pescato in parte'), findsOneWidget);
+      // Tutto e senza indicazione: il caso normale, nessuna icona
+      expect(find.byTooltip('Tratto pescato tutto'), findsNothing);
     });
 
     testWidgets('senza pescate invita a registrarne una', (tester) async {
