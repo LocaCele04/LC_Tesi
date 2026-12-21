@@ -7,6 +7,7 @@ import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
+import '../state/obiettivi_state.dart';
 import '../state/spot_state.dart';
 import '../state/statistiche_state.dart';
 import '../widgets/etichette.dart';
@@ -16,9 +17,17 @@ import '../widgets/vista_asincrona.dart';
 import 'obiettivi_screen.dart';
 import 'scheda_spot_screen.dart';
 
-/// Sezione Statistiche: un filtro in cima (periodo, ambiente, categoria,
-/// specie) e, sotto, riepilogo, catture per specie e andamento mese per
-/// mese, tutti secondo il filtro.
+/// Sezione Statistiche: un menu di schede che portano alle pagine.
+///
+/// * **Panoramica**: riepilogo, catture per specie e andamento mese per
+///   mese, solo dati reali;
+/// * **Dove**: classifiche di categorie e spot;
+/// * **Quando**: classifiche per fascia oraria e meteo;
+/// * **Obiettivi**: i traguardi dell'anno ([ObiettiviScreen]).
+///
+/// Le tre pagine di statistiche hanno in cima lo stesso filtro, condiviso:
+/// scelto in una vale anche nelle altre. Qui, se c'è un filtro attivo, una
+/// riga lo ricorda e lo azzera.
 ///
 /// L'unità è la giornata di pesca. Con una o più specie scelte una cattura
 /// vale per media e cappotti solo se la sua specie si cercava in quella
@@ -26,23 +35,161 @@ import 'scheda_spot_screen.dart';
 class StatisticheScreen extends ConsumerWidget {
   const StatisticheScreen({super.key});
 
+  void _apri(BuildContext context, Widget pagina) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => pagina));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final filtro = ref.watch(filtroStatisticheProvider);
+    final annoInCorso = ref.watch(orologioProvider)().year;
+    // I numeri delle schede: si vedono appena pronti, senza attesa
+    final riepilogo = ref.watch(datiStatisticheProvider).value?.riepilogo;
+    final obiettivi = ref.watch(obiettiviAnnoProvider(annoInCorso)).value;
+    final testo = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Statistiche')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          if (!filtro.vuoto)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.filter_alt_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Filtri attivi: ${_descriviFiltro(ref, filtro)}',
+                      style: testo.bodyMedium,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: ref.read(filtroStatisticheProvider.notifier).azzera,
+                    child: const Text('Azzera'),
+                  ),
+                ],
+              ),
+            ),
+          _VoceMenu(
+            icona: Icons.insights_outlined,
+            titolo: 'Panoramica',
+            descrizione: 'Riepilogo, specie e andamento nel tempo',
+            dato: riepilogo == null
+                ? null
+                : '${riepilogo.giornate} ${riepilogo.giornate == 1 ? 'giornata' : 'giornate'} · '
+                    '${riepilogo.catture} ${riepilogo.catture == 1 ? 'cattura' : 'catture'}',
+            onTap: () => _apri(context, const PanoramicaScreen()),
+          ),
+          _VoceMenu(
+            icona: Icons.place_outlined,
+            titolo: 'Dove',
+            descrizione: 'Classifiche di categorie e spot',
+            onTap: () => _apri(context, const DoveScreen()),
+          ),
+          _VoceMenu(
+            icona: Icons.wb_cloudy_outlined,
+            titolo: 'Quando',
+            descrizione: 'Fascia oraria, meteo, pioggia, pressione, vento e temperatura',
+            onTap: () => _apri(context, const QuandoScreen()),
+          ),
+          _VoceMenu(
+            icona: Icons.flag_outlined,
+            titolo: 'Obiettivi',
+            descrizione: 'I traguardi dell\'anno',
+            // Sempre l'anno in corso, qualunque sia il filtro
+            dato: obiettivi == null
+                ? null
+                : obiettivi.isEmpty
+                    ? 'Nessun obiettivo per il $annoInCorso'
+                    : '$annoInCorso: ${obiettivi.where((p) => p.raggiunto).length} di ${obiettivi.length} '
+                        '${obiettivi.length == 1 ? 'raggiunto' : 'raggiunti'}',
+            onTap: () => _apri(context, const ObiettiviScreen()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Il filtro in parole, per la riga del menu: "2025, Torrente, Trota".
+String _descriviFiltro(WidgetRef ref, FiltroStatistiche filtro) => [
+      if (filtro.anno != null) '${filtro.anno}',
+      ?filtro.ambiente,
+      ?filtro.categoria,
+      ...filtro.specieOrdinate,
+      ..._nomiCaratteristiche(ref, filtro),
+    ].join(', ');
+
+/// Una scheda del menu: icona, titolo, cosa c'è dentro e, se c'è, un dato.
+class _VoceMenu extends StatelessWidget {
+  const _VoceMenu({
+    required this.icona,
+    required this.titolo,
+    required this.descrizione,
+    this.dato,
+    required this.onTap,
+  });
+
+  final IconData icona;
+  final String titolo;
+  final String descrizione;
+  final String? dato;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(icona, size: 32, color: tema.colorScheme.primary),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titolo, style: tema.textTheme.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(descrizione, style: tema.textTheme.bodySmall),
+                    if (dato != null) ...[
+                      const SizedBox(height: 6),
+                      Text(dato!, style: tema.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    ],
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pagina di statistiche: il filtro condiviso in cima e sotto il
+/// [contenuto], costruito con i dati del filtro. Senza pescate (o senza
+/// pescate nel filtro) lo dice. [azioni] vanno nella barra in alto.
+class _PaginaStatistiche extends ConsumerWidget {
+  const _PaginaStatistiche({required this.titolo, required this.contenuto, this.azioni = const []});
+
+  final String titolo;
+  final List<Widget> Function(BuildContext context, WidgetRef ref, DatiStatistiche dati) contenuto;
+  final List<Widget> azioni;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dati = ref.watch(datiStatisticheProvider);
     final filtro = ref.watch(filtroStatisticheProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Statistiche'),
-        actions: [
-          IconButton(
-            tooltip: 'Obiettivi',
-            icon: const Icon(Icons.flag_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ObiettiviScreen()),
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(titolo), actions: azioni),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
@@ -60,59 +207,96 @@ class StatisticheScreen extends ConsumerWidget {
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Riepilogo(dati: d, filtro: filtro, caratteristiche: _nomiCaratteristiche(ref, filtro)),
-                const _Titolo('Specie'),
-                _Specie(d.specie),
-                const _Titolo('Andamento nel tempo'),
-                _Andamento(d.andamento, oggi: ref.watch(orologioProvider)()),
-                // La spiegazione vale per tutte le classifiche che seguono:
-                // sta in un pannello che si apre dalla "i", per non occupare
-                // spazio, e ha un titolo suo, così non sembra solo delle
-                // categorie.
-                Row(
-                  children: [
-                    const Expanded(child: _Titolo('Classifiche')),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: IconButton(
-                        tooltip: 'Come si leggono le classifiche',
-                        icon: const Icon(Icons.info_outline),
-                        onPressed: () => _spiegaClassifiche(context),
-                      ),
-                    ),
-                  ],
-                ),
-                const _Titolo('Categorie'),
-                _Classifica(
-                  d.perCategoria,
-                  // Toccando una categoria il filtro passa a quella.
-                  onTap: (c) => ref.read(filtroStatisticheProvider.notifier).scegliCategoria(c),
-                ),
-                const _Titolo('Spot'),
-                _Classifica(
-                  d.perSpot,
-                  massimo: 10,
-                  onTap: (nome) => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
-                  ),
-                ),
-                const _Titolo('Fascia oraria'),
-                _Classifica(
-                  // Le fasce nell'ordine della giornata, non per stima.
-                  d.perFascia,
-                  inOrdine: [for (final f in FasciaOraria.values) f.name],
-                  etichetta: (nome) => etichettaFascia(FasciaOraria.values.byName(nome)),
-                ),
-                const _Titolo('Meteo'),
-                const _SezioneMeteo(),
-              ],
+              children: contenuto(context, ref, d),
             );
           }),
         ],
       ),
     );
   }
+}
+
+/// La "i" nella barra in alto di Dove e Quando: la spiegazione delle
+/// classifiche, con l'interruttore della correzione per il voto.
+class _InfoClassifiche extends StatelessWidget {
+  const _InfoClassifiche();
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Come si leggono le classifiche',
+        icon: const Icon(Icons.info_outline),
+        onPressed: () => _spiegaClassifiche(context),
+      );
+}
+
+/// Panoramica: riepilogo, catture per specie e andamento mese per mese.
+/// Solo dati reali, senza stima.
+class PanoramicaScreen extends StatelessWidget {
+  const PanoramicaScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _PaginaStatistiche(
+        titolo: 'Panoramica',
+        contenuto: (context, ref, d) {
+          final filtro = ref.watch(filtroStatisticheProvider);
+          return [
+            _Riepilogo(dati: d, filtro: filtro, caratteristiche: _nomiCaratteristiche(ref, filtro)),
+            const _Titolo('Specie'),
+            _Specie(d.specie),
+            const _Titolo('Andamento nel tempo'),
+            _Andamento(d.andamento, oggi: ref.watch(orologioProvider)()),
+          ];
+        },
+      );
+}
+
+/// Dove: classifiche di categorie e spot, con la stima.
+class DoveScreen extends StatelessWidget {
+  const DoveScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _PaginaStatistiche(
+        titolo: 'Dove',
+        azioni: const [_InfoClassifiche()],
+        contenuto: (context, ref, d) => [
+          const _Titolo('Categorie'),
+          _Classifica(
+            d.perCategoria,
+            // Toccando una categoria il filtro passa a quella.
+            onTap: (c) => ref.read(filtroStatisticheProvider.notifier).scegliCategoria(c),
+          ),
+          const _Titolo('Spot'),
+          _Classifica(
+            d.perSpot,
+            massimo: 10,
+            onTap: (nome) => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
+            ),
+          ),
+        ],
+      );
+}
+
+/// Quando: classifiche per fascia oraria e meteo, con la stima.
+class QuandoScreen extends StatelessWidget {
+  const QuandoScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _PaginaStatistiche(
+        titolo: 'Quando',
+        azioni: const [_InfoClassifiche()],
+        contenuto: (context, ref, d) => [
+          const _Titolo('Fascia oraria'),
+          _Classifica(
+            // Le fasce nell'ordine della giornata, non per stima.
+            d.perFascia,
+            inOrdine: [for (final f in FasciaOraria.values) f.name],
+            etichetta: (nome) => etichettaFascia(FasciaOraria.values.byName(nome)),
+          ),
+          const _Titolo('Meteo'),
+          const _SezioneMeteo(),
+        ],
+      );
 }
 
 class _Titolo extends StatelessWidget {

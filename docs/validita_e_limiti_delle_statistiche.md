@@ -216,7 +216,17 @@ Le pescate senza indicazione contano come un'uscita intera: come per il voto, di
 * **Tre livelli invece delle ore**: la durata in ore sarebbe la misura vera dello sforzo e permetterebbe la CPUE vera e propria, ma andrebbe annotata ogni volta ed è imprecisa a memoria. Tre livelli costano un tocco e bastano a distinguere la visita breve dal tratto battuto.
 * **I pesi 1/4 e 1/2 sono una scelta**, non una misura: dicono "poco" ≈ un quarto del tratto (qualche pozza), "in parte" ≈ metà. Sono semplici da spiegare; se servisse, si potrebbero rivedere.
 * La scala è **soggettiva** come il voto, ma meno: quanto tratto si è battuto si ricorda più facilmente di come si è pescato.
-* **Il peso non penalizza la pescata breve, ne pesa il ritmo.** Il peso agisce sulle uscite, non sulle catture: 10 trote in una pescata *poco* restano 10 catture, ma in un quarto di uscita, cioè in proporzione 40 su un tratto intero. Una pescata breve andata bene alza lo spot più di una intera con le stesse catture, una andata male lo abbassa meno. Esempio (numeri di fantasia, media generale 3): uno spot con tre uscite intere da 3 trote e una pescata *poco* con 10 ha stima 4,2 senza sforzo e 4,8 con lo sforzo; se la pescata breve avesse 0 trote, 2,5 senza sforzo e 2,9 con.
+* **Il peso non penalizza la pescata breve, ne pesa il ritmo.** Il peso agisce sulle uscite, non sulle catture: 10 trote in una pescata *poco* restano 10 catture, ma in un quarto di uscita, cioè in proporzione 40 su un tratto intero. Una pescata breve andata bene alza lo spot più di una intera con le stesse catture, una andata male lo abbassa meno. Esempio (numeri di fantasia, media generale 3, k = 2), uno spot con tre uscite intere da 3 trote a cui si aggiunge una pescata breve:
+
+  | Lo spot | Catture | Uscite pesate | Stima |
+  |---|---|---|---|
+  | solo le tre uscite intere | 9 | 3 | (9 + 6) / (3 + 2) = **3,0** |
+  | + un cappotto, sforzo non indicato | 9 | 4 | (9 + 6) / (4 + 2) = **2,5** |
+  | + lo stesso cappotto, indicato *poco* | 9 | 3,25 | (9 + 6) / (3,25 + 2) = **2,9** |
+  | + 10 trote, sforzo non indicato | 19 | 4 | (19 + 6) / (4 + 2) = **4,2** |
+  | + le stesse 10 trote, indicate *poco* | 19 | 3,25 | (19 + 6) / (3,25 + 2) = **4,8** |
+
+  Il cappotto in poche pozze abbassa lo spot molto meno (da 3,0 a 2,9 invece che a 2,5), perché conta come un quarto di uscita: non dice molto sul tratto intero. Allo stesso modo le 10 trote prese in poche pozze alzano lo spot di più.
 * **Proporzione pura, non pesi più prudenti.** Si è valutato di usare pesi meno estremi (*poco* 1/2, *in parte* 3/4), nell'ipotesi che in una pescata breve si facciano le pozze migliori e quindi le catture non crescano in proporzione al tratto. Per questo pescatore però *poco* significa quasi sempre le **prime pozze del tratto**, poi si smette per mancanza di tempo: le pozze non sono scelte, sono un campione qualsiasi del tratto, e la proporzione pura è la più veritiera. Resta un'approssimazione per chi scegliesse le pozze migliori.
 * **Amplificazione delle visite brevi**: con 1/4 una pescata breve conta in proporzione quattro volte, quindi uno spot con poche uscite può farsi trascinare da una visita breve fortunata (con la sola pescata *poco* da 10 trote la stima è (10 + 2 × 3) / (0,25 + 2) = 7,1 invece di 5,3). La media pesata (k = 2) attenua l'effetto, e con più uscite si diluisce.
 
