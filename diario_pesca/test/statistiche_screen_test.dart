@@ -431,6 +431,33 @@ void main() {
       expect(find.text('6 catture in 3 uscite (media 2)'), findsWidgets);
     });
 
+    testWidgets('medie e stime sotto 1 con due decimali, così valori vicini non sembrano uguali', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(
+        dati: DatiStatistiche(
+          riepilogo: _dati.riepilogo,
+          specie: _dati.specie,
+          andamento: _dati.andamento,
+          perCategoria: _dati.perCategoria,
+          // Media generale 33 / 168 ≈ 0,196
+          perSpot: MedieRaggruppate(const [
+            MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 84, catture: 20),
+            MediaPerGruppo(chiave: 'Lago Nero', uscite: 84, catture: 13),
+          ]),
+          perFascia: _dati.perFascia,
+        ),
+        pagina: const DoveScreen(),
+      ));
+      await tester.pumpAndSettle();
+      // 20 / 84 = 0,238 e 13 / 84 = 0,155: con una cifra sarebbero entrambe 0,2
+      expect(find.text('20 catture in 84 uscite (media 0,24)'), findsOneWidget);
+      expect(find.text('13 catture in 84 uscite (media 0,15)'), findsOneWidget);
+      expect(find.text('stima 0,24'), findsOneWidget);
+      expect(find.text('stima 0,16'), findsOneWidget);
+      // Da 1 in su resta una cifra: la categoria Valle, 6 catture in 3 uscite
+      expect(find.text('6 catture in 3 uscite (media 2)'), findsOneWidget);
+    });
+
     testWidgets('senza pescate lo dice', (tester) async {
       await tester.pumpWidget(_app(
         dati: DatiStatistiche(

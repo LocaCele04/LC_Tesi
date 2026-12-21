@@ -585,7 +585,7 @@ class _Riepilogo extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _Numero(valore: media == null ? '–' : formattaNumero(media), etichetta: 'catture per giornata'),
+                  child: _Numero(valore: media == null ? '–' : formattaMedia(media), etichetta: 'catture per giornata'),
                 ),
                 Expanded(
                   child: _Numero(
@@ -643,7 +643,7 @@ class _Riepilogo extends StatelessWidget {
                 Text(
                   'Giornate ${_variazione(r.giornate - prima.giornate)} (erano ${prima.giornate}), '
                   'catture ${_variazione(r.catture - prima.catture)} (erano ${prima.catture})'
-                  '${prima.mediaPerGiornata == null ? '' : ', media per giornata ${formattaNumero(prima.mediaPerGiornata!)}'}.',
+                  '${prima.mediaPerGiornata == null ? '' : ', media per giornata ${formattaMedia(prima.mediaPerGiornata!)}'}.',
                   style: testo.bodyMedium,
                 ),
             ],
@@ -1002,7 +1002,7 @@ class _ClassificaState extends State<_Classifica> {
                   Row(
                     children: [
                       Expanded(child: Text(widget.etichetta?.call(g.chiave) ?? g.chiave, style: testo.bodyLarge)),
-                      Text('stima ${formattaNumero(g.mediaPesata(media))}', style: testo.titleSmall),
+                      Text('stima ${formattaMedia(g.mediaPesata(media))}', style: testo.titleSmall),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -1019,7 +1019,7 @@ class _ClassificaState extends State<_Classifica> {
                   Text(
                     [
                       '${g.catture} ${g.catture == 1 ? 'cattura' : 'catture'} in ${g.uscite} '
-                          '${g.uscite == 1 ? 'uscita' : 'uscite'} (media ${formattaNumero(g.mediaReale)})',
+                          '${g.uscite == 1 ? 'uscita' : 'uscite'} (media ${formattaMedia(g.mediaReale)})',
                       if (g.cattureNonCercate > 0) '+${g.cattureNonCercate} mentre cercavi altro',
                     ].join(' · '),
                     style: testo.bodySmall,

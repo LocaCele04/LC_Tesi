@@ -318,7 +318,7 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 
 Verifica il riordino delle foto nei moduli (pescata, esca, cattura memorabile), con percorsi di fantasia: tenendo premuta un'anteprima e trascinandola oltre le altre, l'elenco arriva nel nuovo ordine con le stesse foto; senza la funzione di riordino (nelle schede) o con una foto sola le anteprime non si spostano; la sezione *Foto* dei moduli spiega come spostarle quando ce n'è più di una.
 
-## 36. `test/statistiche_screen_test.dart` (14 test)
+## 36. `test/statistiche_screen_test.dart` (15 test)
 
 Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove e Quando senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
 
@@ -332,6 +332,7 @@ Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove e
 * la sezione Meteo dice su quante uscite con meteo si basa, mostra le classi nel loro ordine naturale con le loro soglie, scegliendo 3 giorni le soglie della pioggia si riducono, i 30 giorni non sono proposti e i giorni dall'ultima pioggia compaiono nel loro ordine con la soglia scritta;
 * la spiegazione delle classifiche non occupa spazio nella pagina: la «i» in alto, in Dove e in Quando, apre il pannello; il pannello dice sempre come conta lo sforzo (un quarto, metà); la correzione per il voto parte spenta (il pannello dice che il voto non cambia la stima), si accende con l'interruttore e la scelta resta nella memoria dell'interfaccia; accesa e senza uscite votate dice che non c'è correzione, accesa e con le uscite votate mostra il numero di uscite votate e i fattori di *bene* e *male*; non ci sono né una classifica né un filtro per voto;
 * con uscite che contano meno per lo sforzo la riga di ogni voce resta con le uscite vere;
+* medie e stime sotto 1 hanno due decimali (0,24 e 0,15, che con una cifra sarebbero entrambe 0,2), da 1 in su una;
 * senza pescate la schermata lo dice.
 
 ## 37. `test/galleria_screen_test.dart` (6 test)

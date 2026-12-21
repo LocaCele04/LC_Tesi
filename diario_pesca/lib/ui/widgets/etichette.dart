@@ -68,6 +68,11 @@ String formattaNumero(double valore, {int decimali = 1}) {
   return senzaZeri.replaceAll('.', ',');
 }
 
+/// Una media o una stima delle statistiche: sotto 1 con due decimali
+/// ("0,24"), perché con una cifra sola valori diversi come 0,24 e 0,16
+/// sembrerebbero uguali; da 1 in su con una ("2,5").
+String formattaMedia(double valore) => formattaNumero(valore, decimali: valore < 1 ? 2 : 1);
+
 const _puntiCardinali = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 
 /// Punto cardinale (in italiano) da cui arriva il vento, dai gradi
