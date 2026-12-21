@@ -118,11 +118,11 @@ Future<void> _schermoAlto(WidgetTester tester) async {
 
 void main() {
   group('StatisticheScreen - menu', () {
-    testWidgets('quattro schede, con i numeri di panoramica e obiettivi', (tester) async {
+    testWidgets('le schede, con i numeri di panoramica e obiettivi', (tester) async {
       await tester.pumpWidget(_app(pagina: const StatisticheScreen()));
       await tester.pumpAndSettle();
 
-      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Obiettivi']) {
+      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Assistente', 'Obiettivi']) {
         expect(find.text(titolo), findsOneWidget);
       }
       expect(find.text('4 giornate · 12 catture'), findsOneWidget);

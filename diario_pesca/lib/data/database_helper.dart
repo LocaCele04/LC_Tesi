@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 10;
+  static const int versioneSchema = 11;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -583,6 +583,20 @@ class DatabaseHelper {
       );
     ''');
 
+    // 16. RichiestaSalvata: domande all'assistente salvate con la loro
+    // query e il modo di mostrarne il risultato (`piano`, in JSON), per
+    // rilanciarle senza AI (dalla versione 11 dello schema).
+    await db.execute('''
+      CREATE TABLE RichiestaSalvata (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        domanda TEXT NOT NULL,
+        piano TEXT NOT NULL,
+        creata TEXT NOT NULL,
+        CHECK (length(trim(domanda)) > 0),
+        CHECK (length(trim(piano)) > 0)
+      );
+    ''');
+
     // Indici sulle colonne usate nei filtri e nelle eliminazioni a cascata
     await db.execute('CREATE INDEX idx_spot_categoria ON Spot (categoria_nome);');
     await db.execute('CREATE INDEX idx_spot_ambiente ON Spot (ambiente);');
@@ -638,6 +652,21 @@ class DatabaseHelper {
     if (db != null) {
       await db.close();
       _database = null;
+    }
+  }
+
+  /// Esegue [lettura] su una connessione in **sola lettura** allo stesso
+  /// file, aperta e chiusa per l'occasione: la usa l'assistente per le
+  /// query scritte dall'AI, così nemmeno una query sfuggita al controllo
+  /// può modificare il diario. Un database in memoria (nei test) non ha un
+  /// file: lì si usa la connessione normale.
+  Future<T> conLettura<T>(Future<T> Function(Database db) lettura) async {
+    if (_inMemory) return lettura(await database);
+    final db = await openDatabase(await percorsoFile(), readOnly: true, singleInstance: false);
+    try {
+      return await lettura(db);
+    } finally {
+      await db.close();
     }
   }
 

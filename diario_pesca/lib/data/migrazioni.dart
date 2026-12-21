@@ -45,6 +45,7 @@ const Map<int, Migrazione> migrazioni = {
   8: _versione8,
   9: _versione9,
   10: _versione10,
+  11: _versione11,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -367,4 +368,18 @@ Future<void> ricostruisciTabella(
   for (final indice in indici) {
     await db.execute(indice);
   }
+}
+
+/// Versione 11: le richieste salvate dell'assistente.
+Future<void> _versione11(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE RichiestaSalvata (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        domanda TEXT NOT NULL,
+        piano TEXT NOT NULL,
+        creata TEXT NOT NULL,
+        CHECK (length(trim(domanda)) > 0),
+        CHECK (length(trim(piano)) > 0)
+      )
+    ''');
 }

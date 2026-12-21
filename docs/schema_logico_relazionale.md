@@ -1,6 +1,6 @@
 # Schema Logico Relazionale
 
-Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 27 tabelle e 20 indici su SQLite, alla **versione 10** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
+Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 28 tabelle e 20 indici su SQLite, alla **versione 11** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
 
 ---
 
@@ -211,6 +211,14 @@ Le specie che si cercavano nella pescata. Servono alle statistiche: una pescata 
 * `quantita`: INTEGER **(NOT NULL)** — ≥ 0
 * **FK** (`riepilogo_specie_id`, `specie_nome`) $\rightarrow$ `RiepilogoSpecie(id, specie_nome)` — `ON DELETE CASCADE`, `ON UPDATE CASCADE`
 * **FK** (`caratteristica_id`, `specie_nome`) $\rightarrow$ `Caratteristica(id, specie_nome)` — `ON DELETE CASCADE`, `ON UPDATE CASCADE`
+
+### **RichiestaSalvata** *(domanda all'assistente salvata)* *(dalla versione 11)*
+* **`id`**: INTEGER **(PK, autoincrement)**
+* `domanda`: TEXT **(NOT NULL)** — non vuota
+* `piano`: TEXT **(NOT NULL)** — non vuoto: la query e il modo di mostrarne il risultato, in JSON, come li ha scritti l'AI
+* `creata`: TEXT **(NOT NULL)** — data e ora del salvataggio
+
+Non è collegata alle altre tabelle: la query si rilancia sul diario così com'è al momento. Non è mai descritta all'AI.
 
 ---
 

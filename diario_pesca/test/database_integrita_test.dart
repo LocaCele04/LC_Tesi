@@ -40,7 +40,7 @@ void main() {
     );
   }
 
-  /// Helper che popola un set completo e valido di dati su tutte le 27 tabelle.
+  /// Helper che popola un set completo e valido di dati sulle tabelle del diario.
   Future<
       ({
         int pescataId,
@@ -282,7 +282,7 @@ void main() {
       expect(res.first['foreign_keys'], 1);
     });
 
-    test('Esistono tutte le 27 tabelle', () async {
+    test('Esistono tutte le 28 tabelle', () async {
       const tabelleAttese = {
         'Categoria',
         'CellaMeteo',
@@ -311,6 +311,7 @@ void main() {
         'Cattura_Caratteristica',
         'Obiettivo',
         'DettaglioRiepilogo',
+        'RichiestaSalvata',
       };
       final rows = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata';",
@@ -332,7 +333,7 @@ void main() {
   // SEZIONE 2: INSERIMENTI VALIDI
   // ===========================================================================
   group('2. Inserimenti Validi', () {
-    test('Inserimento completo su tutte le 27 tabelle senza errori', () async {
+    test('Inserimento completo sulle tabelle del diario senza errori', () async {
       final ids = await popolaDatiBase();
       expect(ids.pescataId, greaterThan(0));
       expect(ids.catturaId, greaterThan(0));
@@ -344,6 +345,18 @@ void main() {
   // SEZIONE 3: VINCOLI CHECK, NOT NULL E UNIQUE
   // ===========================================================================
   group('3. Vincoli CHECK, NOT NULL e UNIQUE', () {
+    test('RichiestaSalvata: domanda e piano non vuoti', () async {
+      await db.insert('RichiestaSalvata', {'domanda': 'Quante trote?', 'piano': '{"sql": "SELECT 1"}', 'creata': '2026-12-21'});
+      expect(
+        () => db.insert('RichiestaSalvata', {'domanda': '  ', 'piano': '{}', 'creata': '2026-12-21'}),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect(
+        () => db.insert('RichiestaSalvata', {'domanda': 'Quante trote?', 'piano': ' ', 'creata': '2026-12-21'}),
+        throwsA(isA<DatabaseException>()),
+      );
+    });
+
     test('Categoria: nome con soli spazi rifiutato', () async {
       expect(
         () => db.insert('Categoria', {'nome': '   '}),
