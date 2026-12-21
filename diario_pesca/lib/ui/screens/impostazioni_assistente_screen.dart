@@ -151,8 +151,15 @@ class _ImpostazioniAssistenteScreenState extends ConsumerState<ImpostazioniAssis
           Text('Modelli', style: testo.titleMedium),
           const SizedBox(height: 8),
           const Text(
-            'Il principale scrive le ricerche; quando finisce le richieste del giorno si passa da soli a quello di '
-            'riserva.',
+            'Il principale scrive le ricerche; quando finisce le richieste del giorno, o è sovraccarico, si passa da '
+            'soli a quello di riserva.',
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'L\'elenco contiene tutti i modelli che la chiave può chiamare, anche quelli a pagamento. Senza un metodo '
+            'di pagamento non spendi niente: un modello a pagamento risponde solo "limite raggiunto". Quali sono '
+            'gratuiti lo vedi su aistudio.google.com/rate-limit (quelli con limiti diversi da 0).',
+            style: testo.bodySmall,
           ),
           const SizedBox(height: 12),
           if (_modelli == null) ...[

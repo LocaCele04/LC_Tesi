@@ -359,8 +359,8 @@ Verifica gli obiettivi annuali ([REQ-FUN-11]) su dati di fantasia (trote e caved
 Verifica le parti dell'assistente che non usano la rete ([REQ-FUN-22]):
 
 * **Controllo delle query:** passano una SELECT o un WITH, anche con il punto e virgola finale, con parole come *Delete* dentro una stringa e con la funzione `replace`; sono rifiutati DELETE, UPDATE, un DELETE dopo un WITH, due istruzioni, PRAGMA, ATTACH, i commenti, una stringa non chiusa e la query vuota. Il limite chiede una riga in più del massimo, per sapere se il risultato è tagliato.
-* **Risposta:** il piano si legge dal JSON e torna uguale; l'AI può dire che non si può rispondere; tipo sconosciuto e query mancante sono rifiutati. La frase si compila sul telefono con la prima riga, il numero di righe e i totali, con i decimali come nelle statistiche; un segnaposto sconosciuto resta visibile.
-* **Istruzioni:** contengono la data, il catalogo (specie con caratteristiche, ambienti, condizioni con valori) e il formato; le query dei cinque esempi passano il controllo e funzionano sul database creato dall'app, e ogni segnaposto delle loro frasi è una colonna del risultato. La richiesta di correzione rimanda query ed errore di SQLite.
+* **Risposta:** il piano si legge dal JSON e torna uguale, anche senza spiegazione (piani salvati prima) e con la spiegazione; l'AI può dire che non si può rispondere; tipo sconosciuto e query mancante sono rifiutati. La frase si compila sul telefono con la prima riga, il numero di righe e i totali, con i decimali come nelle statistiche; un segnaposto sconosciuto resta visibile.
+* **Istruzioni:** contengono la data, il catalogo (specie con caratteristiche, ambienti, condizioni con valori) e il formato; le query dei cinque esempi passano il controllo e funzionano sul database creato dall'app, ogni esempio ha la sua spiegazione e ogni segnaposto delle loro frasi è una colonna del risultato. La richiesta di correzione rimanda query ed errore di SQLite.
 
 ## 40. `test/assistente_service_test.dart` (12 test)
 
@@ -380,5 +380,5 @@ Verifica l'assistente con un'AI finta e un database in memoria (dati di fantasia
 Verifica la schermata dell'assistente con un servizio finto, senza database né rete:
 
 * senza chiave spiega come averla, mostra comunque le richieste salvate e porta alle impostazioni, con i modelli iniziali;
-* toccando una domanda d'esempio compaiono la frase, le barre della classifica e la query (nascosta finché non si apre); gli esempi spariscono; salvata, la richiesta compare nell'elenco e toccandola si rilancia senza AI;
+* toccando una domanda d'esempio compaiono la frase, le barre della classifica e, aprendo *Come l'ho calcolato*, la spiegazione a parole, con la query SQL solo a richiesta; gli esempi spariscono; salvata, la richiesta compare nell'elenco e toccandola si rilancia senza AI;
 * un errore (il limite di richieste) si spiega a parole.

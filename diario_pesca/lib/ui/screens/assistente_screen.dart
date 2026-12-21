@@ -230,12 +230,25 @@ class _Risposta extends StatelessWidget {
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: const Text('Come l\'ho calcolato'),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SelectableText(piano.sql, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                Text(
+                  piano.spiegazione.isEmpty
+                      ? 'Per questa richiesta non c\'è una spiegazione: è stata salvata con una versione precedente.'
+                      : piano.spiegazione,
                 ),
-                const SizedBox(height: 8),
+                // La query resta per chi vuole controllarla (o per la tesi)
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text('Mostra la query SQL', style: testo.bodySmall),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SelectableText(piano.sql, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
               ],
             ),
             Align(

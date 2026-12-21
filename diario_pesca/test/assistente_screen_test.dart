@@ -19,6 +19,7 @@ const _classifica = PianoRisposta(
   sql: 'SELECT spot, catture FROM finta',
   tipo: TipoRisposta.classifica,
   frase: 'Lo spot migliore è {spot}, con {catture} catture.',
+  spiegazione: 'Ho sommato le catture spot per spot.',
   colonne: {'spot': 'Spot', 'catture': 'Catture'},
 );
 
@@ -127,8 +128,13 @@ void main() {
       // Le barre della classifica e la query, nascosta finché non si apre
       expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
       expect(find.text('Come l\'ho calcolato'), findsOneWidget);
-      expect(find.text(_classifica.sql), findsNothing);
+      expect(find.text(_classifica.spiegazione), findsNothing);
       await tester.tap(find.text('Come l\'ho calcolato'));
+      await tester.pumpAndSettle();
+      // Prima la spiegazione a parole; la query solo a richiesta
+      expect(find.text(_classifica.spiegazione), findsOneWidget);
+      expect(find.text(_classifica.sql), findsNothing);
+      await tester.tap(find.text('Mostra la query SQL'));
       await tester.pumpAndSettle();
       expect(find.text(_classifica.sql), findsOneWidget);
       // Gli esempi spariscono quando c'è una risposta

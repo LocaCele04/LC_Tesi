@@ -29,10 +29,20 @@ class PianoRisposta {
   /// [compilaFrase]).
   final String frase;
 
+  /// Come l'AI ha scelto e contato i dati, in italiano semplice, per chi
+  /// non conosce i database. Vuota nei piani salvati prima che ci fosse.
+  final String spiegazione;
+
   /// Colonne del risultato (nome → etichetta in italiano), nell'ordine.
   final Map<String, String> colonne;
 
-  const PianoRisposta({required this.sql, required this.tipo, required this.frase, this.colonne = const {}});
+  const PianoRisposta({
+    required this.sql,
+    required this.tipo,
+    required this.frase,
+    this.spiegazione = '',
+    this.colonne = const {},
+  });
 
   /// Dal JSON dell'AI. Lancia [RispostaNonValida] se manca qualcosa o se
   /// l'AI dice che non si può rispondere (`{"errore": "..."}`).
@@ -46,15 +56,18 @@ class PianoRisposta {
     final tipoValido = TipoRisposta.values.where((t) => t.name == tipo);
     if (tipoValido.isEmpty) throw RispostaNonValida('Tipo di risposta sconosciuto: $tipo.');
     final colonne = json['colonne'];
+    final spiegazione = json['spiegazione'];
     return PianoRisposta(
       sql: sql.trim(),
       tipo: tipoValido.single,
       frase: frase is String ? frase.trim() : '',
+      spiegazione: spiegazione is String ? spiegazione.trim() : '',
       colonne: colonne is Map ? {for (final e in colonne.entries) '${e.key}': '${e.value}'} : const {},
     );
   }
 
-  Map<String, Object?> inJson() => {'sql': sql, 'tipo': tipo.name, 'frase': frase, 'colonne': colonne};
+  Map<String, Object?> inJson() =>
+      {'sql': sql, 'tipo': tipo.name, 'frase': frase, 'spiegazione': spiegazione, 'colonne': colonne};
 
   /// Etichetta di una colonna: quella data dall'AI o il nome stesso.
   String etichetta(String colonna) => colonne[colonna] ?? colonna;

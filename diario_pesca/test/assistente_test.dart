@@ -65,6 +65,10 @@ void main() {
       );
       expect((piano.sql, piano.tipo, piano.frase, piano.etichetta('n')), ('SELECT 1 AS n', TipoRisposta.numero, 'Sono {n}.', 'Numero'));
       expect(PianoRisposta.daJson(piano.inJson()).sql, piano.sql);
+      // Un piano senza spiegazione (salvato prima che ci fosse) si legge lo stesso
+      expect(piano.spiegazione, '');
+      final spiegato = PianoRisposta.daJson({...piano.inJson(), 'spiegazione': ' Ho contato le pescate. '});
+      expect(PianoRisposta.daJson(spiegato.inJson()).spiegazione, 'Ho contato le pescate.');
 
       expect(
         () => PianoRisposta.daJson({'errore': 'Il diario non ha dati sulle maree.'}),
@@ -116,6 +120,7 @@ void main() {
         expect(problemaQuery(piano.sql), isNull, reason: piano.sql);
         // Sul database vuoto non ci sono righe, ma la query deve essere giusta
         await db.rawQuery(conLimite(piano.sql));
+        expect(piano.spiegazione, isNotEmpty, reason: piano.sql);
         // Ogni segnaposto della frase è una colonna, {righe} o un totale
         for (final m in RegExp(r'\{([^{}]+)\}').allMatches(piano.frase)) {
           final s = m.group(1)!;
