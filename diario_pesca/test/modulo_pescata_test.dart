@@ -90,6 +90,8 @@ void main() {
       m.impostaSpot('Valbrina', 'Torrente');
       m.impostaFascia(FasciaOraria.alba);
       m.alternaSpecieCercata('Trota');
+      // Qui le righe si aggiungono a mano: la riga della trota cercata non serve
+      m.rimuoviCattura(bozza().catture.single.chiave);
       m.impostaData(DateTime(2026, 2, 21));
       m.impostaTempAcqua('40');
       m.aggiungiCattura(); // senza specie e senza totale
@@ -433,7 +435,7 @@ void main() {
       m.alternaSpecieCercata('Trota');
       final esca = (await container.read(escheProvider.future)).single;
       m.alternaEsca(esca);
-      m.aggiungiCattura();
+      // La riga della trota c'è già: è comparsa scegliendola tra le cercate
       final riga = bozza().catture.single.chiave;
       m.impostaSpecie(riga, 'Trota');
       m.impostaTotale(riga, 2);
@@ -647,11 +649,13 @@ void main() {
       expect(bozza().specieCercate, ['Temolo']);
       expect(m.aggiungiSpecieCercataNuova(' Salmerino ', catalogo), 'Salmerino');
       expect(bozza().specieCercate, ['Temolo', 'Salmerino']);
-      // Riscritta nelle catture con un'altra grafia, resta la stessa specie
-      // (la prima riga è quella della trota proposta, rimasta vuota)
-      m.aggiungiCattura();
-      expect(m.aggiungiSpecieNuova(bozza().catture.last.chiave, 'salmerino', catalogo), 'Salmerino');
-      m.impostaTotale(bozza().catture.last.chiave, 1);
+      // Ogni specie cercata ha la sua riga; la trota, tolta e ancora vuota, non più
+      expect(bozza().catture.map((c) => c.specieNome), ['Temolo', 'Salmerino']);
+      expect(bozza().nuoveSpecie, ['Salmerino']);
+      // Riscritta nella sua riga con un'altra grafia, resta la stessa specie
+      final salmerino = bozza().catture.last.chiave;
+      expect(m.aggiungiSpecieNuova(salmerino, 'salmerino', catalogo), 'Salmerino');
+      m.impostaTotale(salmerino, 1);
 
       final salvata = await m.salva();
       final completa = await container.read(pescateRepositoryProvider).getPescataCompleta(salvata.id!);
@@ -749,7 +753,7 @@ void main() {
       m.impostaFascia(FasciaOraria.alba);
       m.alternaSpecieCercata('Trota');
       m.aggiungiCattura();
-      final chiave = bozza().catture.single.chiave;
+      final chiave = bozza().catture.last.chiave;
       m.aggiungiSpecieNuova(chiave, '  Salmerino ', await container.read(specieProvider.future));
       m.impostaTotale(chiave, 1);
       expect(await container.read(catalogoRepositoryProvider).getSpecie(), hasLength(2));

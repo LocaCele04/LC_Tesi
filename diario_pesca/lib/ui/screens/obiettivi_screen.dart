@@ -8,7 +8,7 @@ import '../widgets/filtri.dart';
 import '../widgets/vista_asincrona.dart';
 import 'modulo_obiettivo_screen.dart';
 
-/// Obiettivi annuali ([REQ-FUN-11]), aperti dall'icona in Statistiche: per
+/// Obiettivi annuali ([REQ-FUN-11]), aperti dalla scheda nel menu delle Statistiche: per
 /// ogni obiettivo dell'anno scelto una barra con le catture fatte. Per un
 /// anno concluso è il riepilogo di fine anno: raggiunti e mancati, con il
 /// numero finale. Toccando un obiettivo si modifica; il pulsante in basso

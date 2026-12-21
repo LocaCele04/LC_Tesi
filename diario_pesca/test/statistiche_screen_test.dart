@@ -1,6 +1,8 @@
 import 'package:diario_pesca/models/catalogo/caratteristica.dart';
 import 'package:diario_pesca/models/catalogo/specie.dart';
 import 'package:diario_pesca/models/enums.dart';
+import 'package:diario_pesca/models/obiettivi/obiettivo.dart';
+import 'package:diario_pesca/models/obiettivi/progresso_obiettivo.dart';
 import 'package:diario_pesca/models/statistiche/risultati_statistiche.dart';
 import 'package:diario_pesca/models/territorio/ambiente.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
@@ -8,6 +10,7 @@ import 'package:diario_pesca/ui/screens/statistiche_screen.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
 import 'package:diario_pesca/ui/state/dipendenze.dart';
 import 'package:diario_pesca/ui/state/memoria_ui.dart';
+import 'package:diario_pesca/ui/state/obiettivi_state.dart';
 import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:diario_pesca/ui/state/statistiche_state.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -62,7 +65,7 @@ final _dati = DatiStatistiche(
   ]),
 );
 
-Widget _app({DatiStatistiche? dati, MemoriaUi? memoria}) => ProviderScope(
+Widget _app({DatiStatistiche? dati, MemoriaUi? memoria, Widget pagina = const PanoramicaScreen()}) => ProviderScope(
       overrides: [
         if (memoria != null) memoriaUiProvider.overrideWithValue(memoria),
         datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
@@ -96,9 +99,15 @@ Widget _app({DatiStatistiche? dati, MemoriaUi? memoria}) => ProviderScope(
           ],
         ),
         orologioProvider.overrideWith((ref) => () => DateTime(2026, 12, 14, 12)),
+        obiettiviAnnoProvider.overrideWith(
+          (ref, anno) async => const [
+            ProgressoObiettivo(obiettivo: Obiettivo(id: 1, specieNome: 'Trota', anno: 2026, quantita: 50), catture: 34),
+            ProgressoObiettivo(obiettivo: Obiettivo(id: 2, specieNome: 'Cavedano', anno: 2026, quantita: 5), catture: 6),
+          ],
+        ),
       ],
       retry: (tentativo, errore) => null,
-      child: const MaterialApp(home: StatisticheScreen()),
+      child: MaterialApp(home: pagina),
     );
 
 /// Schermo alto: tutta la pagina è costruita, grafico compreso.
@@ -108,8 +117,50 @@ Future<void> _schermoAlto(WidgetTester tester) async {
 }
 
 void main() {
-  group('StatisticheScreen', () {
-    testWidgets('mostra riepilogo, specie e andamento', (tester) async {
+  group('StatisticheScreen - menu', () {
+    testWidgets('quattro schede, con i numeri di panoramica e obiettivi', (tester) async {
+      await tester.pumpWidget(_app(pagina: const StatisticheScreen()));
+      await tester.pumpAndSettle();
+
+      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Obiettivi']) {
+        expect(find.text(titolo), findsOneWidget);
+      }
+      expect(find.text('4 giornate · 12 catture'), findsOneWidget);
+      // Gli obiettivi sono sempre quelli dell'anno in corso
+      expect(find.text('2026: 1 di 2 raggiunti'), findsOneWidget);
+      // Senza filtro nessun promemoria
+      expect(find.textContaining('Filtri attivi'), findsNothing);
+    });
+
+    testWidgets('il filtro è condiviso tra le pagine; il menu lo ricorda e lo azzera', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(pagina: const StatisticheScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Panoramica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('presa in 3 giornate · Over 30: 4'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Filtri attivi: Trota'), findsOneWidget);
+
+      // In un'altra pagina il filtro c'è già
+      await tester.tap(find.text('Dove'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Trota'), findsOneWidget);
+      expect(find.byTooltip('Come si leggono le classifiche'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Azzera'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Filtri attivi'), findsNothing);
+    });
+  });
+
+  group('StatisticheScreen - pagine', () {
+    testWidgets('panoramica: riepilogo, specie e andamento', (tester) async {
       await _schermoAlto(tester);
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
@@ -233,9 +284,9 @@ void main() {
       );
     });
 
-    testWidgets('categorie, spot e fasce: stima e dato reale; spot dopo i primi 10 a richiesta', (tester) async {
+    testWidgets('dove: categorie e spot, stima e dato reale; spot dopo i primi 10 a richiesta', (tester) async {
       await _schermoAlto(tester);
-      await tester.pumpWidget(_app());
+      await tester.pumpWidget(_app(pagina: const DoveScreen()));
       await tester.pumpAndSettle();
 
       // Rio Nuovo (un'uscita da 6) è in cima per stima, con il dato reale sotto
@@ -248,11 +299,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Fosso 8'), findsOneWidget);
       expect(find.text('Mostra tutti (12)'), findsNothing);
-
-      // Fasce nell'ordine della giornata, con il loro nome
-      final alba = tester.getTopLeft(find.text('Alba')).dy;
-      final mattina = tester.getTopLeft(find.text('Mattina')).dy;
-      expect(alba, lessThan(mattina));
+      // Le fasce stanno in Quando
+      expect(find.text('Fascia oraria'), findsNothing);
 
       // Toccando una categoria il filtro passa a quella
       await tester.tap(find.text('6 catture in 3 uscite (media 2)'));
@@ -260,9 +308,21 @@ void main() {
       expect(find.widgetWithText(FilterChip, 'Valle'), findsOneWidget);
     });
 
+    testWidgets('quando: fasce nell\'ordine della giornata', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(pagina: const QuandoScreen()));
+      await tester.pumpAndSettle();
+
+      final alba = tester.getTopLeft(find.text('Alba')).dy;
+      final mattina = tester.getTopLeft(find.text('Mattina')).dy;
+      expect(alba, lessThan(mattina));
+      // Le classifiche dei luoghi stanno in Dove
+      expect(find.text('Spot'), findsNothing);
+    });
+
     testWidgets('meteo: classi nel loro ordine, soglie della pioggia secondo i giorni scelti, giorni dall\'ultima pioggia', (tester) async {
       await _schermoAlto(tester);
-      await tester.pumpWidget(_app());
+      await tester.pumpWidget(_app(pagina: const QuandoScreen()));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Su 3 uscite con il meteo scaricato (2 senza meteo non contano)'), findsOneWidget);
@@ -295,14 +355,10 @@ void main() {
         (tester) async {
       await _schermoAlto(tester);
       final memoria = MemoriaUiInRam();
-      await tester.pumpWidget(_app(memoria: memoria));
+      await tester.pumpWidget(_app(memoria: memoria, pagina: const DoveScreen()));
       await tester.pumpAndSettle();
-      // La spiegazione non occupa spazio nella pagina: c'è il titolo con la "i", sopra le categorie
+      // La spiegazione non occupa spazio nella pagina: si apre dalla "i" in alto
       expect(find.textContaining('conta un quarto'), findsNothing);
-      expect(
-        tester.getTopLeft(find.text('Classifiche')).dy,
-        lessThan(tester.getTopLeft(find.text('Categorie')).dy),
-      );
       await tester.tap(find.byTooltip('Come si leggono le classifiche'));
       await tester.pumpAndSettle();
       expect(find.text('Come si leggono le classifiche'), findsOneWidget);
@@ -339,8 +395,10 @@ void main() {
             giornate: {VotoPescata.male: 2, VotoPescata.normale: 0, VotoPescata.bene: 4},
           ),
         ),
+        pagina: const QuandoScreen(),
       ));
       await tester.pumpAndSettle();
+      // La stessa spiegazione c'è anche in Quando
       await tester.tap(find.byTooltip('Come si leggono le classifiche'));
       await tester.pumpAndSettle();
       expect(
@@ -366,10 +424,38 @@ void main() {
           perSpot: MedieRaggruppate(const [MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 3, catture: 6, uscitePesate: 2)]),
           perFascia: _dati.perFascia,
         ),
+        pagina: const DoveScreen(),
       ));
       await tester.pumpAndSettle();
       // Il dato reale resta quello delle uscite vere
       expect(find.text('6 catture in 3 uscite (media 2)'), findsWidgets);
+    });
+
+    testWidgets('medie e stime sotto 1 con due decimali, così valori vicini non sembrano uguali', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(
+        dati: DatiStatistiche(
+          riepilogo: _dati.riepilogo,
+          specie: _dati.specie,
+          andamento: _dati.andamento,
+          perCategoria: _dati.perCategoria,
+          // Media generale 33 / 168 ≈ 0,196
+          perSpot: MedieRaggruppate(const [
+            MediaPerGruppo(chiave: 'Ponte Ruga', uscite: 84, catture: 20),
+            MediaPerGruppo(chiave: 'Lago Nero', uscite: 84, catture: 13),
+          ]),
+          perFascia: _dati.perFascia,
+        ),
+        pagina: const DoveScreen(),
+      ));
+      await tester.pumpAndSettle();
+      // 20 / 84 = 0,238 e 13 / 84 = 0,155: con una cifra sarebbero entrambe 0,2
+      expect(find.text('20 catture in 84 uscite (media 0,24)'), findsOneWidget);
+      expect(find.text('13 catture in 84 uscite (media 0,15)'), findsOneWidget);
+      expect(find.text('stima 0,24'), findsOneWidget);
+      expect(find.text('stima 0,16'), findsOneWidget);
+      // Da 1 in su resta una cifra: la categoria Valle, 6 catture in 3 uscite
+      expect(find.text('6 catture in 3 uscite (media 2)'), findsOneWidget);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {

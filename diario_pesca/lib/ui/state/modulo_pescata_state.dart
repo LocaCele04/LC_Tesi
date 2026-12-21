@@ -627,14 +627,27 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     _pulisciNuoveSpecie();
   }
 
-  /// Aggiunge o toglie [nome] dalle specie cercate.
+  /// Aggiunge o toglie [nome] dalle specie cercate, e con lei la sua riga
+  /// delle catture come fa la proposta: aggiungendola compare la riga
+  /// (se non c'è già), togliendola sparisce la riga se è ancora vuota e
+  /// senza catture da ricordare. Le altre righe non si toccano.
   void alternaSpecieCercata(String nome) {
     _cercateAMano = true;
+    final togli = state.cerca(nome);
+    bool suaRiga(BozzaCattura c) => c.specieNome != null && _stessoNome(c.specieNome!, nome);
+    final ricordata = state.memorabili.any((m) => _stessoNome(m.specieNome, nome));
     state = state.copyWith(
-      specieCercate: state.cerca(nome)
+      specieCercate: togli
           ? [for (final s in state.specieCercate) if (!_stessoNome(s, nome)) s]
           : [...state.specieCercate, nome],
+      catture: togli
+          ? [for (final c in state.catture) if (!suaRiga(c) || !c.vuota || ricordata) c]
+          : [
+              ...state.catture,
+              if (!state.catture.any(suaRiga)) BozzaCattura(chiave: _prossimaChiave++, specieNome: nome),
+            ],
     );
+    _pulisciNuoveSpecie();
   }
 
   /// Aggiunge alle specie cercate una specie scritta al momento. Se
@@ -648,7 +661,14 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     for (final s in [...catalogo.map((s) => s.nome), ...state.nuoveSpecie, ...state.specieCercate]) {
       if (_stessoNome(s, pulito)) scelto = s;
     }
-    if (!state.cerca(scelto)) alternaSpecieCercata(scelto);
+    if (!state.cerca(scelto)) {
+      // Una specie davvero nuova entra tra quelle scritte nel modulo, così
+      // la sua riga delle catture la mostra
+      if (!catalogo.any((s) => _stessoNome(s.nome, scelto)) && !state.nuoveSpecie.contains(scelto)) {
+        state = state.copyWith(nuoveSpecie: [...state.nuoveSpecie, scelto]);
+      }
+      alternaSpecieCercata(scelto);
+    }
     _cercateAMano = true;
     return scelto;
   }

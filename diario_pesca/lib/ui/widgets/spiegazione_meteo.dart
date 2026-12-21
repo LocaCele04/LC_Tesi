@@ -74,7 +74,7 @@ Future<void> mostraSpiegazione(
               const SizedBox(height: 2),
               Text(spiegazione),
             ],
-            if (fondo != null) fondo,
+            ?fondo,
           ],
         ),
       );
