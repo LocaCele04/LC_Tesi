@@ -11,6 +11,7 @@ import '../mappa/disegna_tratto_screen.dart';
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/modulo_pescata_state.dart';
+import '../state/obiettivi_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
@@ -22,6 +23,7 @@ import '../widgets/vista_asincrona.dart';
 import 'cataloghi/modulo_esca_screen.dart';
 import 'cattura_memorabile_screen.dart';
 import 'modulo_spot_screen.dart';
+import 'obiettivi_screen.dart';
 
 /// Modulo per registrare una nuova pescata ([REQ-FUN-06] e [REQ-FUN-07]):
 /// spot, data, fascia oraria, condizioni dell'ambiente dello spot,
@@ -72,11 +74,32 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
   Future<void> _salva() async {
     final messaggi = ScaffoldMessenger.of(context);
     final navigatore = Navigator.of(context);
+    // Il pulsante "Vedi" dell'avviso funziona dopo la chiusura del modulo,
+    // quando il suo ref non si può più usare.
+    final contenitore = ProviderScope.containerOf(context, listen: false);
     List<String>? problemi;
     setState(() => _salvataggioInCorso = true);
     try {
-      await ref.read(moduloPescataProvider(widget.apertura).notifier).salva();
-      messaggi..clearSnackBars()..showSnackBar(const SnackBar(content: Text('Pescata salvata')));
+      final esito = await ref.read(moduloPescataProvider(widget.apertura).notifier).salvaControllandoObiettivi();
+      final raggiunti = esito.obiettiviRaggiunti;
+      messaggi
+        ..clearSnackBars()
+        ..showSnackBar(
+          raggiunti.isEmpty
+              ? const SnackBar(content: Text('Pescata salvata'))
+              : SnackBar(
+                  content: Text('Pescata salvata. ${messaggioObiettiviRaggiunti(raggiunti)}'),
+                  duration: const Duration(seconds: 8),
+                  showCloseIcon: true,
+                  action: SnackBarAction(
+                    label: 'Vedi',
+                    onPressed: () {
+                      contenitore.read(annoObiettiviProvider.notifier).scegli(raggiunti.first.obiettivo.anno);
+                      navigatore.push(MaterialPageRoute<void>(builder: (_) => const ObiettiviScreen()));
+                    },
+                  ),
+                ),
+        );
       navigatore.pop();
     } on BozzaNonValida catch (e) {
       problemi = e.problemi;
@@ -141,6 +164,13 @@ class _RegistraPescataScreenState extends ConsumerState<RegistraPescataScreen> {
             const _Titolo('Esche usate'),
             _Esche(widget.apertura),
             const _Titolo('Catture'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Scelto lo spot, qui compaiono le specie cercate: lascia vuoto il totale di quelle che non hai preso.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
             for (final c in bozza.catture)
               _SchedaCattura(key: ValueKey(c.chiave), chiave: c.chiave, apertura: widget.apertura),
             OutlinedButton.icon(

@@ -7,6 +7,7 @@ import '../../models/catalogo/specie.dart';
 import '../../models/catalogo/valore_condizione.dart';
 import '../../models/enums.dart';
 import '../../models/foto.dart';
+import '../../models/obiettivi/progresso_obiettivo.dart';
 import '../../models/pescate/cattura_memorabile.dart';
 import '../../models/pescate/pescata.dart';
 import '../../models/pescate/riepilogo_caratteristica.dart';
@@ -15,6 +16,7 @@ import 'bozza_non_valida.dart';
 import 'dipendenze.dart';
 
 export 'bozza_non_valida.dart';
+import 'obiettivi_state.dart';
 import 'pescate_state.dart';
 
 /// Catture di una specie nel modulo: specie, totale e quante catture hanno
@@ -33,6 +35,11 @@ class BozzaCattura {
     this.totale = 0,
     this.dettagli = const {},
   });
+
+  /// Nessuna cattura contata: la riga non si salva. Una specie cercata
+  /// senza catture è una pescata senza catture di quella specie (per le
+  /// statistiche un cappotto), proprio come se la riga non ci fosse.
+  bool get vuota => totale == 0 && dettagli.values.every((q) => q == 0);
 
   BozzaCattura copyWith({
     String? specieNome,
@@ -155,7 +162,8 @@ class BozzaPescata {
   /// Riassunto di tutto ciò che il salvataggio scriverebbe: due bozze con la
   /// stessa firma salvano la stessa pescata. Serve a capire se l'utente ha
   /// modificato qualcosa. Le righe delle catture vuote non contano, e conta
-  /// solo il contenuto delle righe, non la loro chiave.
+  /// solo il contenuto delle righe, non la loro chiave. Una riga con la
+  /// sola specie è vuota anche lei: non si salva.
   String get firma {
     final condizioni = valori.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     final escheScelte = esche.map((e) => e.id?.toString() ?? 'nuova:${e.nome.trim().toLowerCase()}').toList()
@@ -169,7 +177,7 @@ class BozzaPescata {
       for (final v in condizioni) '${v.key}=${v.value.id ?? v.value.nome}',
       'esche:${escheScelte.join(',')}',
       for (final c in catture)
-        if (c.specieNome != null || c.totale != 0 || c.dettagli.values.any((q) => q != 0))
+        if (!c.vuota)
           [
             c.specieNome ?? '',
             c.totale,
@@ -312,13 +320,12 @@ class BozzaPescata {
     for (var i = 0; i < catture.length; i++) {
       final c = catture[i];
       final nome = c.specieNome ?? 'specie n. ${i + 1}';
+      // Una riga senza catture non si salva (vedi [BozzaCattura.vuota]):
+      // non serve né la specie né il totale.
       if (c.specieNome == null) {
-        problemi.add('Scegli la specie della riga ${i + 1} delle catture.');
+        if (!c.vuota) problemi.add('Scegli la specie della riga ${i + 1} delle catture.');
       } else if (erroreSpecie(c.chiave) != null) {
         problemi.add('${c.specieNome} compare due volte nelle catture.');
-      }
-      if (c.totale < 1) {
-        problemi.add('Indica quante catture di $nome (o togli la riga).');
       }
       for (final d in c.dettagli.entries) {
         if (erroreDettaglio(c.chiave, d.key) != null) {
@@ -426,7 +433,9 @@ class BozzaPescata {
     }
   }
 
-  /// Pescata da salvare. Da chiamare solo se [errori] è vuoto.
+  /// Pescata da salvare. Da chiamare solo se [errori] è vuoto. Le righe
+  /// senza catture non diventano riepiloghi: per quella specie la pescata
+  /// resta senza catture.
   Pescata inPescata() {
     final noteTrim = note.trim();
     return Pescata(
@@ -445,15 +454,16 @@ class BozzaPescata {
       sforzo: sforzo,
       riepiloghiSpecie: [
         for (final c in catture)
-          RiepilogoSpecie(
-            specieNome: c.specieNome!,
-            quantita: c.totale,
-            dettagli: [
-              for (final d in c.dettagli.entries)
-                if (d.value > 0)
-                  RiepilogoCaratteristica(caratteristica: d.key, quantita: d.value),
-            ],
-          ),
+          if (c.totale > 0)
+            RiepilogoSpecie(
+              specieNome: c.specieNome!,
+              quantita: c.totale,
+              dettagli: [
+                for (final d in c.dettagli.entries)
+                  if (d.value > 0)
+                    RiepilogoCaratteristica(caratteristica: d.key, quantita: d.value),
+              ],
+            ),
       ],
     );
   }
@@ -525,8 +535,19 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     final daModificare = apertura;
     final BozzaPescata bozza;
     if (daModificare != null) {
-      bozza = BozzaPescata.da(daModificare.pescata, daModificare.ambiente);
-      _prossimaChiave = bozza.catture.length;
+      final salvata = BozzaPescata.da(daModificare.pescata, daModificare.ambiente);
+      // Le specie cercate senza catture non hanno un riepilogo: tornano
+      // come righe vuote, come nella pescata nuova, così si aggiunge solo
+      // il totale. Vuote, non contano come modifica.
+      final righe = [...salvata.catture];
+      var chiave = righe.length;
+      for (final s in salvata.specieCercate) {
+        if (!righe.any((c) => c.specieNome != null && _stessoNome(c.specieNome!, s))) {
+          righe.add(BozzaCattura(chiave: chiave++, specieNome: s));
+        }
+      }
+      bozza = salvata.copyWith(catture: righe);
+      _prossimaChiave = chiave;
     } else {
       final oggi = ref.read(orologioProvider)();
       bozza = BozzaPescata(data: DateTime(oggi.year, oggi.month, oggi.day));
@@ -575,9 +596,35 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
 
   /// Usa [specie] come specie cercate proposte dall'app: non conta come
   /// scelta dell'utente.
+  ///
+  /// Le catture seguono la proposta: ogni specie cercata ha la sua riga,
+  /// da completare solo con il totale (vuoto se non se ne sono prese), e
+  /// le righe ancora vuote delle specie non più cercate si tolgono.
   void usaSpecieCercateProposte(List<String> specie) {
     _cercateAMano = false;
     state = state.copyWith(specieCercate: List.unmodifiable(specie));
+    _allineaCatture();
+  }
+
+  /// Una riga di catture per ogni specie cercata che non ne ha già una.
+  /// Si tolgono solo righe vuote con una specie non cercata e senza
+  /// catture da ricordare: una riga con catture resta sempre (una specie
+  /// presa senza cercarla), e così una riga vuota senza specie, aggiunta a
+  /// mano.
+  void _allineaCatture() {
+    bool cercata(String nome) => state.specieCercate.any((s) => _stessoNome(s, nome));
+    bool ricordata(String nome) => state.memorabili.any((m) => _stessoNome(m.specieNome, nome));
+    final righe = [
+      for (final c in state.catture)
+        if (!c.vuota || c.specieNome == null || cercata(c.specieNome!) || ricordata(c.specieNome!)) c,
+    ];
+    for (final s in state.specieCercate) {
+      if (!righe.any((c) => c.specieNome != null && _stessoNome(c.specieNome!, s))) {
+        righe.add(BozzaCattura(chiave: _prossimaChiave++, specieNome: s));
+      }
+    }
+    state = state.copyWith(catture: righe);
+    _pulisciNuoveSpecie();
   }
 
   /// Aggiunge o toglie [nome] dalle specie cercate.
@@ -819,6 +866,22 @@ class ModuloPescataNotifier extends Notifier<BozzaPescata> {
     final problemi = state.errori(oggi: ref.read(orologioProvider)());
     if (problemi.isNotEmpty) throw BozzaNonValida(problemi);
     return ref.read(elencoPescateProvider.notifier).salva(state.inPescata());
+  }
+
+  /// Come [salva], e in più restituisce gli obiettivi che la pescata ha
+  /// fatto raggiungere (vedi [obiettiviAppenaRaggiunti]), per l'avviso.
+  /// Gli obiettivi si leggono solo con la bozza valida.
+  Future<({Pescata pescata, List<ProgressoObiettivo> obiettiviRaggiunti})> salvaControllandoObiettivi() async {
+    final problemi = state.errori(oggi: ref.read(orologioProvider)());
+    if (problemi.isNotEmpty) throw BozzaNonValida(problemi);
+    final obiettivi = ref.read(obiettiviRepositoryProvider);
+    final statistiche = ref.read(statisticheServiceProvider);
+    final prima = await obiettiviRaggiunti(obiettivi, statistiche);
+    final pescata = await salva();
+    return (
+      pescata: pescata,
+      obiettiviRaggiunti: await obiettiviAppenaRaggiunti(obiettivi, statistiche, prima),
+    );
   }
 
   void _modificaCattura(int chiave, BozzaCattura Function(BozzaCattura) modifica) {

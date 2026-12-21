@@ -1,0 +1,182 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../models/obiettivi/progresso_obiettivo.dart';
+import '../state/dipendenze.dart';
+import '../state/obiettivi_state.dart';
+import '../widgets/filtri.dart';
+import '../widgets/vista_asincrona.dart';
+import 'modulo_obiettivo_screen.dart';
+
+/// Obiettivi annuali ([REQ-FUN-11]), aperti dall'icona in Statistiche: per
+/// ogni obiettivo dell'anno scelto una barra con le catture fatte. Per un
+/// anno concluso è il riepilogo di fine anno: raggiunti e mancati, con il
+/// numero finale. Toccando un obiettivo si modifica; il pulsante in basso
+/// ne aggiunge uno.
+class ObiettiviScreen extends ConsumerWidget {
+  const ObiettiviScreen({super.key});
+
+  Future<void> _scegliAnno(BuildContext context, WidgetRef ref, int anno, List<int> anni) async {
+    final scelta = await scegliUno<int>(
+      context,
+      titolo: 'Anno',
+      tutti: null,
+      valori: anni,
+      etichetta: (a) => '$a',
+      attuale: anno,
+    );
+    final valore = scelta?.valore;
+    if (valore != null) ref.read(annoObiettiviProvider.notifier).scegli(valore);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final anno = ref.watch(annoObiettiviProvider);
+    final annoInCorso = ref.watch(orologioProvider)().year;
+    final progressi = ref.watch(obiettiviAnnoProvider(anno));
+    // Letti con watch e non al tocco: il provider è autoDispose e, letto
+    // solo con read, verrebbe scartato prima di finire il caricamento.
+    final anni = ref.watch(anniObiettiviProvider).value ?? anniObiettivi(annoInCorso: annoInCorso);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Obiettivi')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => ModuloObiettivoScreen(anno: anno)),
+        ),
+        icon: const Icon(Icons.add),
+        label: const Text('Obiettivo'),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ChipFiltro(
+                etichetta: '$anno',
+                attivo: anno != annoInCorso,
+                onTap: () => _scegliAnno(context, ref, anno, {...anni, anno}.toList()..sort((a, b) => b - a)),
+              ),
+            ),
+          ),
+          Expanded(
+            child: VistaAsincrona<List<ProgressoObiettivo>>(
+              valore: progressi,
+              riprova: () => ref.invalidate(obiettiviAnnoProvider(anno)),
+              dati: (elenco) => _Elenco(elenco, anno: anno, concluso: anno < annoInCorso),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Elenco extends StatelessWidget {
+  const _Elenco(this.progressi, {required this.anno, required this.concluso});
+
+  final List<ProgressoObiettivo> progressi;
+  final int anno;
+
+  /// L'anno è finito: gli obiettivi non raggiunti sono mancati.
+  final bool concluso;
+
+  @override
+  Widget build(BuildContext context) {
+    final testo = Theme.of(context).textTheme;
+    if (progressi.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Nessun obiettivo per il $anno.\n'
+            'Aggiungine uno con il pulsante qui sotto: per esempio 50 trote fario, o 5 trote marmorate.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    final raggiunti = progressi.where((p) => p.raggiunto).length;
+    return ListView(
+      // Spazio in fondo per il pulsante, che altrimenti copre l'ultimo
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      children: [
+        Text(
+          '${concluso ? '$anno concluso: ' : ''}$raggiunti di ${progressi.length} '
+          '${progressi.length == 1 ? 'raggiunto' : 'raggiunti'}',
+          style: testo.titleSmall,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Contano tutte le catture registrate nell\'anno, anche delle specie che non cercavi.',
+          style: testo.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        for (final p in progressi) _Obiettivo(p, concluso: concluso),
+      ],
+    );
+  }
+}
+
+/// Un obiettivo: nome, catture fatte su quelle da fare e la barra.
+class _Obiettivo extends StatelessWidget {
+  const _Obiettivo(this.progresso, {required this.concluso});
+
+  final ProgressoObiettivo progresso;
+  final bool concluso;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final colori = tema.colorScheme;
+    final obiettivo = progresso.obiettivo;
+    final mancanti = progresso.mancanti;
+    final stato = progresso.raggiunto
+        ? 'Raggiunto'
+        : concluso
+            ? 'Non raggiunto: ${mancanti == 1 ? 'ne è mancata 1' : 'ne sono mancate $mancanti'}'
+            : mancanti == 1
+                ? 'Ne manca 1'
+                : 'Ne mancano $mancanti';
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ModuloObiettivoScreen(obiettivo: obiettivo, anno: obiettivo.anno),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(nomeObiettivo(obiettivo), style: tema.textTheme.titleSmall)),
+                Text('${progresso.catture} / ${obiettivo.quantita}', style: tema.textTheme.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: progresso.frazione,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(4),
+              color: progresso.raggiunto ? colori.tertiary : null,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                if (progresso.raggiunto) ...[
+                  Icon(Icons.check_circle, size: 16, color: colori.tertiary),
+                  const SizedBox(width: 4),
+                ],
+                Text(stato, style: tema.textTheme.bodySmall),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

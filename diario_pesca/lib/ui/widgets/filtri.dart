@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 // Filtri a chip con la scelta in un pannello in basso: usati dalle
-// statistiche e dalla galleria delle catture da ricordare.
+// statistiche, dalla galleria delle catture da ricordare e dagli obiettivi.
 
 /// Chip di un filtro: [etichetta] dice il valore scelto, [attivo] lo
 /// evidenzia, toccandolo si apre la scelta.
 class ChipFiltro extends StatelessWidget {
-  const ChipFiltro({required this.etichetta, required this.attivo, required this.onTap});
+  const ChipFiltro({super.key, required this.etichetta, required this.attivo, required this.onTap});
 
   final String etichetta;
   final bool attivo;
@@ -23,12 +23,13 @@ class ChipFiltro extends StatelessWidget {
 }
 
 /// Scelta di un valore da un pannello in basso: la prima voce ([tutti])
-/// toglie il filtro. Restituisce `null` se il pannello si chiude senza
-/// scegliere, altrimenti la scelta (con `valore` nullo per [tutti]).
+/// toglie il filtro; senza [tutti] si sceglie per forza uno dei [valori].
+/// Restituisce `null` se il pannello si chiude senza scegliere, altrimenti
+/// la scelta (con `valore` nullo per [tutti]).
 Future<({T? valore})?> scegliUno<T>(
   BuildContext context, {
   required String titolo,
-  required String tutti,
+  required String? tutti,
   required List<T> valori,
   required String Function(T) etichetta,
   required T? attuale,
@@ -47,7 +48,8 @@ Future<({T? valore})?> scegliUno<T>(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(titolo, style: Theme.of(context).textTheme.titleMedium),
               ),
-              _VoceScelta(testo: tutti, scelta: attuale == null, onTap: () => Navigator.of(context).pop((valore: null))),
+              if (tutti != null)
+                _VoceScelta(testo: tutti, scelta: attuale == null, onTap: () => Navigator.of(context).pop((valore: null))),
               for (final v in valori)
                 _VoceScelta(
                   testo: etichetta(v),

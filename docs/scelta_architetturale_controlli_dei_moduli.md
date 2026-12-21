@@ -41,7 +41,7 @@ Le regole stanno nello stato dei moduli, non nelle schermate: la stessa funzione
 
 | Modulo | A (conferma e conseguenze) | B (errore sotto il campo) | C (al salvataggio) |
 | :--- | :--- | :--- | :--- |
-| Pescata | Togliere una riga o cambiarne la specie (memorabili tolte, specie nuova scartata, conteggi delle caratteristiche azzerati); togliere un'esca (tolta dalle memorabili; un'esca nuova scartata) | Temperatura dell'acqua; specie ripetuta; caratteristica più del totale; problemi delle memorabili rispetto alle catture (sotto la loro sezione) | Spot, fascia oraria, specie e totale di una riga, data futura |
+| Pescata | Togliere una riga o cambiarne la specie (memorabili tolte, specie nuova scartata, conteggi delle caratteristiche azzerati); togliere un'esca (tolta dalle memorabili; un'esca nuova scartata) | Temperatura dell'acqua; specie ripetuta; caratteristica più del totale; problemi delle memorabili rispetto alle catture (sotto la loro sezione) | Spot, fascia oraria, specie di una riga con catture, data futura |
 | Spot | Cambiare l'ambiente quando le pescate usano condizioni non previste (domanda se collegarle; *Annulla* rimette l'ambiente di prima); scartare una categoria nuova | Nome già usato; voto; lunghezza | Nome, categoria, ambiente |
 | Esca | — | Nome già usato | Nome |
 | Cattura memorabile | Cambiare specie toglie le caratteristiche scelte (sono della specie precedente) | — (le scelte possibili sono già solo quelle valide) | Specie |
