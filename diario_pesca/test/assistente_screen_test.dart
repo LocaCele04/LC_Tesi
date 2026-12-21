@@ -93,6 +93,9 @@ Widget _app(_ServizioFinto servizio, {String? chiave}) => ProviderScope(
 void main() {
   group('AssistenteScreen', () {
     testWidgets('senza chiave spiega come averla e porta alle impostazioni', (tester) async {
+      // Schermo alto: la pagina delle impostazioni è costruita tutta
+      await tester.binding.setSurfaceSize(const Size(800, 3000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(_app(_ServizioFinto()));
       await tester.pumpAndSettle();
 

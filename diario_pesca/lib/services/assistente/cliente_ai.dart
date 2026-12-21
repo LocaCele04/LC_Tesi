@@ -39,6 +39,10 @@ enum TipoErroreAi {
   /// Il modello non esiste più o la chiave non può usarlo.
   modello,
 
+  /// Il modello è sovraccarico per tutti (succede ai modelli gratuiti nelle
+  /// ore di punta): passa da solo.
+  occupato,
+
   /// Niente connessione.
   rete,
 
@@ -58,6 +62,9 @@ class ErroreAi implements Exception {
           'Hai raggiunto il limite di richieste del piano gratuito. Riprova tra un minuto o domani; '
               'le richieste salvate funzionano comunque.',
         TipoErroreAi.modello => 'Il modello scelto non è disponibile: scegline un altro nelle impostazioni.',
+        TipoErroreAi.occupato =>
+          'Gemini è sovraccarico in questo momento, per tutti gli utenti: riprova tra qualche minuto. '
+              'Le richieste salvate funzionano comunque.',
         TipoErroreAi.rete => 'Nessuna connessione: per le domande nuove serve internet. Le richieste salvate funzionano anche offline.',
         TipoErroreAi.altro => 'Il servizio dell\'AI ha risposto con un errore${dettaglio.isEmpty ? '' : ': $dettaglio'}.',
       };
@@ -194,5 +201,6 @@ ErroreAi erroreDaRisposta(int codice, Object? corpo) {
     return ErroreAi(TipoErroreAi.chiave, messaggio);
   }
   if (codice == 404) return ErroreAi(TipoErroreAi.modello, messaggio);
+  if (codice == 503 || stato == 'UNAVAILABLE') return ErroreAi(TipoErroreAi.occupato, messaggio);
   return ErroreAi(TipoErroreAi.altro, messaggio.isEmpty ? 'HTTP $codice' : messaggio);
 }

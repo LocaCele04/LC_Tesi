@@ -57,8 +57,8 @@ class AssistenteService {
   }
 
   /// Chiede all'AI il piano per la [domanda] e lo esegue. Prova i [modelli]
-  /// in ordine: se uno ha finito le richieste (o non esiste più) passa al
-  /// successivo. Se la query non passa il controllo o SQLite la rifiuta,
+  /// in ordine: se uno ha finito le richieste, è sovraccarico o non esiste
+  /// più, passa al successivo. Se la query non passa il controllo o SQLite la rifiuta,
   /// chiede all'AI di correggerla, una volta sola.
   ///
   /// Lancia [ErroreAi] (rete, chiave, limiti) o [RispostaNonValida].
@@ -156,7 +156,8 @@ class AssistenteService {
       try {
         return await ai.genera(modello: modello, istruzioni: istruzioni, messaggi: List.of(messaggi));
       } on ErroreAi catch (e) {
-        if (e.tipo != TipoErroreAi.limite && e.tipo != TipoErroreAi.modello) rethrow;
+        const passaOltre = {TipoErroreAi.limite, TipoErroreAi.occupato, TipoErroreAi.modello};
+        if (!passaOltre.contains(e.tipo)) rethrow;
         ultimo = e;
       }
     }

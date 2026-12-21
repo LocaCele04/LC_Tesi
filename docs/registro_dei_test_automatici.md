@@ -362,18 +362,18 @@ Verifica le parti dell'assistente che non usano la rete ([REQ-FUN-22]):
 * **Risposta:** il piano si legge dal JSON e torna uguale; l'AI può dire che non si può rispondere; tipo sconosciuto e query mancante sono rifiutati. La frase si compila sul telefono con la prima riga, il numero di righe e i totali, con i decimali come nelle statistiche; un segnaposto sconosciuto resta visibile.
 * **Istruzioni:** contengono la data, il catalogo (specie con caratteristiche, ambienti, condizioni con valori) e il formato; le query dei cinque esempi passano il controllo e funzionano sul database creato dall'app, e ogni segnaposto delle loro frasi è una colonna del risultato. La richiesta di correzione rimanda query ed errore di SQLite.
 
-## 40. `test/assistente_service_test.dart` (11 test)
+## 40. `test/assistente_service_test.dart` (12 test)
 
 Verifica l'assistente con un'AI finta e un database in memoria (dati di fantasia), e il collegamento a Gemini con un client HTTP finto:
 
 * il catalogo per le istruzioni ha specie, caratteristiche, ambienti e condizioni; una domanda diventa una query eseguita sul telefono, la frase ha i valori veri e all'AI vanno la domanda e le istruzioni ma non i nomi degli spot;
-* se il modello principale ha finito le richieste si passa a quello di riserva; una chiave sbagliata invece ferma subito;
+* se il modello principale ha finito le richieste, o è sovraccarico, si passa a quello di riserva; se lo sono tutti l'errore arriva alla persona; una chiave sbagliata invece ferma subito;
 * una query che SQLite rifiuta torna all'AI con l'errore (domanda, risposta e richiesta di correzione) e la correzione viene eseguita; se anche la seconda è sbagliata l'errore arriva alla persona;
 * una query che modifica il diario non viene eseguita nemmeno dopo la correzione, e le pescate restano;
 * l'AI può dire che la domanda non riguarda il diario; il JSON si trova anche dentro un blocco di codice;
 * oltre 500 righe il risultato si taglia e lo dice;
 * una richiesta salvata si rilancia senza AI, con i dati aggiornati dopo una pescata nuova, e si elimina;
-* `ClienteGemini` manda la chiave nell'intestazione, le istruzioni e la conversazione con i ruoli giusti, e salta le parti di ragionamento della risposta; gli errori diventano chiave, limite, modello o altro; l'elenco dei modelli tiene solo quelli che generano testo.
+* `ClienteGemini` manda la chiave nell'intestazione, le istruzioni e la conversazione con i ruoli giusti, e salta le parti di ragionamento della risposta; gli errori diventano chiave, limite, modello, sovraccarico (503) o altro; l'elenco dei modelli tiene solo quelli che generano testo.
 
 ## 41. `test/assistente_screen_test.dart` (3 test)
 

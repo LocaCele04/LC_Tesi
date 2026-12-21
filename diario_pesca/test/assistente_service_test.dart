@@ -98,6 +98,21 @@ void main() {
       expect(richiesta.istruzioni, isNot(contains('Ponte Ruga')));
     });
 
+    test('se il principale è sovraccarico passa a quello di riserva; se lo sono tutti lo dice', () async {
+      final ai = AiFinta([
+        const ErroreAi(TipoErroreAi.occupato),
+        _piano('SELECT COUNT(*) AS n FROM Pescata', frase: '{n} pescate.'),
+      ]);
+      final risultato = await servizio.chiedi('Quante pescate?', ai: ai, modelli: ['principale', 'riserva'], oggi: oggi);
+      expect(risultato.frase, '2 pescate.');
+
+      final tuttiOccupati = AiFinta([const ErroreAi(TipoErroreAi.occupato), const ErroreAi(TipoErroreAi.occupato)]);
+      await expectLater(
+        servizio.chiedi('?', ai: tuttiOccupati, modelli: ['principale', 'riserva'], oggi: oggi),
+        throwsA(isA<ErroreAi>().having((e) => e.tipo, 'tipo', TipoErroreAi.occupato)),
+      );
+    });
+
     test('se il principale ha finito le richieste passa a quello di riserva', () async {
       final ai = AiFinta([
         const ErroreAi(TipoErroreAi.limite),
@@ -201,7 +216,7 @@ void main() {
                 {
                   'content': {
                     'parts': [
-                      {'text': 'ci penso…', 'thought': true},
+                      {'text': 'ci penso', 'thought': true},
                       {'text': '{"sql": "SELECT 1"}'},
                     ],
                   },
@@ -237,6 +252,12 @@ void main() {
       );
       expect(erroreDaRisposta(403, null).tipo, TipoErroreAi.chiave);
       expect(erroreDaRisposta(404, null).tipo, TipoErroreAi.modello);
+      expect(
+        erroreDaRisposta(503, {
+          'error': {'message': 'This model is currently experiencing high demand.', 'status': 'UNAVAILABLE'},
+        }).tipo,
+        TipoErroreAi.occupato,
+      );
       expect(erroreDaRisposta(500, null).tipo, TipoErroreAi.altro);
     });
 
