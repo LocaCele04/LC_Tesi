@@ -283,17 +283,15 @@ class DoveScreen extends StatelessWidget {
         titolo: 'Dove',
         azioni: const [_InfoClassifiche()],
         contenuto: (context, ref, d) {
-          // I colori delle categorie sono quelli della mappa, calcolati su
-          // tutte le categorie: una categoria ha sempre lo stesso colore.
-          final colori = coloriCategorie([for (final c in ref.watch(categorieProvider).value ?? const []) c.nome]);
-          Color? coloreCategoria(String? nome) {
-            final c = nome == null ? null : colori[nome.trim().toLowerCase()];
-            return c == null ? null : attenuato(c);
-          }
-
+          // I colori delle categorie sono quelli della mappa, calcolati come
+          // lì sulle categorie di tutti gli spot: una categoria ha sempre lo
+          // stesso colore.
           final categoriaDello = {
             for (final s in ref.watch(elencoSpotProvider).value ?? const []) s.nome: s.categoriaNome,
           };
+          final colori = coloriCategorie(categoriaDello.values);
+          Color? coloreCategoria(String? nome) => coloreDiCategoria(nome, colori);
+
           return [
             _Titolo('Categorie', _stileCategorie, primo: true),
             _Classifica(

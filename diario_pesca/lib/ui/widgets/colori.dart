@@ -68,6 +68,13 @@ const coloreInCorso = Color(0xFFA9D3CB);
 /// mappa sono pieni, pensati per un tratto sottile su una cartina.
 Color attenuato(Color colore) => Color.lerp(colore, Colors.white, 0.25)!;
 
+/// Colore attenuato della categoria [nome] tra i [colori] della mappa
+/// (`coloriCategorie`); `null` se la categoria non ha colore.
+Color? coloreDiCategoria(String? nome, Map<String, Color> colori) {
+  final c = nome == null ? null : colori[nome.trim().toLowerCase()];
+  return c == null ? null : attenuato(c);
+}
+
 /// Fondo chiarissimo di un colore, per le etichette (es. la categoria).
 Color fondoDi(Color colore) => Color.lerp(colore, Colors.white, 0.82)!;
 

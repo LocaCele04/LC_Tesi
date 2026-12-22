@@ -140,12 +140,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Valbrina'), findsOneWidget);
-      expect(find.text('Valle · Torrente'), findsOneWidget);
+      // Categoria e ambiente in due etichette
+      expect(find.text('Valle'), findsOneWidget);
+      expect(find.text('Torrente'), findsOneWidget);
       expect(find.byTooltip('Modifica'), findsOneWidget);
       expect(find.text('Registra pescata qui'), findsOneWidget);
 
       // Il riepilogo sta in cima, prima della mappa e delle informazioni,
-      // su righe separate ognuna con la sua etichetta
+      // in riquadri separati ognuno con la sua etichetta
       expect(
         tester.getTopLeft(find.text('Le tue pescate qui')).dy,
         lessThan(tester.getTopLeft(find.byType(MappaDelTratto)).dy),

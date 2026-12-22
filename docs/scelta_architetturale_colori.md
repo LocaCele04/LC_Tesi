@@ -17,10 +17,11 @@ Tutti i colori con un significato stanno in un solo file, `lib/ui/widgets/colori
 | Temperatura dell'aria (`scalaTemperatura`) | dal blu (freddo) al terracotta (caldo) | Quando |
 | Pressione, vento, valori delle condizioni | verde acqua dal chiaro allo scuro, nell'ordine della scala | Quando, Condizioni |
 | Meteo osservato | dall'ocra (sereno) al blu grigio (pioggia) | Quando |
-| Categorie | i colori della mappa (`coloriCategorie` in `colori_mappa.dart`), un po' attenuati | Dove: barre delle categorie e degli spot, targhetta della categoria accanto allo spot |
+| Categorie | i colori della mappa (`coloriCategorie` in `colori_mappa.dart`, calcolati come lì sulle categorie di tutti gli spot), un po' attenuati | Dove: barre delle categorie e degli spot, targhetta della categoria accanto allo spot; l'etichetta della categoria nella scheda dello spot |
 | Sezioni (`StileSezione`) | un'icona in un quadratino colorato | titoli delle sezioni, schede del menu delle statistiche, riquadri dei numeri della Panoramica |
 | Anni nell'andamento | verde acqua (l'anno più recente), corallo, lavanda, ocra | Panoramica |
 | Catture nell'elenco delle pescate | verde acqua se ce ne sono, grigio se zero | Pescate |
+| Obiettivi (`coloreRaggiunto`, `coloreInCorso`) | verde con la spunta se raggiunto, verde acqua pallido se in corso | Obiettivi |
 
 ## Perché così
 

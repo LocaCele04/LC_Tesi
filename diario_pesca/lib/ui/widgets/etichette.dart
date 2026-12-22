@@ -49,6 +49,9 @@ const _giorni = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 's
 String formattaData(DateTime data) =>
     '${_giorni[data.weekday - 1]} ${data.day}/${data.month}/${data.year}';
 
+/// Data senza il giorno della settimana, "4/10/2026": per gli spazi stretti.
+String formattaDataBreve(DateTime data) => '${data.day}/${data.month}/${data.year}';
+
 const _mesi = [
   'gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno',
   'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre',

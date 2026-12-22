@@ -10,6 +10,8 @@ import '../state/mappa_state.dart';
 import '../state/pescate_state.dart';
 import '../state/scheda_spot_state.dart';
 import '../state/spot_state.dart';
+import '../mappa/colori_mappa.dart' show coloriCategorie;
+import '../widgets/colori.dart';
 import '../widgets/etichette.dart';
 import '../widgets/vista_asincrona.dart';
 import 'modulo_spot_screen.dart';
@@ -101,36 +103,38 @@ class _Contenuto extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
       children: [
         Text(spot.nome, style: testo.headlineSmall),
-        const SizedBox(height: 4),
-        Text('${spot.categoriaNome} · ${spot.ambiente}', style: testo.titleMedium),
+        const SizedBox(height: 8),
+        _CategoriaEAmbiente(spot: spot),
         // Per primo il riepilogo: è ciò che si cerca più spesso aprendo uno
         // spot. L'elenco delle pescate, più lungo, sta in fondo.
-        const _Titolo('Le tue pescate qui'),
+        const _Titolo('Le tue pescate qui', Icons.bar_chart, StileSezione.verdeAcqua),
         _RiepilogoPescate(nome: spot.nome),
         if (spot.coordinate.isNotEmpty) ...[
           const SizedBox(height: 16),
           MappaDelTratto(spot: spot, onTocco: () => mostraSullaMappa(context, spot.nome)),
         ],
-        const _Titolo('Informazioni'),
-        _Riga('Voto', spot.voto == null ? 'Senza voto' : formattaNumero(spot.voto!)),
-        _Riga('Difficoltà', spot.difficolta == null ? 'Non indicata' : etichettaDifficolta(spot.difficolta!)),
-        _Riga(
-          'Accessibilità',
-          spot.accessibilita == Accessibilita.inaccessibile ? 'Al momento non accessibile' : 'Accessibile',
-        ),
-        if (spot.lunghezzaMetri != null) _Riga('Lunghezza', '${spot.lunghezzaMetri!.round()} m'),
-        if (spot.coordinate.isNotEmpty) _RigaAltitudine(nome: spot.nome),
-        if (spot.coordinate.isEmpty) const _Riga('Posizione', 'Nessun punto: meteo non disponibile'),
+        const _Titolo('Informazioni', Icons.info_outline, StileSezione.azzurro),
+        _Riquadro([
+          _Riga('Voto', spot.voto == null ? 'Senza voto' : formattaNumero(spot.voto!)),
+          _Riga('Difficoltà', spot.difficolta == null ? 'Non indicata' : etichettaDifficolta(spot.difficolta!)),
+          _Riga(
+            'Accessibilità',
+            spot.accessibilita == Accessibilita.inaccessibile ? 'Al momento non accessibile' : 'Accessibile',
+          ),
+          if (spot.lunghezzaMetri != null) _Riga('Lunghezza', '${spot.lunghezzaMetri!.round()} m'),
+          if (spot.coordinate.isNotEmpty) _RigaAltitudine(nome: spot.nome),
+          if (spot.coordinate.isEmpty) const _Riga('Posizione', 'Nessun punto: meteo non disponibile'),
+        ]),
         if (ostacoli.isNotEmpty) ...[
-          const _Titolo('Punti complicati'),
-          Text(ostacoli),
+          const _Titolo('Punti complicati', Icons.warning_amber_outlined, StileSezione.ocra),
+          Text(ostacoli, style: _testoLungo(context)),
         ],
         if (note.isNotEmpty) ...[
-          const _Titolo('Note'),
-          Text(note),
+          const _Titolo('Note', Icons.sticky_note_2_outlined, StileSezione.lavanda),
+          Text(note, style: _testoLungo(context)),
         ],
         if (parcheggio.isNotEmpty) ...[
-          const _Titolo('Parcheggio'),
+          const _Titolo('Parcheggio', Icons.local_parking, StileSezione.azzurro),
           Row(
             children: [
               Expanded(child: SelectableText(parcheggio)),
@@ -149,6 +153,70 @@ class _Contenuto extends StatelessWidget {
         ],
         _ElencoPescate(nome: spot.nome),
       ],
+    );
+  }
+}
+
+/// Testo di più righe (punti complicati, note): un po' più di interlinea.
+TextStyle? _testoLungo(BuildContext context) => Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.45);
+
+/// Categoria e ambiente in due etichette: la categoria nel suo colore della
+/// mappa (lo stesso di Dove nelle statistiche), l'ambiente in grigio.
+class _CategoriaEAmbiente extends ConsumerWidget {
+  const _CategoriaEAmbiente({required this.spot});
+
+  final Spot spot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tutti = ref.watch(elencoSpotProvider).value ?? const <Spot>[];
+    final colore = coloreDiCategoria(spot.categoriaNome, coloriCategorie(tutti.map((s) => s.categoriaNome)));
+    final grigio = Theme.of(context).colorScheme.outline;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        _Etichetta(spot.categoriaNome, colore ?? grigio),
+        _Etichetta(spot.ambiente, grigio),
+      ],
+    );
+  }
+}
+
+class _Etichetta extends StatelessWidget {
+  const _Etichetta(this.testo, this.colore);
+
+  final String testo;
+  final Color colore;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: fondoDi(colore), borderRadius: BorderRadius.circular(8)),
+        child: Text(testo, style: Theme.of(context).textTheme.labelLarge?.copyWith(color: testoDi(colore))),
+      );
+}
+
+/// Righe in un riquadro bianco, separate da una linea sottile.
+class _Riquadro extends StatelessWidget {
+  const _Riquadro(this.righe);
+
+  final List<Widget> righe;
+
+  @override
+  Widget build(BuildContext context) {
+    final colori = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(color: colori.surfaceContainerLowest, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        children: [
+          for (var i = 0; i < righe.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: colori.outlineVariant.withValues(alpha: 0.5)),
+            righe[i],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -174,14 +242,59 @@ class _RiepilogoPescate extends ConsumerWidget {
     return sezioneAsincrona<List<Pescata>>(pescate, (pescate) {
       if (pescate.isEmpty) return const Text('Non ci hai ancora pescato.');
       final riepilogo = RiepilogoPescate.da(pescate, totali);
-      return Column(
-        children: [
-          _Riga('Pescate', testoPescate(riepilogo)),
-          _Riga('Ultima giornata', _conIniziale(formattaData(riepilogo.ultima!))),
-          _Riga('Catture in tutto', '${riepilogo.catture}'),
-        ],
+      // Tre riquadri, uno per dato: su una riga sola il totale delle
+      // catture sembrava riferito all'ultima giornata.
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _Dato('Pescate', testoPescate(riepilogo))),
+            const SizedBox(width: 8),
+            Expanded(child: _Dato('Catture in tutto', '${riepilogo.catture}', evidenziato: true)),
+            const SizedBox(width: 8),
+            Expanded(child: _Dato('Ultima giornata', formattaDataBreve(riepilogo.ultima!))),
+          ],
+        ),
       );
     });
+  }
+}
+
+/// Un dato del riepilogo nel suo riquadro bianco: il valore sopra, cosa è
+/// sotto.
+class _Dato extends StatelessWidget {
+  const _Dato(this.etichetta, this.valore, {this.evidenziato = false});
+
+  final String etichetta;
+  final String valore;
+
+  /// Le catture: nel verde del tema.
+  final bool evidenziato;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: tema.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            valore,
+            style: tema.textTheme.titleMedium?.copyWith(
+              color: evidenziato ? tema.colorScheme.primary : null,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(etichetta, style: tema.textTheme.bodySmall),
+        ],
+      ),
+    );
   }
 }
 
@@ -200,12 +313,23 @@ class _ElencoPescate extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _Titolo('Elenco delle pescate'),
+        const _Titolo('Elenco delle pescate', Icons.format_list_bulleted, StileSezione.verdeAcqua),
         for (final p in pescate)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(_conIniziale(formattaData(p.data))),
-            subtitle: Text(etichettaFascia(p.fasciaOraria)),
+            // Il pallino nel colore della fascia, come nell'elenco delle pescate
+            subtitle: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(right: 6),
+                  decoration: BoxDecoration(color: coloreFascia(p.fasciaOraria), shape: BoxShape.circle),
+                ),
+                Text(etichettaFascia(p.fasciaOraria)),
+              ],
+            ),
             trailing: Text(_catture(totali[p.id] ?? 0)),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => SchedaPescataScreen(id: p.id!)),
@@ -227,15 +351,19 @@ String _catture(int n) => n == 1 ? '1 cattura' : '$n catture';
 
 String _conIniziale(String testo) => '${testo[0].toUpperCase()}${testo.substring(1)}';
 
+/// Titolo di una sezione della scheda, con la sua icona colorata come nelle
+/// statistiche.
 class _Titolo extends StatelessWidget {
-  const _Titolo(this.testo);
+  const _Titolo(this.testo, this.icona, this.tinta);
 
   final String testo;
+  final IconData icona;
+  final (Color, Color) tinta;
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
-        child: Text(testo, style: Theme.of(context).textTheme.titleMedium),
+        padding: const EdgeInsets.only(top: 4),
+        child: TitoloSezione(testo, StileSezione.di(icona, tinta)),
       );
 }
 
@@ -251,7 +379,7 @@ class _RigaAltitudine extends ConsumerWidget {
     final altitudine = ref.watch(altitudineSpotProvider(nome));
     final piccolo = Theme.of(context).textTheme.bodySmall;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -293,7 +421,7 @@ class _Riga extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

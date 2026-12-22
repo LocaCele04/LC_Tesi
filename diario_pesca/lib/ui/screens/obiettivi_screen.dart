@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/obiettivi/progresso_obiettivo.dart';
 import '../state/dipendenze.dart';
 import '../state/obiettivi_state.dart';
+import '../widgets/colori.dart';
 import '../widgets/filtri.dart';
 import '../widgets/vista_asincrona.dart';
 import 'modulo_obiettivo_screen.dart';
@@ -50,7 +51,7 @@ class ObiettiviScreen extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Align(
               alignment: Alignment.centerLeft,
               child: ChipFiltro(
@@ -98,21 +99,40 @@ class _Elenco extends StatelessWidget {
       );
     }
     final raggiunti = progressi.where((p) => p.raggiunto).length;
+    final (colore, fondo) = StileSezione.ocra;
     return ListView(
       // Spazio in fondo per il pulsante, che altrimenti copre l'ultimo
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       children: [
-        Text(
-          '${concluso ? '$anno concluso: ' : ''}$raggiunti di ${progressi.length} '
-          '${progressi.length == 1 ? 'raggiunto' : 'raggiunti'}',
-          style: testo.titleSmall,
+        // Il riepilogo dell'anno in un riquadro ocra, con la bandierina
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            children: [
+              Icon(Icons.flag_outlined, color: colore),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${concluso ? '$anno concluso: ' : ''}$raggiunti di ${progressi.length} '
+                      '${progressi.length == 1 ? 'raggiunto' : 'raggiunti'}',
+                      style: testo.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Contano tutte le catture registrate nell\'anno, anche delle specie che non cercavi.',
+                      style: testo.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          'Contano tutte le catture registrate nell\'anno, anche delle specie che non cercavi.',
-          style: testo.bodySmall,
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         for (final p in progressi) _Obiettivo(p, concluso: concluso),
       ],
     );
@@ -147,7 +167,7 @@ class _Obiettivo extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -157,21 +177,29 @@ class _Obiettivo extends StatelessWidget {
                 Text('${progresso.catture} / ${obiettivo.quantita}', style: tema.textTheme.titleSmall),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
+            // Verde per i raggiunti, verde acqua pallido per quelli in corso:
+            // risaltano solo i raggiunti.
             LinearProgressIndicator(
               value: progresso.frazione,
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
-              color: progresso.raggiunto ? colori.tertiary : null,
+              color: progresso.raggiunto ? coloreRaggiunto : coloreInCorso,
+              backgroundColor: colori.surfaceContainerHighest,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Row(
               children: [
                 if (progresso.raggiunto) ...[
-                  Icon(Icons.check_circle, size: 16, color: colori.tertiary),
+                  const Icon(Icons.check_circle, size: 16, color: coloreRaggiunto),
                   const SizedBox(width: 4),
                 ],
-                Text(stato, style: tema.textTheme.bodySmall),
+                Text(
+                  stato,
+                  style: tema.textTheme.bodySmall?.copyWith(
+                    color: progresso.raggiunto ? testoDi(coloreRaggiunto) : null,
+                  ),
+                ),
               ],
             ),
           ],
