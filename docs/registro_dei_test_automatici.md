@@ -1,14 +1,14 @@
 # Registro dei Test Automatici
 
-La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili, la 35 il riordino delle foto, la 38 gli obiettivi.
+La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili, la 35 il riordino delle foto, la 38 gli obiettivi, dalla 39 alla 41 l'assistente.
 
 Dalla versione 10 un database nuovo ha come unica condizione il Meteo. I test che lavorano con condizioni e valori aggiungono all'inizio, con `aggiungiCondizioniDiProva` (`test/supporto/condizioni_di_prova.dart`), Livello, Trasparenza e Fondo come li creava l'app fino alla versione 9, così verificano le stesse regole di prima su dati di prova.
 
-## 1. `test/database_integrita_test.dart` (21 test)
+## 1. `test/database_integrita_test.dart` (22 test)
 
 Questa suite valida direttamente lo schema relazionale definito in `DatabaseHelper`, verificando che il database stesso impedisca l'inserimento di dati incoerenti indipendentemente dalla logica applicativa:
 
-* **Configurazione e struttura:** verifica che i vincoli di chiave esterna siano attivi (`PRAGMA foreign_keys = ON`) e che vengano create correttamente tutte le 27 tabelle e i 20 indici previsti.
+* **Configurazione e struttura:** verifica che i vincoli di chiave esterna siano attivi (`PRAGMA foreign_keys = ON`) e che vengano create correttamente tutte le 28 tabelle e i 20 indici previsti; le richieste salvate dell'assistente devono avere domanda e piano non vuoti.
 
 * **Inserimenti validi:** popola in sequenza tutte e 24 le tabelle con dati completi e facoltativi (`NULL`), confermando la compatibilità generale dei tipi e delle relazioni.
 
@@ -353,3 +353,32 @@ Verifica gli obiettivi annuali ([REQ-FUN-11]) su dati di fantasia (trote e caved
 * **Obiettivi appena raggiunti:** con 3 trote su 5 nessun obiettivo è raggiunto; la pescata con altre 2 trote lo fa raggiungere e viene segnalato con 5 catture; la pescata successiva non lo segnala di nuovo; senza la lettura di prima non c'è avviso.
 * **Regole:** raggiunto, catture mancanti e parte della barra (al massimo piena anche oltre l'obiettivo); un secondo obiettivo per la stessa specie, o per la stessa caratteristica anche scritta ora con maiuscole e spazi diversi, nello stesso anno viene rifiutato, mentre si può modificare quello esistente o farne uno per un altro anno o un'altra specie; la quantità deve essere almeno 1; gli anni da scegliere sono il prossimo, quello in corso e quelli con pescate o obiettivi, dal più recente; il testo dell'avviso per uno o più obiettivi.
 * **Schermata (senza database):** per l'anno in corso barre, catture su quelle da fare, quante ne mancano e quanti obiettivi sono raggiunti; per un anno concluso la riga "concluso" e quante catture sono mancate; un anno senza obiettivi spiega come aggiungerli; toccando un obiettivo si apre il modulo per modificarlo, con il cestino e la quantità; il modulo nuovo non ha il cestino e senza specie non si salva.
+
+## 39. `test/assistente_test.dart` (9 test)
+
+Verifica le parti dell'assistente che non usano la rete ([REQ-FUN-22]):
+
+* **Controllo delle query:** passano una SELECT o un WITH, anche con il punto e virgola finale, con parole come *Delete* dentro una stringa e con la funzione `replace`; sono rifiutati DELETE, UPDATE, un DELETE dopo un WITH, due istruzioni, PRAGMA, ATTACH, i commenti, una stringa non chiusa e la query vuota. Il limite chiede una riga in più del massimo, per sapere se il risultato è tagliato.
+* **Risposta:** il piano si legge dal JSON e torna uguale, anche senza spiegazione (piani salvati prima) e con la spiegazione; l'AI può dire che non si può rispondere; tipo sconosciuto e query mancante sono rifiutati. La frase si compila sul telefono con la prima riga, il numero di righe e i totali, con i decimali come nelle statistiche; un segnaposto sconosciuto resta visibile.
+* **Istruzioni:** contengono la data, il catalogo (specie con caratteristiche, ambienti, condizioni con valori) e il formato; le query dei cinque esempi passano il controllo e funzionano sul database creato dall'app, ogni esempio ha la sua spiegazione e ogni segnaposto delle loro frasi è una colonna del risultato. La richiesta di correzione rimanda query ed errore di SQLite.
+
+## 40. `test/assistente_service_test.dart` (12 test)
+
+Verifica l'assistente con un'AI finta e un database in memoria (dati di fantasia), e il collegamento a Gemini con un client HTTP finto:
+
+* il catalogo per le istruzioni ha specie, caratteristiche, ambienti e condizioni; una domanda diventa una query eseguita sul telefono, la frase ha i valori veri e all'AI vanno la domanda e le istruzioni ma non i nomi degli spot;
+* se il modello principale ha finito le richieste, o è sovraccarico, si passa a quello di riserva; se lo sono tutti l'errore arriva alla persona; una chiave sbagliata invece ferma subito;
+* una query che SQLite rifiuta torna all'AI con l'errore (domanda, risposta e richiesta di correzione) e la correzione viene eseguita; se anche la seconda è sbagliata l'errore arriva alla persona;
+* una query che modifica il diario non viene eseguita nemmeno dopo la correzione, e le pescate restano;
+* l'AI può dire che la domanda non riguarda il diario; il JSON si trova anche dentro un blocco di codice;
+* oltre 500 righe il risultato si taglia e lo dice;
+* una richiesta salvata si rilancia senza AI, con i dati aggiornati dopo una pescata nuova, e si elimina;
+* `ClienteGemini` manda la chiave nell'intestazione, le istruzioni e la conversazione con i ruoli giusti, e salta le parti di ragionamento della risposta; gli errori diventano chiave, limite, modello, sovraccarico (503) o altro; l'elenco dei modelli tiene solo quelli che generano testo.
+
+## 41. `test/assistente_screen_test.dart` (3 test)
+
+Verifica la schermata dell'assistente con un servizio finto, senza database né rete:
+
+* senza chiave spiega come averla, mostra comunque le richieste salvate e porta alle impostazioni, con i modelli iniziali;
+* toccando una domanda d'esempio compaiono la frase, le barre della classifica e, aprendo *Come l'ho calcolato*, la spiegazione a parole, con la query SQL solo a richiesta; gli esempi spariscono; salvata, la richiesta compare nell'elenco e toccandola si rilancia senza AI;
+* un errore (il limite di richieste) si spiega a parole.

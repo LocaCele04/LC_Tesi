@@ -14,6 +14,7 @@ import '../widgets/etichette.dart';
 import '../widgets/filtri.dart';
 import '../widgets/spiegazione_meteo.dart';
 import '../widgets/vista_asincrona.dart';
+import 'assistente_screen.dart';
 import 'obiettivi_screen.dart';
 import 'scheda_spot_screen.dart';
 
@@ -23,6 +24,7 @@ import 'scheda_spot_screen.dart';
 ///   mese, solo dati reali;
 /// * **Dove**: classifiche di categorie e spot;
 /// * **Quando**: classifiche per fascia oraria e meteo;
+/// * **Assistente**: domande al diario in italiano ([AssistenteScreen]);
 /// * **Obiettivi**: i traguardi dell'anno ([ObiettiviScreen]).
 ///
 /// Le tre pagine di statistiche hanno in cima lo stesso filtro, condiviso:
@@ -92,6 +94,12 @@ class StatisticheScreen extends ConsumerWidget {
             titolo: 'Quando',
             descrizione: 'Fascia oraria, meteo, pioggia, pressione, vento e temperatura',
             onTap: () => _apri(context, const QuandoScreen()),
+          ),
+          _VoceMenu(
+            icona: Icons.auto_awesome_outlined,
+            titolo: 'Assistente',
+            descrizione: 'Fai una domanda al tuo diario',
+            onTap: () => _apri(context, const AssistenteScreen()),
           ),
           _VoceMenu(
             icona: Icons.flag_outlined,
