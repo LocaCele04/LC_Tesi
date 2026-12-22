@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/pescate/pescata.dart';
+import 'package:diario_pesca/models/territorio/altitudine_spot.dart';
 import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/screens/scheda_pescata_screen.dart';
@@ -55,7 +57,13 @@ const _valbrina = Spot(
   coordinate: [Coordinata(latitudine: 45.1, longitudine: 9.1, ordine: 0)],
 );
 
-Widget _app({Spot? spot = _valbrina, List<Pescata>? pescate, Widget? home}) => ProviderScope(
+Widget _app({
+  Spot? spot = _valbrina,
+  List<Pescata>? pescate,
+  Widget? home,
+  Future<AltitudineSpot?> Function()? altitudine,
+}) =>
+    ProviderScope(
       overrides: [
         elencoPescateProvider.overrideWith(() => _PescateFinte(pescate ?? _pescate)),
         totaliCattureProvider.overrideWith((ref) async => _totali),
@@ -66,6 +74,10 @@ Widget _app({Spot? spot = _valbrina, List<Pescata>? pescate, Widget? home}) => P
         // Nessuna tessera scaricata durante i test
         tessereAttiveProvider.overrideWithValue(false),
         elencoSpotProvider.overrideWith(_SpotFinti.new),
+        // Niente modello del terreno: un'altitudine già calcolata
+        altitudineSpotProvider.overrideWith(
+          (ref, nome) => (altitudine ?? () async => const AltitudineSpot(altitudine: 820, minima: 790, massima: 850))(),
+        ),
       ],
       retry: (tentativo, errore) => null,
       child: MaterialApp(home: home ?? const SchedaSpotScreen(nome: 'Valbrina')),
@@ -149,6 +161,7 @@ void main() {
       expect(find.text('Media'), findsOneWidget);
       expect(find.text('Accessibile'), findsOneWidget);
       expect(find.text('840 m'), findsOneWidget);
+      expect(find.text('circa 820 m (da 790 a 850)'), findsOneWidget);
       expect(find.text('Salto alto dopo il ponte'), findsOneWidget);
       // Nessun campo da compilare: è in sola lettura
       expect(find.byType(TextField), findsNothing);
@@ -186,10 +199,30 @@ void main() {
       expect(find.text('Senza voto'), findsOneWidget);
       expect(find.text('Non indicata'), findsOneWidget);
       expect(find.text('Nessun punto: meteo non disponibile'), findsOneWidget);
+      // Senza punti non c'è altitudine da calcolare
+      expect(find.text('Altitudine'), findsNothing);
       expect(find.text('Non ci hai ancora pescato.'), findsOneWidget);
       expect(find.text('Elenco delle pescate'), findsNothing);
       // Senza punti non c'è niente da mostrare sulla mappa
       expect(find.byType(MappaDelTratto), findsNothing);
+    });
+
+    testWidgets('altitudine non calcolata senza internet: si può riprovare', (tester) async {
+      var tentativi = 0;
+      await tester.pumpWidget(_app(
+        altitudine: () async {
+          tentativi++;
+          if (tentativi == 1) throw const SocketException('offline');
+          return const AltitudineSpot(altitudine: 610, minima: 610, massima: 610);
+        },
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Non calcolata: serve internet'), 200, scrollable: _lista);
+      await tester.tap(find.text('Riprova'));
+      await tester.pumpAndSettle();
+      expect(tentativi, 2);
+      expect(find.text('circa 610 m'), findsOneWidget);
     });
 
     testWidgets('toccando la piccola mappa si torna alla schermata principale e si chiede la mappa', (tester) async {

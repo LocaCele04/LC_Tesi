@@ -119,6 +119,7 @@ class _Contenuto extends StatelessWidget {
           spot.accessibilita == Accessibilita.inaccessibile ? 'Al momento non accessibile' : 'Accessibile',
         ),
         if (spot.lunghezzaMetri != null) _Riga('Lunghezza', '${spot.lunghezzaMetri!.round()} m'),
+        if (spot.coordinate.isNotEmpty) _RigaAltitudine(nome: spot.nome),
         if (spot.coordinate.isEmpty) const _Riga('Posizione', 'Nessun punto: meteo non disponibile'),
         if (ostacoli.isNotEmpty) ...[
           const _Titolo('Punti complicati'),
@@ -236,6 +237,52 @@ class _Titolo extends StatelessWidget {
         padding: const EdgeInsets.only(top: 20, bottom: 8),
         child: Text(testo, style: Theme.of(context).textTheme.titleMedium),
       );
+}
+
+/// Altitudine dello spot, calcolata dal modello del terreno la prima volta
+/// che si apre la scheda; non si scrive a mano, come la lunghezza.
+class _RigaAltitudine extends ConsumerWidget {
+  const _RigaAltitudine({required this.nome});
+
+  final String nome;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final altitudine = ref.watch(altitudineSpotProvider(nome));
+    final piccolo = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(width: 120, child: Text('Altitudine', style: piccolo)),
+          Expanded(
+            child: switch (altitudine) {
+              AsyncData(:final value) => value == null
+                  ? const Text('Non disponibile')
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(testoAltitudine(value.altitudine, value.minima, value.massima)),
+                        Text('Dal modello del terreno EU-DEM (Copernicus)', style: piccolo),
+                      ],
+                    ),
+              AsyncError() => Row(
+                  children: [
+                    const Expanded(child: Text('Non calcolata: serve internet')),
+                    TextButton(
+                      onPressed: () => ref.invalidate(altitudineSpotProvider(nome)),
+                      child: const Text('Riprova'),
+                    ),
+                  ],
+                ),
+              _ => const Text('Calcolo…'),
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Riga extends StatelessWidget {

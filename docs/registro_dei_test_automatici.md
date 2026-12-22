@@ -1,6 +1,6 @@
 # Registro dei Test Automatici
 
-La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili, la 35 il riordino delle foto, la 38 gli obiettivi, dalla 39 alla 41 l'assistente.
+La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili, la 35 il riordino delle foto, la 38 gli obiettivi, dalla 39 alla 41 l'assistente, la 42 l'altitudine degli spot.
 
 Dalla versione 10 un database nuovo ha come unica condizione il Meteo. I test che lavorano con condizioni e valori aggiungono all'inizio, con `aggiungiCondizioniDiProva` (`test/supporto/condizioni_di_prova.dart`), Livello, Trasparenza e Fondo come li creava l'app fino alla versione 9, così verificano le stesse regole di prima su dati di prova.
 
@@ -286,13 +286,14 @@ Verifica `FotoService` e `ArchivioFoto` su file veri in una cartella temporanea,
 * **Pulizia:** `eliminaOrfane` toglie solo foto e anteprime che il database non usa e non fa nulla se la cartella non esiste ancora.
 * **ArchivioFoto:** cancella i file dai percorsi relativi alla cartella e ignora quelli che non esistono.
 
-## 31. `test/scheda_spot_test.dart` (10 test)
+## 31. `test/scheda_spot_test.dart` (11 test)
 
 Verifica la scheda dello spot senza database (spot, pescate e catture di fantasia preparati nel test):
 
 * **Riepilogo:** conta le pescate, le giornate diverse (alba e sera dello stesso giorno sono una giornata), l'ultima giornata e le catture (le giornate compaiono solo se sono meno delle pescate); uno spot mai pescato non ha ultima giornata. Le pescate dello spot vengono dall'elenco, nello stesso ordine, e uno spot senza pescate ne ha zero.
 * **Schermata:** mostra nome, categoria e ambiente, voto, difficoltà, accessibilità, lunghezza, punti complicati e note, senza campi da compilare, con *Modifica* e *Registra pescata qui*; mostra il riepilogo in cima, prima delle informazioni, su righe separate, ognuna con la sua etichetta (*Pescate*, *Ultima giornata*, *Catture in tutto*), così il totale delle catture non sembra quello dell'ultima giornata; elenca solo le pescate di quello spot con le loro catture e, toccandone una, apre la sua scheda; per uno spot senza voto, difficoltà né punti mostra *Senza voto*, *Non indicata* e l'avviso sul meteo; uno spot che non esiste più lo dice e non offre i pulsanti.
 * **Mappa del tratto:** la richiesta di mostrare uno spot sulla mappa resta finché la mappa non la esegue; la piccola mappa compare solo per gli spot con almeno un punto (senza scaricare tessere durante i test) e, toccandola, la scheda si chiude tornando alla schermata principale con la richiesta di mostrare lo spot.
+* **Altitudine:** con un'altitudine già calcolata (niente modello del terreno nei test) la scheda mostra *circa 820 m (da 790 a 850)*; uno spot senza punti non ha la riga dell'altitudine; senza internet compare *Non calcolata: serve internet* e *Riprova* rifà il calcolo, che mostra la sola quota quando minima e massima coincidono.
 * **Collegamenti:** dagli spot filtrati dei Cataloghi (spot di una categoria o di un ambiente) toccando uno spot si apre la sua scheda, non più la modifica.
 
 ## 32. `test/mappa_screen_test.dart` (3 test)
@@ -384,3 +385,13 @@ Verifica la schermata dell'assistente con un servizio finto, senza database né 
 * senza chiave spiega come averla, mostra comunque le richieste salvate e porta alle impostazioni, con i modelli iniziali;
 * toccando una domanda d'esempio compaiono la frase, le barre della classifica e, aprendo *Come l'ho calcolato*, la spiegazione a parole, con la query SQL solo a richiesta; gli esempi spariscono; salvata, la richiesta compare nell'elenco e toccandola si rilancia senza AI;
 * un errore (il limite di richieste) si spiega a parole.
+
+## 42. `test/altitudine_test.dart` (19 test)
+
+Verifica l'altitudine degli spot (REQ-FUN-23) con coordinate inventate e fonti finte, senza rete:
+
+* **Campionamento:** uno spot di un punto si campiona in quel punto; su un tratto di 200 m un punto ogni 50 m, inizio e fine compresi; su un tratto di 5 km al massimo 20 punti, cioè 100 quote in una richiesta; la spezzata si segue anche dove gira; i quattro punti dell'intorno stanno a 40 m.
+* **Calcolo:** per ogni punto si tiene la quota più bassa del suo intorno (un intorno senza quote si salta), poi mediana, minima e massima arrotondate; un punto sbagliato non sposta la mediana; in una valle stretta un punto disegnato sulla sponda prende la quota del torrente, con una sola richiesta; se la prima fonte risponde con un errore si usa la riserva, come quando non ha quote per quei punti, ma senza connessione non si prova la riserva e l'errore arriva alla scheda.
+* **Fonti:** la richiesta a Open Topo Data (EU-DEM 25 m) e quella a Open-Meteo hanno la forma attesa e le quote tornano nell'ordine dei punti (un punto senza quota resta vuoto); un errore del servizio e l'assenza di rete si distinguono.
+* **Salvataggio:** l'altitudine si calcola una volta sola e poi si legge dal database; per uno spot senza punti non si chiede niente; modificando note o nome dello spot l'altitudine resta, cambiando i punti si svuota; il database rifiuta un'altitudine fuori dall'intervallo ammesso.
+* **Testo:** *circa 820 m (da 790 a 850)*, solo *circa 820 m* se minima e massima coincidono.

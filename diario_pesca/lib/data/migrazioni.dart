@@ -46,6 +46,7 @@ const Map<int, Migrazione> migrazioni = {
   9: _versione9,
   10: _versione10,
   11: _versione11,
+  12: _versione12,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -382,4 +383,12 @@ Future<void> _versione11(DatabaseExecutor db) async {
         CHECK (length(trim(piano)) > 0)
       )
     ''');
+}
+
+/// Versione 12: l'altitudine dello spot (mediana, minima e massima lungo il
+/// tratto), calcolata dal modello del terreno; vuota finché non si calcola.
+Future<void> _versione12(DatabaseExecutor db) async {
+  for (final colonna in ['altitudine', 'altitudine_min', 'altitudine_max']) {
+    await db.execute('ALTER TABLE Spot ADD COLUMN $colonna INTEGER CHECK ($colonna BETWEEN -500 AND 9000)');
+  }
 }

@@ -7,6 +7,7 @@ import '../data/db_mappers.dart';
 import '../data/query_condivise.dart';
 import '../models/catalogo/condizione.dart';
 import '../models/enums.dart';
+import '../models/territorio/altitudine_spot.dart';
 import '../models/territorio/ambiente.dart';
 import '../models/territorio/categoria.dart';
 import '../models/territorio/coordinata.dart';
@@ -111,6 +112,40 @@ class TerritorioRepository {
     return DbMappers.spotFromMap(
       righeSpot.first,
       coordinate: righeCoord.map(DbMappers.coordinataFromMap).toList(),
+    );
+  }
+
+  /// L'altitudine calcolata dello spot ([REQ-FUN-23]), o `null` se non è
+  /// ancora stata calcolata (o lo spot non esiste).
+  Future<AltitudineSpot?> getAltitudine(String nome) async {
+    final db = await _dbHelper.database;
+    final righe = await db.query(
+      'Spot',
+      columns: ['altitudine', 'altitudine_min', 'altitudine_max'],
+      where: 'nome = ?',
+      whereArgs: [nome],
+    );
+    if (righe.isEmpty || righe.single['altitudine'] == null) return null;
+    final r = righe.single;
+    return AltitudineSpot(
+      altitudine: r['altitudine'] as int,
+      minima: (r['altitudine_min'] ?? r['altitudine']) as int,
+      massima: (r['altitudine_max'] ?? r['altitudine']) as int,
+    );
+  }
+
+  /// Salva l'altitudine calcolata. Non tocca il resto dello spot.
+  Future<void> salvaAltitudine(String nome, AltitudineSpot altitudine) async {
+    final db = await _dbHelper.database;
+    await db.update(
+      'Spot',
+      {
+        'altitudine': altitudine.altitudine,
+        'altitudine_min': altitudine.minima,
+        'altitudine_max': altitudine.massima,
+      },
+      where: 'nome = ?',
+      whereArgs: [nome],
     );
   }
 
@@ -273,9 +308,26 @@ class TerritorioRepository {
       if (nomeOriginale == null) {
         await txn.insert('Spot', DbMappers.spotToMap(salvato));
       } else {
+        final prima = await txn.query(
+          'Coordinata',
+          where: 'spot_nome = ?',
+          whereArgs: [nomeOriginale],
+          orderBy: 'ordine ASC',
+        );
+        // Con i punti cambiati l'altitudine calcolata non vale più: si
+        // svuota e si ricalcola. Cambiando altro (nome, note…) resta.
+        final puntiCambiati = prima.length != salvato.coordinate.length ||
+            [
+              for (var i = 0; i < prima.length; i++)
+                prima[i]['latitudine'] != salvato.coordinate[i].latitudine ||
+                    prima[i]['longitudine'] != salvato.coordinate[i].longitudine,
+            ].any((diverso) => diverso);
         await txn.update(
           'Spot',
-          DbMappers.spotToMap(salvato),
+          {
+            ...DbMappers.spotToMap(salvato),
+            if (puntiCambiati) ...{'altitudine': null, 'altitudine_min': null, 'altitudine_max': null},
+          },
           where: 'nome = ?',
           whereArgs: [nomeOriginale],
         );

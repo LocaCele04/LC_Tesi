@@ -72,8 +72,9 @@ DettaglioRiepilogo(riepilogo_specie_id, caratteristica_id, specie_nome, quantita
 Caratteristica(id, specie_nome, nome, descrizione, attiva)
 Pescata_SpecieCercata(pescata_id, specie_nome)
   Le specie che si cercavano nella pescata.
-Spot(nome, ambiente, categoria_nome, lunghezzaMetri, difficolta, accessibilita, battuto)
+Spot(nome, ambiente, categoria_nome, lunghezzaMetri, difficolta, accessibilita, battuto, altitudine, altitudine_min, altitudine_max)
   ambiente è il tipo di ambiente (vedi il catalogo). categoria_nome è la zona (es. una valle) in cui si trova lo spot.
+  altitudine è in metri sul livello del mare (mediana del tratto; altitudine_min e altitudine_max gli estremi); è NULL finché non è stata calcolata.
 Categoria(nome, note)
 Specie(nome, informazioni, attiva)
 Esca(id, nome, descrizione, attiva)

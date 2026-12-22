@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 11;
+  static const int versioneSchema = 12;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -252,6 +252,9 @@ class DatabaseHelper {
         accessibilita TEXT NOT NULL DEFAULT 'accessibile',
         linkParcheggio TEXT,
         categoria_nome TEXT NOT NULL,
+        altitudine INTEGER CHECK (altitudine BETWEEN -500 AND 9000),
+        altitudine_min INTEGER CHECK (altitudine_min BETWEEN -500 AND 9000),
+        altitudine_max INTEGER CHECK (altitudine_max BETWEEN -500 AND 9000),
         FOREIGN KEY (categoria_nome) REFERENCES Categoria (nome) ON DELETE RESTRICT ON UPDATE CASCADE,
         FOREIGN KEY (ambiente) REFERENCES Ambiente (nome) ON DELETE RESTRICT ON UPDATE CASCADE,
         CHECK (length(trim(nome)) > 0),

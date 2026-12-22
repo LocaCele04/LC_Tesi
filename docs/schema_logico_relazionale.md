@@ -1,6 +1,6 @@
 # Schema Logico Relazionale
 
-Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 28 tabelle e 20 indici su SQLite, alla **versione 11** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
+Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 28 tabelle e 20 indici su SQLite, alla **versione 12** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
 
 ---
 
@@ -59,6 +59,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `accessibilita`: TEXT **(NOT NULL)**, default `accessibile` — `accessibile | inaccessibile`
 * `linkParcheggio`: TEXT *(NULL)*
 * *`categoria_nome`*: TEXT **(FK, NOT NULL)** $\rightarrow$ `Categoria(nome)` — `ON DELETE RESTRICT`, `ON UPDATE CASCADE`
+* `altitudine`, `altitudine_min`, `altitudine_max`: INTEGER *(NULL)* — tra -500 e 9000 m; mediana, minima e massima lungo il tratto, calcolate dal modello del terreno (REQ-FUN-23) alla prima apertura della scheda. Vuote finché non si calcolano e svuotate dal repository quando cambiano i punti *(dalla versione 12)*
 
 ### **Coordinata**
 * *`spot_nome`*: TEXT **(PK, FK)** $\rightarrow$ `Spot(nome)` — `ON DELETE CASCADE`, `ON UPDATE CASCADE`

@@ -73,6 +73,11 @@ String formattaNumero(double valore, {int decimali = 1}) {
 /// sembrerebbero uguali; da 1 in su con una ("2,5").
 String formattaMedia(double valore) => formattaNumero(valore, decimali: valore < 1 ? 2 : 1);
 
+/// Altitudine di uno spot: "circa 820 m (da 790 a 850)", senza l'intervallo
+/// se minima e massima coincidono (spot di un punto o in piano).
+String testoAltitudine(int altitudine, int minima, int massima) =>
+    minima == massima ? 'circa $altitudine m' : 'circa $altitudine m (da $minima a $massima)';
+
 const _puntiCardinali = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 
 /// Punto cardinale (in italiano) da cui arriva il vento, dai gradi
