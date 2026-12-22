@@ -309,6 +309,9 @@ class _RigaPescata extends StatelessWidget {
   Widget build(BuildContext context) {
     final colori = Theme.of(context).colorScheme;
     return ListTile(
+      // Rientrato di poco rispetto all'intestazione della giornata: si vede
+      // che il tratto sta sotto quel giorno senza spingere il nome al centro.
+      contentPadding: const EdgeInsets.only(left: 28, right: 16),
       // La data è nell'intestazione della giornata.
       title: Text(pescata.spotNome ?? 'Spot eliminato'),
       subtitle: Row(
@@ -351,16 +354,18 @@ class _RigaPescata extends StatelessWidget {
                 child: Icon(Icons.photo_camera_outlined, size: 16, color: colori.onSurfaceVariant),
               ),
             ),
+          // Il meteo da scaricare tra le icone della riga: una colonna a
+          // sinistra solo per questa icona spingeva il nome verso il centro.
+          if (meteoDaScaricare)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                message: 'Meteo da scaricare',
+                child: Icon(Icons.cloud_off_outlined, size: 16, color: colori.outline),
+              ),
+            ),
         ],
       ),
-      leading: meteoDaScaricare
-          ? Tooltip(
-              message: 'Meteo da scaricare',
-              child: Icon(Icons.cloud_off_outlined, color: colori.outline),
-            )
-          // Meteo scaricato, oppure non disponibile (spot senza coordinate):
-          // nessuna icona, solo lo spazio per allineare le righe.
-          : const SizedBox(width: 24),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
