@@ -97,6 +97,7 @@ Il progetto utilizza l'SDK **Dart `^3.11.1`** e integra un insieme essenziale di
 | **`cupertino_icons`** | `^1.0.8` | Raccolta standard di icone in stile iOS affiancata alle Material Icons di Flutter. |
 | **`flutter_test`** | SDK | Framework ufficiale per l'esecuzione dei test automatizzati. |
 | **`flutter_lints`** | `^6.0.0` | Regole di analisi statica per mantenere coerenza stilistica e qualità del codice Dart. |
+| **`flutter_launcher_icons`** | `^0.14.4` | Solo per lo sviluppo: genera le icone dell'app per Android dalle immagini in `assets/icona` (`dart run flutter_launcher_icons`), compresa l'icona adattiva che Android ritaglia a cerchio o a quadrato arrotondato. |
 
 ---
 
@@ -276,8 +277,9 @@ diario_pesca/
 │       ├── condizioni_di_prova.dart   # Livello, Trasparenza e Fondo per i test sulle condizioni
 │       ├── fotografia_schema.dart     # Scatta, ricarica e confronta le fotografie dello schema
 │       └── open_meteo_finto.dart      # Risposta finta di Open-Meteo per i test
+├── assets/icona/                      # Immagini da cui si generano le icone dell'app
 ├── scriptCopiaDB.bat                  # Copia il database dal telefono al PC (per DBeaver)
-└── pubspec.yaml
+└── pubspec.yaml                       # Dipendenze e configurazione delle icone
 ```
 
 ---
