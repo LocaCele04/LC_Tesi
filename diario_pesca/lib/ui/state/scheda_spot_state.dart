@@ -16,6 +16,13 @@ final altitudineSpotProvider = FutureProvider.autoDispose.family<AltitudineSpot?
   },
 );
 
+/// Altitudine già calcolata dello spot, senza calcolarla: per il pannello
+/// della mappa, che non deve chiedere niente in rete. `null` finché non si
+/// apre la scheda dello spot la prima volta.
+final altitudineSalvataProvider = FutureProvider.autoDispose.family<AltitudineSpot?, String>(
+  (ref, nome) => ref.watch(territorioRepositoryProvider).getAltitudine(nome),
+);
+
 /// Pescate fatte in uno spot, dalla più recente, per la scheda dello spot.
 /// Le prende dall'elenco delle pescate già caricato, quindi si aggiorna da
 /// sola dopo ogni salvataggio o eliminazione, senza un'altra query.

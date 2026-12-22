@@ -298,7 +298,7 @@ Verifica la scheda dello spot senza database (spot, pescate e catture di fantasi
 
 ## 32. `test/mappa_screen_test.dart` (3 test)
 
-Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli*, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa.
+Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli* e l'altitudine se è già stata calcolata, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa.
 
 ## 33. `test/scheda_esca_test.dart` (5 test)
 

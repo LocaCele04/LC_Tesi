@@ -1,8 +1,10 @@
+import 'package:diario_pesca/models/territorio/altitudine_spot.dart';
 import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/divieto.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/mappa/mappa_screen.dart';
 import 'package:diario_pesca/ui/state/mappa_state.dart';
+import 'package:diario_pesca/ui/state/scheda_spot_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,11 @@ Widget _app() => ProviderScope(
         divietiProvider.overrideWith(_DivietiFinti.new),
         // Nessuna tessera scaricata durante i test
         tessereAttiveProvider.overrideWithValue(false),
+        // Altitudine già calcolata solo per Riva Bassa
+        altitudineSalvataProvider.overrideWith(
+          (ref, nome) async =>
+              nome == 'Riva Bassa' ? const AltitudineSpot(altitudine: 1240, minima: 1240, massima: 1240) : null,
+        ),
       ],
       retry: (tentativo, errore) => null,
       child: const MaterialApp(home: MappaScreen()),
@@ -73,6 +80,7 @@ void main() {
       expect(find.text('Laghi alti · Lago'), findsOneWidget);
       expect(find.text('Registra pescata qui'), findsOneWidget);
       expect(find.text('Dettagli'), findsOneWidget);
+      expect(find.text('Altitudine circa 1240 m'), findsOneWidget);
       // Nessun avviso: lo spot si vede
       expect(find.byType(SnackBar), findsNothing);
       await _attendiTimer(tester);

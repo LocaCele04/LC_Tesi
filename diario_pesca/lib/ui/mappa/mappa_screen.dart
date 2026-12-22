@@ -15,6 +15,7 @@ import '../screens/registra_pescata_screen.dart';
 import '../screens/scheda_spot_screen.dart';
 import '../state/dipendenze.dart';
 import '../state/mappa_state.dart';
+import '../state/scheda_spot_state.dart';
 import '../state/memoria_ui.dart';
 import '../state/spot_state.dart';
 import '../widgets/etichette.dart';
@@ -605,21 +606,25 @@ class _Filtri extends ConsumerWidget {
   }
 }
 
-/// Scheda di uno spot toccato sulla mappa.
-class _SchedaSpot extends StatelessWidget {
+/// Scheda di uno spot toccato sulla mappa. L'altitudine compare solo se è
+/// già stata calcolata (aprendo i dettagli dello spot).
+class _SchedaSpot extends ConsumerWidget {
   const _SchedaSpot({required this.spot});
 
   final Spot spot;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final testo = Theme.of(context).textTheme;
     final navigatore = Navigator.of(context);
+    final altitudine = ref.watch(altitudineSalvataProvider(spot.nome)).value;
     final righe = <String>[
       '${spot.categoriaNome} · ${spot.ambiente}',
       spot.battuto ? 'Ci hai pescato' : 'Mai pescato',
       if (spot.voto != null) 'Voto ${formattaNumero(spot.voto!)}',
       if (spot.lunghezzaMetri != null) 'Lunghezza ${spot.lunghezzaMetri!.round()} m',
+      if (altitudine != null)
+        'Altitudine ${testoAltitudine(altitudine.altitudine, altitudine.minima, altitudine.massima)}',
       if (spot.accessibilita == Accessibilita.inaccessibile) 'Al momento non accessibile',
     ];
     return SafeArea(
