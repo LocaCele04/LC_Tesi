@@ -221,7 +221,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(find.text('Non calcolata: serve internet'), 200, scrollable: _lista);
-      await tester.tap(find.text('Riprova'));
+      // Il pulsante si preme direttamente: a fine scorrimento la riga può
+      // finire sotto il pulsante "Registra pescata qui", che prenderebbe il tocco.
+      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Riprova')).onPressed!();
       await tester.pumpAndSettle();
       expect(tentativi, 2);
       expect(find.text('circa 610 m'), findsOneWidget);

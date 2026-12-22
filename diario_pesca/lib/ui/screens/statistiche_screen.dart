@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/enums.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
+import '../../models/territorio/spot.dart';
 import '../../repositories/catalogo_repository.dart' show nomeCondizioneMeteo;
 import '../mappa/colori_mappa.dart' show coloriCategorie;
 import '../state/catalogo_state.dart';
@@ -287,7 +288,7 @@ class DoveScreen extends StatelessWidget {
           // lì sulle categorie di tutti gli spot: una categoria ha sempre lo
           // stesso colore.
           final categoriaDello = {
-            for (final s in ref.watch(elencoSpotProvider).value ?? const []) s.nome: s.categoriaNome,
+            for (final s in ref.watch(elencoSpotProvider).value ?? const <Spot>[]) s.nome: s.categoriaNome,
           };
           final colori = coloriCategorie(categoriaDello.values);
           Color? coloreCategoria(String? nome) => coloreDiCategoria(nome, colori);
