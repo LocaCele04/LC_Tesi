@@ -107,11 +107,12 @@ Questa suite verifica `MeteoService` senza accedere alla rete: un client HTTP si
 
 * **Previsioni:** verifica che `getPrevisioni` chieda i giorni indicati all'API delle previsioni, restituisca giorni e ore senza salvarli e rifiuti un numero di giorni non valido.
 
-## 8. `test/statistiche_service_test.dart` (24 test)
+## 8. `test/statistiche_service_test.dart` (25 test)
 
 Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche.
 
 * **Riepiloghi:** la lettura dei riepiloghi filtrati per pescata o per specie su più pescate, completi dei dettagli per caratteristica, e il risultato vuoto per una specie mai catturata.
+* **Condizioni:** con una condizione di fantasia (Livello: Basso, Normale, Alto) e il Meteo osservato, ci sia una classifica per ogni condizione indicata in almeno una pescata (non per quelle mai usate), con i valori nell'ordine della scala; contino solo le pescate in cui la condizione è indicata, cappotti compresi, e per ognuna si sappia quante sono sul totale (3 su 5); il filtro valga anche qui.
 * **Statistiche filtrate:** su uno storico di fantasia di sei pescate in due anni, due spot (un torrente dove si cercano trote e un lago dove si cercano cavedani, in due categorie) e due specie, verifica che:
   * senza pescate tutto sia a zero, le medie non esistano e non ci siano anni da scegliere;
   * il riepilogo conti le **giornate**: due spot nello stesso giorno sono un'uscita sola (5 giornate e 6 pescate), con media per giornata e quota di giornate senza catture;
@@ -318,11 +319,11 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 
 Verifica il riordino delle foto nei moduli (pescata, esca, cattura memorabile), con percorsi di fantasia: tenendo premuta un'anteprima e trascinandola oltre le altre, l'elenco arriva nel nuovo ordine con le stesse foto; senza la funzione di riordino (nelle schede) o con una foto sola le anteprime non si spostano; la sezione *Foto* dei moduli spiega come spostarle quando ce n'è più di una.
 
-## 36. `test/statistiche_screen_test.dart` (15 test)
+## 36. `test/statistiche_screen_test.dart` (18 test)
 
-Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove e Quando senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
+Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove, Quando e Condizioni senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
 
-* il menu ha le quattro schede, con giornate e catture su Panoramica e gli obiettivi raggiunti dell'anno in corso su Obiettivi, e senza filtro nessun promemoria; il filtro scelto in Panoramica si ritrova in Dove, il menu lo ricorda con "Filtri attivi" e *Azzera* lo toglie;
+* il menu ha le sue schede (Condizioni e Assistente comprese), con giornate e catture su Panoramica e gli obiettivi raggiunti dell'anno in corso su Obiettivi, e senza filtro nessun promemoria; il filtro scelto in Panoramica si ritrova in Dove, il menu lo ricorda con "Filtri attivi" e *Azzera* lo toglie;
 * il riepilogo mostra giornate, catture, media per giornata senza le catture non cercate, giornate senza catture con la quota e la riga delle catture prese mentre si cercava altro; senza anno non c'è confronto; le specie mostrano le giornate in cui sono state prese e le caratteristiche; c'è il grafico dell'andamento con la scelta *Catture* / *Media per giornata*;
 * toccando una specie il filtro passa a quella (il riepilogo ne mostra il nome in cima) e compare *Azzera*, che riporta a tutte le specie;
 * con una specie sola compare il chip *Caratteristica*: il riepilogo dice quante catture hanno ciascuna caratteristica; scegliendone una il riepilogo ne mostra il nome accanto alla specie, scegliendone due mostra entrambi i nomi e l'avviso che le catture si sommano; aggiungendo un'altra specie le caratteristiche e il loro chip spariscono;
@@ -333,6 +334,7 @@ Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove e
 * la spiegazione delle classifiche non occupa spazio nella pagina: la «i» in alto, in Dove e in Quando, apre il pannello; il pannello dice sempre come conta lo sforzo (un quarto, metà); la correzione per il voto parte spenta (il pannello dice che il voto non cambia la stima), si accende con l'interruttore e la scelta resta nella memoria dell'interfaccia; accesa e senza uscite votate dice che non c'è correzione, accesa e con le uscite votate mostra il numero di uscite votate e i fattori di *bene* e *male*; non ci sono né una classifica né un filtro per voto;
 * con uscite che contano meno per lo sforzo la riga di ogni voce resta con le uscite vere;
 * medie e stime sotto 1 hanno due decimali (0,24 e 0,15, che con una cifra sarebbero entrambe 0,2), da 1 in su una;
+* in Quando c'è il meteo osservato, con quante uscite lo hanno indicato, e non le altre condizioni; in Condizioni si vede una condizione alla volta (la prima oltre al meteo), con i valori nell'ordine della scala e quante uscite la hanno indicata; il chip apre l'elenco senza il meteo, la scelta cambia la classifica e si ricorda; senza condizioni oltre al meteo la pagina spiega come aggiungerle;
 * senza pescate la schermata lo dice.
 
 ## 37. `test/galleria_screen_test.dart` (6 test)

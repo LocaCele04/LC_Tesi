@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/enums.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
+import '../../repositories/catalogo_repository.dart' show nomeCondizioneMeteo;
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/obiettivi_state.dart';
@@ -23,7 +24,8 @@ import 'scheda_spot_screen.dart';
 /// * **Panoramica**: riepilogo, catture per specie e andamento mese per
 ///   mese, solo dati reali;
 /// * **Dove**: classifiche di categorie e spot;
-/// * **Quando**: classifiche per fascia oraria e meteo;
+/// * **Quando**: classifiche per fascia oraria, meteo e meteo osservato;
+/// * **Condizioni**: classifiche per le condizioni indicate nelle pescate;
 /// * **Assistente**: domande al diario in italiano ([AssistenteScreen]);
 /// * **Obiettivi**: i traguardi dell'anno ([ObiettiviScreen]).
 ///
@@ -94,6 +96,12 @@ class StatisticheScreen extends ConsumerWidget {
             titolo: 'Quando',
             descrizione: 'Fascia oraria, meteo, pioggia, pressione, vento e temperatura',
             onTap: () => _apri(context, const QuandoScreen()),
+          ),
+          _VoceMenu(
+            icona: Icons.water_drop_outlined,
+            titolo: 'Condizioni',
+            descrizione: 'Le condizioni che indichi nelle pescate, come il livello dell\'acqua',
+            onTap: () => _apri(context, const CondizioniScreen()),
           ),
           _VoceMenu(
             icona: Icons.auto_awesome_outlined,
@@ -303,8 +311,95 @@ class QuandoScreen extends StatelessWidget {
           ),
           const _Titolo('Meteo'),
           const _SezioneMeteo(),
+          const _Titolo('Meteo osservato'),
+          const _ClassificaCondizione(meteo: true),
         ],
       );
+}
+
+/// Condizioni: le classifiche delle condizioni indicate nelle pescate,
+/// tranne il Meteo osservato (che sta in Quando). Una alla volta, scelta da
+/// un chip: le condizioni possono essere molte.
+class CondizioniScreen extends StatelessWidget {
+  const CondizioniScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => _PaginaStatistiche(
+        titolo: 'Condizioni',
+        azioni: const [_InfoClassifiche()],
+        contenuto: (context, ref, d) => const [_ClassificaCondizione(meteo: false)],
+      );
+}
+
+/// La classifica di una condizione: con [meteo] il Meteo osservato,
+/// altrimenti quella scelta dal chip tra le altre. Sopra, quante uscite
+/// hanno la condizione indicata.
+class _ClassificaCondizione extends ConsumerWidget {
+  const _ClassificaCondizione({required this.meteo});
+
+  final bool meteo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final classifiche = ref.watch(condizioniStatisticheProvider);
+    final scelta = ref.watch(condizioneSceltaProvider);
+    final testo = Theme.of(context).textTheme;
+    return sezioneAsincrona<List<ClassificaCondizione>>(classifiche, (tutte) {
+      final candidate = [
+        for (final c in tutte)
+          if ((c.nome == nomeCondizioneMeteo) == meteo) c,
+      ];
+      if (candidate.isEmpty) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            meteo
+                ? 'Non hai ancora indicato il meteo osservato in nessuna pescata.'
+                : 'Non hai ancora indicato condizioni oltre al Meteo. Puoi crearne nei Cataloghi (per esempio il '
+                    'livello o la trasparenza dell\'acqua) e indicarle quando registri una pescata.',
+          ),
+        );
+      }
+      final mostrata = candidate.firstWhere((c) => c.condizioneId == scelta, orElse: () => candidate.first);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!meteo) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ChipFiltro(
+                etichetta: mostrata.nome,
+                attivo: true,
+                onTap: () async {
+                  final nuova = await scegliUno<ClassificaCondizione>(
+                    context,
+                    titolo: 'Condizione',
+                    tutti: null,
+                    valori: candidate,
+                    etichetta: (c) => c.nome,
+                    attuale: mostrata,
+                  );
+                  final valore = nuova?.valore;
+                  if (valore != null) ref.read(condizioneSceltaProvider.notifier).scegli(valore.condizioneId);
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              'Indicata in ${mostrata.usciteConValore} '
+              '${mostrata.usciteConValore == 1 ? 'uscita' : 'uscite'} su ${mostrata.usciteTotali} '
+              'con questi filtri: le altre non contano.',
+              style: testo.bodySmall,
+            ),
+          ),
+          _Classifica(mostrata.medie, inOrdine: mostrata.valori),
+        ],
+      );
+    });
+  }
 }
 
 class _Titolo extends StatelessWidget {
@@ -884,7 +979,8 @@ class _AndamentoState extends State<_Andamento> {
 // Categorie, spot, fascia oraria
 // ---------------------------------------------------------------------------
 
-/// Spiegazione delle classifiche (categorie, spot, fasce orarie, meteo):
+/// Spiegazione delle classifiche (categorie, spot, fasce orarie, meteo,
+/// condizioni):
 /// cosa conta come uscita, la stima con lo sforzo, l'ordine e il dato reale;
 /// in fondo il voto, con l'interruttore della correzione sperimentale.
 Future<void> _spiegaClassifiche(BuildContext context) => mostraSpiegazione(
@@ -893,7 +989,7 @@ Future<void> _spiegaClassifiche(BuildContext context) => mostraSpiegazione(
       voci: [
         (
           'Uscite',
-          'Vale per categorie, spot, fasce orarie e meteo. Contano le pescate: ogni spot battuto è '
+          'Vale per categorie, spot, fasce orarie, meteo e condizioni. Contano le pescate: ogni spot battuto è '
               'un\'uscita.',
         ),
         (

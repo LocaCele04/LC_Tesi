@@ -65,10 +65,42 @@ final _dati = DatiStatistiche(
   ]),
 );
 
-Widget _app({DatiStatistiche? dati, MemoriaUi? memoria, Widget pagina = const PanoramicaScreen()}) => ProviderScope(
+ClassificaCondizione _condizione(int id, String nome, List<String> valori, List<MediaPerGruppo> gruppi, int indicata) =>
+    ClassificaCondizione(
+      condizioneId: id,
+      nome: nome,
+      valori: valori,
+      medie: MedieRaggruppate(gruppi),
+      usciteConValore: indicata,
+      usciteTotali: 5,
+    );
+
+final _condizioni = [
+  _condizione(1, 'Meteo', ['Sereno', 'Coperto'], const [MediaPerGruppo(chiave: 'Coperto', uscite: 3, catture: 6)], 3),
+  _condizione(
+    2,
+    'Livello',
+    ['Basso', 'Normale', 'Alto'],
+    const [
+      MediaPerGruppo(chiave: 'Alto', uscite: 2, catture: 8),
+      MediaPerGruppo(chiave: 'Basso', uscite: 1, catture: 1),
+    ],
+    3,
+  ),
+  _condizione(3, 'Trasparenza', ['Limpida', 'Torbida'], const [MediaPerGruppo(chiave: 'Torbida', uscite: 4, catture: 2)], 4),
+];
+
+Widget _app({
+  DatiStatistiche? dati,
+  MemoriaUi? memoria,
+  List<ClassificaCondizione>? condizioni,
+  Widget pagina = const PanoramicaScreen(),
+}) =>
+    ProviderScope(
       overrides: [
         if (memoria != null) memoriaUiProvider.overrideWithValue(memoria),
         datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
+        condizioniStatisticheProvider.overrideWith((ref) async => condizioni ?? _condizioni),
         meteoStatisticheProvider.overrideWith(
           (ref) async => StatisticheMeteo(
             giorniPioggia: ref.watch(giorniPioggiaProvider),
@@ -122,7 +154,7 @@ void main() {
       await tester.pumpWidget(_app(pagina: const StatisticheScreen()));
       await tester.pumpAndSettle();
 
-      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Assistente', 'Obiettivi']) {
+      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Condizioni', 'Assistente', 'Obiettivi']) {
         expect(find.text(titolo), findsOneWidget);
       }
       expect(find.text('4 giornate · 12 catture'), findsOneWidget);
@@ -456,6 +488,47 @@ void main() {
       expect(find.text('stima 0,16'), findsOneWidget);
       // Da 1 in su resta una cifra: la categoria Valle, 6 catture in 3 uscite
       expect(find.text('6 catture in 3 uscite (media 2)'), findsOneWidget);
+    });
+
+    testWidgets('quando: il meteo osservato, con quante uscite lo hanno indicato', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(pagina: const QuandoScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Meteo osservato'), findsOneWidget);
+      expect(find.text('Indicata in 3 uscite su 5 con questi filtri: le altre non contano.'), findsOneWidget);
+      expect(find.text('Coperto'), findsOneWidget);
+      // Le altre condizioni stanno nella loro pagina
+      expect(find.text('Livello'), findsNothing);
+    });
+
+    testWidgets('condizioni: una alla volta dal chip, nell\'ordine della scala, senza il meteo', (tester) async {
+      await _schermoAlto(tester);
+      final memoria = MemoriaUiInRam();
+      await tester.pumpWidget(_app(memoria: memoria, pagina: const CondizioniScreen()));
+      await tester.pumpAndSettle();
+
+      // La prima condizione oltre al meteo
+      expect(find.widgetWithText(FilterChip, 'Livello'), findsOneWidget);
+      expect(find.text('Indicata in 3 uscite su 5 con questi filtri: le altre non contano.'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Basso')).dy, lessThan(tester.getTopLeft(find.text('Alto')).dy));
+      expect(find.text('Coperto'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Livello'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Meteo'), findsNothing);
+      await tester.tap(find.widgetWithText(ListTile, 'Trasparenza'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Trasparenza'), findsOneWidget);
+      expect(find.text('Torbida'), findsOneWidget);
+      expect(find.text('Indicata in 4 uscite su 5 con questi filtri: le altre non contano.'), findsOneWidget);
+      // La scelta si ricorda
+      expect(memoria.leggi(ChiaviMemoria.condizioneStatistiche), 3);
+    });
+
+    testWidgets('condizioni: senza condizioni oltre al meteo spiega come aggiungerle', (tester) async {
+      await tester.pumpWidget(_app(condizioni: [_condizioni.first], pagina: const CondizioniScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Non hai ancora indicato condizioni oltre al Meteo'), findsOneWidget);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {

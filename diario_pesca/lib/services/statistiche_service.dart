@@ -262,6 +262,86 @@ class StatisticheService {
     ]);
   }
 
+  /// Classifiche dei valori di ogni condizione usata in almeno una pescata
+  /// (anche disattivata nel catalogo: i dati restano validi), nell'ordine
+  /// del catalogo, Meteo compreso. Come [getMediePer], con la pescata come
+  /// unità, la stessa regola delle specie, la stima con i [fattori] del
+  /// voto e lo sforzo; contano solo le pescate in cui la condizione è
+  /// indicata, e per ognuna si dice quante sono sul totale del filtro.
+  Future<List<ClassificaCondizione>> getStatisticheCondizioni(FiltroStatistiche filtro, {FattoriVoto? fattori}) async {
+    final db = await _dbHelper.database;
+    final condizioni = await db.rawQuery('''
+      SELECT c.id, c.nome FROM Condizione c
+      WHERE EXISTS (SELECT 1 FROM Pescata_Condizione pc WHERE pc.condizione_id = c.id)
+      ORDER BY c.ordine, c.id
+    ''');
+    if (condizioni.isEmpty) return const [];
+    final valori = await db.query('ValoreCondizione', columns: ['condizione_id', 'nome'], orderBy: 'ordine, id');
+    final base = _PescateFiltrate(filtro);
+    final f = fattori ?? await getFattoriVoto();
+    final righe = await db.rawQuery('''
+      ${base.conCatturePerPescata}
+      SELECT pc.condizione_id AS condizione,
+             v.nome AS chiave,
+             SUM(c.cercata) AS uscite,
+             SUM(c.cercate) AS catture,
+             SUM(c.non_cercate) AS non_cercate,
+             SUM(c.cercate * CASE p.voto WHEN 'male' THEN ? WHEN 'normale' THEN ? WHEN 'bene' THEN ? ELSE 1.0 END)
+               AS corrette,
+             SUM(c.cercata * CASE p.sforzo WHEN 'poco' THEN ? WHEN 'parte' THEN ? WHEN 'tutto' THEN ? ELSE 1.0 END)
+               AS uscite_pesate
+      FROM catture_per_pescata c
+      INNER JOIN Pescata p ON p.id = c.id
+      INNER JOIN Pescata_Condizione pc ON pc.pescata_id = p.id
+      INNER JOIN ValoreCondizione v ON v.id = pc.valore_id
+      GROUP BY pc.condizione_id, v.id
+      HAVING SUM(c.cercata) > 0
+    ''', [
+      ...base.argomentiConCatture,
+      for (final v in VotoPescata.values) f.fattore(v),
+      for (final s in SforzoPescata.values) s.peso,
+    ]);
+    final totale = await db.rawQuery(
+      '${base.pescate} SELECT COALESCE(SUM(cercata), 0) AS uscite FROM pescate',
+      base.argomenti,
+    );
+    final conValore = await db.rawQuery('''
+      ${base.pescate}
+      SELECT pc.condizione_id AS condizione, SUM(p.cercata) AS uscite
+      FROM pescate p INNER JOIN Pescata_Condizione pc ON pc.pescata_id = p.id
+      GROUP BY pc.condizione_id
+    ''', base.argomenti);
+    final usciteTotali = (totale.single['uscite'] as num).toInt();
+    return [
+      for (final c in condizioni)
+        ClassificaCondizione(
+          condizioneId: c['id'] as int,
+          nome: c['nome'] as String,
+          valori: [
+            for (final v in valori)
+              if (v['condizione_id'] == c['id']) v['nome'] as String,
+          ],
+          medie: MedieRaggruppate([
+            for (final r in righe)
+              if (r['condizione'] == c['id'])
+                MediaPerGruppo(
+                  chiave: r['chiave'] as String,
+                  uscite: r['uscite'] as int,
+                  catture: r['catture'] as int,
+                  cattureNonCercate: r['non_cercate'] as int,
+                  cattureCorrette: f.attivi ? (r['corrette'] as num).toDouble() : null,
+                  uscitePesate: _sePesate((r['uscite_pesate'] as num).toDouble(), r['uscite'] as int),
+                ),
+          ]),
+          usciteConValore: [
+            for (final r in conValore)
+              if (r['condizione'] == c['id']) (r['uscite'] as num).toInt(),
+          ].fold(0, (a, b) => a + b),
+          usciteTotali: usciteTotali,
+        ),
+    ];
+  }
+
   /// Le uscite pesate per lo sforzo, o `null` se sono tutte intere.
   static double? _sePesate(double pesate, int uscite) => (pesate - uscite).abs() < 1e-9 ? null : pesate;
 
