@@ -722,4 +722,57 @@ void main() {
       expect(f.fattore(VotoPescata.bene), closeTo(1, 1e-9));
     });
   });
+
+  group('StatisticheService - Condizioni', () {
+    test('una classifica per condizione usata, nei valori della scala; contano le pescate in cui è indicata', () async {
+      await db.insert('Categoria', {'nome': 'Valle A'});
+      await db.insert('Spot', {'nome': 'Ponte Ruga', 'ambiente': 'Torrente', 'categoria_nome': 'Valle A'});
+      await db.insert('Specie', {'nome': 'Trota'});
+      final livello = await db.insert('Condizione', {'nome': 'Livello', 'ordine': 5});
+      // Una condizione mai indicata non compare
+      await db.insert('Condizione', {'nome': 'Trasparenza', 'ordine': 6});
+      final valori = {
+        for (final (i, nome) in ['Basso', 'Normale', 'Alto'].indexed)
+          nome: await db.insert('ValoreCondizione', {'condizione_id': livello, 'nome': nome, 'ordine': i}),
+      };
+      final meteo = (await db.query('Condizione', where: 'nome = ?', whereArgs: ['Meteo'])).single['id'] as int;
+      final sereno = (await db.query('ValoreCondizione', where: 'condizione_id = ? AND nome = ?', whereArgs: [meteo, 'Sereno']))
+          .single['id'] as int;
+
+      Future<void> pescata(String data, int trote, {String? livelloAcqua, bool conSereno = false}) async {
+        final id = await db.insert('Pescata', {'data': data, 'fasciaOraria': 'mattina', 'spot_nome': 'Ponte Ruga'});
+        if (trote > 0) await db.insert('RiepilogoSpecie', {'pescata_id': id, 'specie_nome': 'Trota', 'quantita': trote});
+        if (livelloAcqua != null) {
+          await db.insert('Pescata_Condizione', {'pescata_id': id, 'condizione_id': livello, 'valore_id': valori[livelloAcqua]});
+        }
+        if (conSereno) await db.insert('Pescata_Condizione', {'pescata_id': id, 'condizione_id': meteo, 'valore_id': sereno});
+      }
+
+      await pescata('2026-04-01', 4, livelloAcqua: 'Alto');
+      await pescata('2026-04-02', 0, livelloAcqua: 'Alto'); // cappotto: conta come uscita
+      await pescata('2026-04-03', 1, livelloAcqua: 'Basso');
+      await pescata('2026-04-04', 10); // livello non indicato: fuori dalla sua classifica
+      await pescata('2026-04-05', 2, conSereno: true);
+
+      final classifiche = await statistiche.getStatisticheCondizioni(const FiltroStatistiche(), fattori: FattoriVoto.nessuno);
+      expect(classifiche.map((c) => c.nome).toSet(), {'Meteo', 'Livello'});
+
+      final l = classifiche.singleWhere((c) => c.nome == 'Livello');
+      expect(l.valori, ['Basso', 'Normale', 'Alto']);
+      expect({for (final g in l.medie.gruppi) g.chiave: (g.uscite, g.catture)}, {'Alto': (2, 4), 'Basso': (1, 1)});
+      expect((l.usciteConValore, l.usciteTotali), (3, 5));
+
+      final m = classifiche.singleWhere((c) => c.nome == 'Meteo');
+      expect({for (final g in m.medie.gruppi) g.chiave: (g.uscite, g.catture)}, {'Sereno': (1, 2)});
+      expect((m.usciteConValore, m.usciteTotali), (1, 5));
+
+      // Il filtro vale anche qui
+      final nel2025 = await statistiche.getStatisticheCondizioni(
+        const FiltroStatistiche(anno: 2025),
+        fattori: FattoriVoto.nessuno,
+      );
+      expect(nel2025.singleWhere((c) => c.nome == 'Livello').medie.gruppi, isEmpty);
+      expect(nel2025.singleWhere((c) => c.nome == 'Livello').usciteTotali, 0);
+    });
+  });
 }

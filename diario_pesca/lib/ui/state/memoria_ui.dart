@@ -28,6 +28,7 @@ abstract final class ChiaviMemoria {
   static const longitudine = 'mappa.longitudine';
   static const zoom = 'mappa.zoom';
   static const correzioneVoto = 'statistiche.correzioneVoto';
+  static const condizioneStatistiche = 'statistiche.condizione';
   static const modelloAssistente = 'assistente.modello';
   static const modelloRiservaAssistente = 'assistente.modelloRiserva';
 }

@@ -251,6 +251,36 @@ class MediaPerGruppo {
 
 /// Le medie di tutti i gruppi di un [Raggruppamento], dal migliore per
 /// media pesata, con la media generale usata per pesarle.
+/// Classifica dei valori di una condizione indicata nelle pescate (es.
+/// Livello dell'acqua: Basso, Normale, Alto) nel filtro scelto. Contano
+/// solo le pescate in cui la condizione è indicata: [usciteConValore] su
+/// [usciteTotali] dice quanto è ampio il campione.
+class ClassificaCondizione {
+  final int condizioneId;
+  final String nome;
+
+  /// Nomi dei valori nell'ordine della scala, come nel catalogo.
+  final List<String> valori;
+
+  /// Una voce per valore con almeno un'uscita (chiave = nome del valore).
+  final MedieRaggruppate medie;
+
+  /// Uscite del filtro in cui la condizione è indicata.
+  final int usciteConValore;
+
+  /// Tutte le uscite del filtro.
+  final int usciteTotali;
+
+  const ClassificaCondizione({
+    required this.condizioneId,
+    required this.nome,
+    required this.valori,
+    required this.medie,
+    required this.usciteConValore,
+    required this.usciteTotali,
+  });
+}
+
 class MedieRaggruppate {
   /// Uscite "tipiche" aggiunte a ogni gruppo nella media pesata. Con 2 una
   /// sola uscita vale un terzo della stima: si vede, ma non domina.

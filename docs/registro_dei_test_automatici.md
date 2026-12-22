@@ -1,6 +1,6 @@
 # Registro dei Test Automatici
 
-La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili, la 35 il riordino delle foto, la 38 gli obiettivi, dalla 39 alla 41 l'assistente.
+La verifica del livello di persistenza viene eseguita tramite la libreria `flutter_test` affiancata a `sqflite_common_ffi`, così da poter eseguire i test direttamente in ambiente desktop senza emulatore. Ogni singolo test viene eseguito su un'istanza di database isolata e ripulita prima dell'esecuzione, garantendo risultati deterministici e indipendenti dall'ordine di lancio. Le suite dalla 9 alla 16 verificano invece lo stato dell'interfaccia (Riverpod) e le schermate, la 17 l'aggiornamento dello schema tra versioni, dalla 18 alla 21 la mappa, la 22 e la 23 il backup e il ripristino, la 24 l'import dello storico (strumento di sviluppo), la 25 la memoria dell'interfaccia, la 26 le tessere della mappa, la 27 le schermate dei cataloghi, la 28 i calcoli sul vento, la 29 la scelta dello spot, la 30 le foto, la 31 la scheda dello spot, la 32 la ricerca di uno spot sulla mappa, la 33 la scheda dell'esca, la 34 le catture memorabili, la 35 il riordino delle foto, la 38 gli obiettivi, dalla 39 alla 41 l'assistente, la 42 l'altitudine degli spot.
 
 Dalla versione 10 un database nuovo ha come unica condizione il Meteo. I test che lavorano con condizioni e valori aggiungono all'inizio, con `aggiungiCondizioniDiProva` (`test/supporto/condizioni_di_prova.dart`), Livello, Trasparenza e Fondo come li creava l'app fino alla versione 9, così verificano le stesse regole di prima su dati di prova.
 
@@ -107,11 +107,12 @@ Questa suite verifica `MeteoService` senza accedere alla rete: un client HTTP si
 
 * **Previsioni:** verifica che `getPrevisioni` chieda i giorni indicati all'API delle previsioni, restituisca giorni e ore senza salvarli e rifiuti un numero di giorni non valido.
 
-## 8. `test/statistiche_service_test.dart` (24 test)
+## 8. `test/statistiche_service_test.dart` (25 test)
 
 Questa suite verifica `StatisticheService`, il servizio di sola lettura per le statistiche.
 
 * **Riepiloghi:** la lettura dei riepiloghi filtrati per pescata o per specie su più pescate, completi dei dettagli per caratteristica, e il risultato vuoto per una specie mai catturata.
+* **Condizioni:** con una condizione di fantasia (Livello: Basso, Normale, Alto) e il Meteo osservato, ci sia una classifica per ogni condizione indicata in almeno una pescata (non per quelle mai usate), con i valori nell'ordine della scala; contino solo le pescate in cui la condizione è indicata, cappotti compresi, e per ognuna si sappia quante sono sul totale (3 su 5); il filtro valga anche qui.
 * **Statistiche filtrate:** su uno storico di fantasia di sei pescate in due anni, due spot (un torrente dove si cercano trote e un lago dove si cercano cavedani, in due categorie) e due specie, verifica che:
   * senza pescate tutto sia a zero, le medie non esistano e non ci siano anni da scegliere;
   * il riepilogo conti le **giornate**: due spot nello stesso giorno sono un'uscita sola (5 giornate e 6 pescate), con media per giornata e quota di giornate senza catture;
@@ -172,12 +173,13 @@ Questa suite verifica la schermata `RegistraPescataScreen` senza database: spot,
 * senza catture contate *Aggiungi cattura memorabile* è disattivato e un testo spiega che la cattura memorabile è una delle catture;
 * *Nuova esca* apre il modulo completo dell'esca (con le foto e l'avviso che l'esca entra nel catalogo solo salvando la pescata); l'esca nuova compare selezionata e segnata come *nuova*; toglierla apre la richiesta di conferma (annullando resta, confermando viene scartata), mentre un'esca del catalogo si toglie senza domande.
 
-## 13. `test/modulo_spot_test.dart` (9 test)
+## 13. `test/modulo_spot_test.dart` (12 test)
 
 Questa suite verifica il modulo dello spot (`ModuloSpotNotifier`, `BozzaSpot` e `leggiCoordinata`) senza interfaccia, sul database in memoria.
 
 * **Lettura dei punti:** verifica che `leggiCoordinata` riconosca i formati copiati da Google Maps (due numeri con punto o virgola decimale, separati da virgola, spazio o punto e virgola; gradi-primi-secondi; link completo con il punto o con la vista) e rifiuti testo qualsiasi, un numero solo, coordinate fuori intervallo e i link brevi senza coordinate.
 * **Compilazione:** verifica i messaggi per nome mancante o già usato (anche con maiuscole diverse), categoria, ambiente e tratto mancanti (basta un punto), voto e lunghezza non validi (gli stessi errori, per nome già usato, voto e lunghezza, si vedono subito sotto i campi), e che la virgola decimale sia accettata; che i punti si aggiungano, spostino e tolgano, e che con due punti la lunghezza scritta a mano sia ignorata a favore di quella calcolata; che la difficoltà si tolga toccandola di nuovo.
+* **Altitudine:** con un modello del terreno finto, l'altitudine di uno spot nuovo si calcola appena ci sono i punti, prima di salvare, e si salva con lo spot (aprendo la scheda non si chiede più niente); modificando uno spot senza cambiarne i punti resta quella salvata, senza richieste; cambiando i punti si salva quella dei punti nuovi.
 * **Modifiche non salvate:** verifica che il modulo appena aperto non risulti modificato e che un testo scritto e poi cancellato non conti; che, modificando uno spot esistente, aggiungere un punto al tratto sia una modifica e toglierlo torni allo stato iniziale, e che conti anche la difficoltà.
 * **Salvataggio:** verifica che uno spot nuovo, con una categoria scritta nel modulo (che entra nel catalogo solo salvando), si salvi con i punti, la lunghezza calcolata, l'accessibilità e le note ripulite; che rinominando lo spot e passando dal torrente al lago venga proposto di collegare il solo *Livello* usato nelle pescate (il meteo è già previsto per il lago), che dopo il collegamento il lago preveda entrambe e che la pescata segua il nuovo nome; che eliminando lo spot le sue pescate restino senza spot; che una categoria scritta al momento scelga quella esistente con lo stesso nome (maiuscole e spazi diversi), che `categoriaScartata` segnali quando sceglierne un'altra scarterebbe quella nuova e che un modulo abbandonato non lasci categorie nel catalogo.
 
@@ -186,7 +188,7 @@ Questa suite verifica il modulo dello spot (`ModuloSpotNotifier`, `BozzaSpot` e 
 Questa suite verifica la schermata `ModuloSpotScreen` senza database (spot, categorie e ambienti preparati nel test):
 
 * per uno spot nuovo non c'è il pulsante di eliminazione e salvando il modulo vuoto compare il dialogo con nome, categoria, ambiente e tratto mancanti;
-* un testo che non è un punto mostra l'errore sotto il campo, mentre un punto valido, confermato con il pulsante *Aggiungi punto*, viene aggiunto all'elenco come primo punto, quello del meteo;
+* un testo che non è un punto mostra l'errore sotto il campo, mentre un punto valido, confermato con il pulsante *Aggiungi punto*, viene aggiunto all'elenco come primo punto, quello del meteo, e l'altitudine compare subito (con un modello del terreno finto);
 * senza modifiche la freccia indietro chiude subito il modulo; dopo aver scritto il nome chiede *Uscire senza salvare?*: *Annulla* resta nel modulo, *Esci* lo chiude.
 
 ## 15. `test/pescate_state_test.dart` (4 test)
@@ -196,7 +198,7 @@ Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo 
 * **Elenco:** verifica che l'elenco sia dalla più recente e che i totali delle catture e le pescate con il meteo da scaricare si aggiornino da soli dopo un salvataggio e un'eliminazione; che scaricare il meteo faccia una sola richiesta, porti la pescata a *scaricato*, renda disponibile la pioggia dei giorni precedenti, svuoti l'elenco del meteo mancante e produca il messaggio per l'utente, e che un secondo aggiornamento non faccia richieste e dica che è già tutto scaricato.
 * **Modifica:** verifica che il modulo aperto su una pescata salvata parta dai suoi dati (spot, fascia, temperatura, note, valore della condizione, esca, catture con caratteristiche, specie cercate), che le condizioni del modulo includano quelle usate, che una riga aggiunta riceva una chiave nuova e che il salvataggio aggiorni la stessa pescata (stesso id, nessuna pescata in più, dettagli e totali aggiornati); che una pescata rimasta senza spot si possa modificare senza sceglierne uno.
 
-## 16. `test/elenco_pescate_screen_test.dart` (5 test)
+## 16. `test/elenco_pescate_screen_test.dart` (6 test)
 
 Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate, totali e meteo mancante preparati nel test):
 
@@ -204,7 +206,8 @@ Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * in alto c'è l'icona *Catture da ricordare* che apre la galleria;
 * lo sforzo compare come icona (la stessa clessidra) solo per *poco* e *in parte*, con il livello nella spiegazione al tocco prolungato; *tutto* e senza indicazione non hanno icona;
-* senza pescate compare l'invito a registrarne una.
+* senza pescate compare l'invito a registrarne una, con il pulsante *Registra la prima pescata*;
+* al primo avvio (nessuno spot) compare il benvenuto, che spiega da dove partire (lo spot si crea con la prima pescata o con *Disegna* sulla Mappa) e propone di ripristinare un backup.
 
 ## 17. `test/migrazioni_test.dart` (18 test)
 
@@ -285,18 +288,19 @@ Verifica `FotoService` e `ArchivioFoto` su file veri in una cartella temporanea,
 * **Pulizia:** `eliminaOrfane` toglie solo foto e anteprime che il database non usa e non fa nulla se la cartella non esiste ancora.
 * **ArchivioFoto:** cancella i file dai percorsi relativi alla cartella e ignora quelli che non esistono.
 
-## 31. `test/scheda_spot_test.dart` (10 test)
+## 31. `test/scheda_spot_test.dart` (11 test)
 
 Verifica la scheda dello spot senza database (spot, pescate e catture di fantasia preparati nel test):
 
 * **Riepilogo:** conta le pescate, le giornate diverse (alba e sera dello stesso giorno sono una giornata), l'ultima giornata e le catture (le giornate compaiono solo se sono meno delle pescate); uno spot mai pescato non ha ultima giornata. Le pescate dello spot vengono dall'elenco, nello stesso ordine, e uno spot senza pescate ne ha zero.
-* **Schermata:** mostra nome, categoria e ambiente, voto, difficoltà, accessibilità, lunghezza, punti complicati e note, senza campi da compilare, con *Modifica* e *Registra pescata qui*; mostra il riepilogo in cima, prima delle informazioni, su righe separate, ognuna con la sua etichetta (*Pescate*, *Ultima giornata*, *Catture in tutto*), così il totale delle catture non sembra quello dell'ultima giornata; elenca solo le pescate di quello spot con le loro catture e, toccandone una, apre la sua scheda; per uno spot senza voto, difficoltà né punti mostra *Senza voto*, *Non indicata* e l'avviso sul meteo; uno spot che non esiste più lo dice e non offre i pulsanti.
+* **Schermata:** mostra nome, categoria e ambiente (in due etichette), voto, difficoltà, accessibilità, lunghezza, punti complicati e note, senza campi da compilare, con *Modifica* e *Registra pescata qui*; mostra il riepilogo in cima, prima delle informazioni, in riquadri separati, ognuno con la sua etichetta (*Pescate*, *Ultima giornata*, *Catture in tutto*), così il totale delle catture non sembra quello dell'ultima giornata; elenca solo le pescate di quello spot con le loro catture e, toccandone una, apre la sua scheda; per uno spot senza voto, difficoltà né punti mostra *Senza voto*, *Non indicata* e l'avviso sul meteo; uno spot che non esiste più lo dice e non offre i pulsanti.
 * **Mappa del tratto:** la richiesta di mostrare uno spot sulla mappa resta finché la mappa non la esegue; la piccola mappa compare solo per gli spot con almeno un punto (senza scaricare tessere durante i test) e, toccandola, la scheda si chiude tornando alla schermata principale con la richiesta di mostrare lo spot.
+* **Altitudine:** con un'altitudine già calcolata (niente modello del terreno nei test) la scheda mostra *circa 820 m (da 790 a 850)*; uno spot senza punti non ha la riga dell'altitudine; senza internet compare *Non calcolata: serve internet* e *Riprova* rifà il calcolo, che mostra la sola quota quando minima e massima coincidono.
 * **Collegamenti:** dagli spot filtrati dei Cataloghi (spot di una categoria o di un ambiente) toccando uno spot si apre la sua scheda, non più la modifica.
 
-## 32. `test/mappa_screen_test.dart` (3 test)
+## 32. `test/mappa_screen_test.dart` (5 test)
 
-Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli*, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa.
+Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli* e l'altitudine se è già stata calcolata, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa. Senza nessuno spot, al posto della legenda compare il riquadro che spiega come disegnare il primo con *Disegna*; con degli spot il riquadro non c'è.
 
 ## 33. `test/scheda_esca_test.dart` (5 test)
 
@@ -318,21 +322,22 @@ Verifica la pagina e la scheda di una cattura memorabile senza database, con spe
 
 Verifica il riordino delle foto nei moduli (pescata, esca, cattura memorabile), con percorsi di fantasia: tenendo premuta un'anteprima e trascinandola oltre le altre, l'elenco arriva nel nuovo ordine con le stesse foto; senza la funzione di riordino (nelle schede) o con una foto sola le anteprime non si spostano; la sezione *Foto* dei moduli spiega come spostarle quando ce n'è più di una.
 
-## 36. `test/statistiche_screen_test.dart` (15 test)
+## 36. `test/statistiche_screen_test.dart` (18 test)
 
-Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove e Quando senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
+Questa suite verifica il menu `StatisticheScreen` e le pagine Panoramica, Dove, Quando e Condizioni senza database (risultati, anni, ambienti, categorie e specie preparati nel test; i calcoli sono in `statistiche_service_test.dart`):
 
-* il menu ha le quattro schede, con giornate e catture su Panoramica e gli obiettivi raggiunti dell'anno in corso su Obiettivi, e senza filtro nessun promemoria; il filtro scelto in Panoramica si ritrova in Dove, il menu lo ricorda con "Filtri attivi" e *Azzera* lo toglie;
-* il riepilogo mostra giornate, catture, media per giornata senza le catture non cercate, giornate senza catture con la quota e la riga delle catture prese mentre si cercava altro; senza anno non c'è confronto; le specie mostrano le giornate in cui sono state prese e le caratteristiche; c'è il grafico dell'andamento con la scelta *Catture* / *Media per giornata*;
+* il menu ha le sue schede (Condizioni e Assistente comprese), con giornate e catture su Panoramica e gli obiettivi raggiunti dell'anno in corso su Obiettivi, e senza filtro nessun promemoria; il filtro scelto in Panoramica si ritrova in Dove, il menu lo ricorda con "Filtri attivi" e *Azzera* lo toglie;
+* il riepilogo mostra giornate, catture, media per giornata senza le catture non cercate, giornate senza catture con la quota e la riga delle catture prese mentre si cercava altro; senza anno non c'è confronto; le specie mostrano le giornate in cui sono state prese e, in piccole etichette accanto, le caratteristiche con le loro catture; c'è il grafico dell'andamento con la scelta *Catture* / *Media per giornata*;
 * toccando una specie il filtro passa a quella (il riepilogo ne mostra il nome in cima) e compare *Azzera*, che riporta a tutte le specie;
 * con una specie sola compare il chip *Caratteristica*: il riepilogo dice quante catture hanno ciascuna caratteristica; scegliendone una il riepilogo ne mostra il nome accanto alla specie, scegliendone due mostra entrambi i nomi e l'avviso che le catture si sommano; aggiungendo un'altra specie le caratteristiche e il loro chip spariscono;
 * dal pannello delle specie se ne scelgono più di una, le specie nascoste non si propongono e il chip mostra le specie scelte;
 * scegliendo l'anno in corso dal pannello del periodo compare il confronto con l'anno prima fino allo stesso giorno, con le variazioni e la media dell'anno prima;
-* in Dove categorie e spot mostrano la stima e sotto il dato reale (con le catture prese mentre si cercava altro); gli spot sono i primi 10, gli altri con *Mostra tutti*; toccando una categoria il filtro passa a quella; le fasce non ci sono: in Quando sono nell'ordine della giornata, e lì non ci sono gli spot;
+* in Dove categorie e spot mostrano la stima e sotto il dato reale, e accanto allo spot la targhetta con la sua categoria (con le catture prese mentre si cercava altro); gli spot sono i primi 10, gli altri con *Mostra tutti*; toccando una categoria il filtro passa a quella; le fasce non ci sono: in Quando sono nell'ordine della giornata, e lì non ci sono gli spot;
 * la sezione Meteo dice su quante uscite con meteo si basa, mostra le classi nel loro ordine naturale con le loro soglie, scegliendo 3 giorni le soglie della pioggia si riducono, i 30 giorni non sono proposti e i giorni dall'ultima pioggia compaiono nel loro ordine con la soglia scritta;
 * la spiegazione delle classifiche non occupa spazio nella pagina: la «i» in alto, in Dove e in Quando, apre il pannello; il pannello dice sempre come conta lo sforzo (un quarto, metà); la correzione per il voto parte spenta (il pannello dice che il voto non cambia la stima), si accende con l'interruttore e la scelta resta nella memoria dell'interfaccia; accesa e senza uscite votate dice che non c'è correzione, accesa e con le uscite votate mostra il numero di uscite votate e i fattori di *bene* e *male*; non ci sono né una classifica né un filtro per voto;
 * con uscite che contano meno per lo sforzo la riga di ogni voce resta con le uscite vere;
 * medie e stime sotto 1 hanno due decimali (0,24 e 0,15, che con una cifra sarebbero entrambe 0,2), da 1 in su una;
+* in Quando c'è il meteo osservato, con quante uscite lo hanno indicato, e non le altre condizioni; in Condizioni si vede una condizione alla volta (la prima oltre al meteo), con i valori nell'ordine della scala e quante uscite la hanno indicata; il chip apre l'elenco senza il meteo, la scelta cambia la classifica e si ricorda; senza condizioni oltre al meteo la pagina spiega come aggiungerle;
 * senza pescate la schermata lo dice.
 
 ## 37. `test/galleria_screen_test.dart` (6 test)
@@ -382,3 +387,13 @@ Verifica la schermata dell'assistente con un servizio finto, senza database né 
 * senza chiave spiega come averla, mostra comunque le richieste salvate e porta alle impostazioni, con i modelli iniziali;
 * toccando una domanda d'esempio compaiono la frase, le barre della classifica e, aprendo *Come l'ho calcolato*, la spiegazione a parole, con la query SQL solo a richiesta; gli esempi spariscono; salvata, la richiesta compare nell'elenco e toccandola si rilancia senza AI;
 * un errore (il limite di richieste) si spiega a parole.
+
+## 42. `test/altitudine_test.dart` (19 test)
+
+Verifica l'altitudine degli spot (REQ-FUN-23) con coordinate inventate e fonti finte, senza rete:
+
+* **Campionamento:** uno spot di un punto si campiona in quel punto; su un tratto di 200 m un punto ogni 50 m, inizio e fine compresi; su un tratto di 5 km al massimo 20 punti, cioè 100 quote in una richiesta; la spezzata si segue anche dove gira; i quattro punti dell'intorno stanno a 40 m.
+* **Calcolo:** per ogni punto si tiene la quota più bassa del suo intorno (un intorno senza quote si salta), poi mediana, minima e massima arrotondate; un punto sbagliato non sposta la mediana; in una valle stretta un punto disegnato sulla sponda prende la quota del torrente, con una sola richiesta; se la prima fonte risponde con un errore si usa la riserva, come quando non ha quote per quei punti, ma senza connessione non si prova la riserva e l'errore arriva alla scheda.
+* **Fonti:** la richiesta a Open Topo Data (EU-DEM 25 m) e quella a Open-Meteo hanno la forma attesa e le quote tornano nell'ordine dei punti (un punto senza quota resta vuoto); un errore del servizio e l'assenza di rete si distinguono.
+* **Salvataggio:** l'altitudine si calcola una volta sola e poi si legge dal database; per uno spot senza punti non si chiede niente; modificando note o nome dello spot l'altitudine resta, cambiando i punti si svuota; il database rifiuta un'altitudine fuori dall'intervallo ammesso.
+* **Testo:** *circa 820 m (da 790 a 850)*, solo *circa 820 m* se minima e massima coincidono.

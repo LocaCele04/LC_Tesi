@@ -6,6 +6,7 @@ import 'package:diario_pesca/models/obiettivi/progresso_obiettivo.dart';
 import 'package:diario_pesca/models/statistiche/risultati_statistiche.dart';
 import 'package:diario_pesca/models/territorio/ambiente.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
+import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/screens/statistiche_screen.dart';
 import 'package:diario_pesca/ui/state/catalogo_state.dart';
 import 'package:diario_pesca/ui/state/dipendenze.dart';
@@ -33,6 +34,12 @@ class _SpecieFinte extends SpecieNotifier {
 class _CategorieFinte extends CategorieNotifier {
   @override
   Future<List<Categoria>> build() async => const [Categoria(nome: 'Valle')];
+}
+
+/// Spot finti: la categoria di Rio Nuovo dà colore e targhetta in Dove.
+class _SpotFinti extends ElencoSpotNotifier {
+  @override
+  Future<List<Spot>> build() async => const [Spot(nome: 'Rio Nuovo', ambiente: 'Torrente', categoriaNome: 'Valle')];
 }
 
 final _dati = DatiStatistiche(
@@ -65,10 +72,42 @@ final _dati = DatiStatistiche(
   ]),
 );
 
-Widget _app({DatiStatistiche? dati, MemoriaUi? memoria, Widget pagina = const PanoramicaScreen()}) => ProviderScope(
+ClassificaCondizione _condizione(int id, String nome, List<String> valori, List<MediaPerGruppo> gruppi, int indicata) =>
+    ClassificaCondizione(
+      condizioneId: id,
+      nome: nome,
+      valori: valori,
+      medie: MedieRaggruppate(gruppi),
+      usciteConValore: indicata,
+      usciteTotali: 5,
+    );
+
+final _condizioni = [
+  _condizione(1, 'Meteo', ['Sereno', 'Coperto'], const [MediaPerGruppo(chiave: 'Coperto', uscite: 3, catture: 6)], 3),
+  _condizione(
+    2,
+    'Livello',
+    ['Basso', 'Normale', 'Alto'],
+    const [
+      MediaPerGruppo(chiave: 'Alto', uscite: 2, catture: 8),
+      MediaPerGruppo(chiave: 'Basso', uscite: 1, catture: 1),
+    ],
+    3,
+  ),
+  _condizione(3, 'Trasparenza', ['Limpida', 'Torbida'], const [MediaPerGruppo(chiave: 'Torbida', uscite: 4, catture: 2)], 4),
+];
+
+Widget _app({
+  DatiStatistiche? dati,
+  MemoriaUi? memoria,
+  List<ClassificaCondizione>? condizioni,
+  Widget pagina = const PanoramicaScreen(),
+}) =>
+    ProviderScope(
       overrides: [
         if (memoria != null) memoriaUiProvider.overrideWithValue(memoria),
         datiStatisticheProvider.overrideWith((ref) async => dati ?? _dati),
+        condizioniStatisticheProvider.overrideWith((ref) async => condizioni ?? _condizioni),
         meteoStatisticheProvider.overrideWith(
           (ref) async => StatisticheMeteo(
             giorniPioggia: ref.watch(giorniPioggiaProvider),
@@ -91,6 +130,7 @@ Widget _app({DatiStatistiche? dati, MemoriaUi? memoria, Widget pagina = const Pa
         anniConPescateProvider.overrideWith((ref) async => const [2026, 2025]),
         ambientiProvider.overrideWith((ref) async => const [Ambiente(nome: 'Torrente'), Ambiente(nome: 'Lago')]),
         categorieProvider.overrideWith(_CategorieFinte.new),
+        elencoSpotProvider.overrideWith(_SpotFinti.new),
         specieProvider.overrideWith(_SpecieFinte.new),
         caratteristicheProvider('Trota').overrideWith(
           (ref) async => const [
@@ -122,7 +162,7 @@ void main() {
       await tester.pumpWidget(_app(pagina: const StatisticheScreen()));
       await tester.pumpAndSettle();
 
-      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Assistente', 'Obiettivi']) {
+      for (final titolo in ['Panoramica', 'Dove', 'Quando', 'Condizioni', 'Assistente', 'Obiettivi']) {
         expect(find.text(titolo), findsOneWidget);
       }
       expect(find.text('4 giornate · 12 catture'), findsOneWidget);
@@ -139,7 +179,7 @@ void main() {
 
       await tester.tap(find.text('Panoramica'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('presa in 3 giornate · Over 30: 4'));
+      await tester.tap(find.text('presa in 3 giornate'));
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -175,7 +215,9 @@ void main() {
       // Senza un anno nel filtro non c'è confronto
       expect(find.textContaining('Rispetto al'), findsNothing);
 
-      expect(find.text('presa in 3 giornate · Over 30: 4'), findsOneWidget);
+      expect(find.text('presa in 3 giornate'), findsOneWidget);
+      // Le caratteristiche in una piccola etichetta accanto
+      expect(find.text('Over 30 · 4'), findsOneWidget);
       expect(find.text('presa in 1 giornata'), findsOneWidget);
       expect(find.byType(LineChart), findsOneWidget);
       expect(find.text('Media per giornata'), findsOneWidget);
@@ -187,7 +229,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Azzera'), findsNothing);
 
-      await tester.tap(find.text('presa in 3 giornate · Over 30: 4'));
+      await tester.tap(find.text('presa in 3 giornate'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilterChip, 'Trota'), findsOneWidget);
       // In cima al riepilogo, la specie scelta
@@ -205,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(FilterChip, 'Caratteristica'), findsNothing);
 
-      await tester.tap(find.text('presa in 3 giornate · Over 30: 4'));
+      await tester.tap(find.text('presa in 3 giornate'));
       await tester.pumpAndSettle();
       // Con la sola trota il riepilogo dice quante catture hanno ogni caratteristica
       expect(find.text('Di cui Over 30: 4'), findsOneWidget);
@@ -292,6 +334,8 @@ void main() {
       // Rio Nuovo (un'uscita da 6) è in cima per stima, con il dato reale sotto
       expect(find.text('6 catture in 1 uscita (media 6) · +1 mentre cercavi altro'), findsOneWidget);
       expect(find.text('80 catture in 40 uscite (media 2)'), findsOneWidget);
+      // La categoria Valle in classifica e come targhetta accanto a Rio Nuovo
+      expect(find.text('Valle'), findsNWidgets(2));
       // A pari stima in ordine di nome: "Fosso 10" viene dopo "Fosso 1"
       expect(find.text('Fosso 7'), findsOneWidget);
       expect(find.text('Fosso 8'), findsNothing);
@@ -456,6 +500,47 @@ void main() {
       expect(find.text('stima 0,16'), findsOneWidget);
       // Da 1 in su resta una cifra: la categoria Valle, 6 catture in 3 uscite
       expect(find.text('6 catture in 3 uscite (media 2)'), findsOneWidget);
+    });
+
+    testWidgets('quando: il meteo osservato, con quante uscite lo hanno indicato', (tester) async {
+      await _schermoAlto(tester);
+      await tester.pumpWidget(_app(pagina: const QuandoScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('Meteo osservato'), findsOneWidget);
+      expect(find.text('Indicata in 3 uscite su 5 con questi filtri: le altre non contano.'), findsOneWidget);
+      expect(find.text('Coperto'), findsOneWidget);
+      // Le altre condizioni stanno nella loro pagina
+      expect(find.text('Livello'), findsNothing);
+    });
+
+    testWidgets('condizioni: una alla volta dal chip, nell\'ordine della scala, senza il meteo', (tester) async {
+      await _schermoAlto(tester);
+      final memoria = MemoriaUiInRam();
+      await tester.pumpWidget(_app(memoria: memoria, pagina: const CondizioniScreen()));
+      await tester.pumpAndSettle();
+
+      // La prima condizione oltre al meteo
+      expect(find.widgetWithText(FilterChip, 'Livello'), findsOneWidget);
+      expect(find.text('Indicata in 3 uscite su 5 con questi filtri: le altre non contano.'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Basso')).dy, lessThan(tester.getTopLeft(find.text('Alto')).dy));
+      expect(find.text('Coperto'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Livello'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Meteo'), findsNothing);
+      await tester.tap(find.widgetWithText(ListTile, 'Trasparenza'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Trasparenza'), findsOneWidget);
+      expect(find.text('Torbida'), findsOneWidget);
+      expect(find.text('Indicata in 4 uscite su 5 con questi filtri: le altre non contano.'), findsOneWidget);
+      // La scelta si ricorda
+      expect(memoria.leggi(ChiaviMemoria.condizioneStatistiche), 3);
+    });
+
+    testWidgets('condizioni: senza condizioni oltre al meteo spiega come aggiungerle', (tester) async {
+      await tester.pumpWidget(_app(condizioni: [_condizioni.first], pagina: const CondizioniScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Non hai ancora indicato condizioni oltre al Meteo'), findsOneWidget);
     });
 
     testWidgets('senza pescate lo dice', (tester) async {

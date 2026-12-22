@@ -1,8 +1,10 @@
+import 'package:diario_pesca/models/territorio/altitudine_spot.dart';
 import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/divieto.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/mappa/mappa_screen.dart';
 import 'package:diario_pesca/ui/state/mappa_state.dart';
+import 'package:diario_pesca/ui/state/scheda_spot_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,12 +35,17 @@ const _spot = [
   Spot(nome: 'Senza punti', ambiente: 'Torrente', categoriaNome: 'Valle'),
 ];
 
-Widget _app() => ProviderScope(
+Widget _app({List<Spot> spot = _spot}) => ProviderScope(
       overrides: [
-        spotSullaMappaProvider.overrideWith((ref) async => _spot),
+        spotSullaMappaProvider.overrideWith((ref) async => spot),
         divietiProvider.overrideWith(_DivietiFinti.new),
         // Nessuna tessera scaricata durante i test
         tessereAttiveProvider.overrideWithValue(false),
+        // Altitudine già calcolata solo per Riva Bassa
+        altitudineSalvataProvider.overrideWith(
+          (ref, nome) async =>
+              nome == 'Riva Bassa' ? const AltitudineSpot(altitudine: 1240, minima: 1240, massima: 1240) : null,
+        ),
       ],
       retry: (tentativo, errore) => null,
       child: const MaterialApp(home: MappaScreen()),
@@ -73,6 +80,7 @@ void main() {
       expect(find.text('Laghi alti · Lago'), findsOneWidget);
       expect(find.text('Registra pescata qui'), findsOneWidget);
       expect(find.text('Dettagli'), findsOneWidget);
+      expect(find.text('Altitudine circa 1240 m'), findsOneWidget);
       // Nessun avviso: lo spot si vede
       expect(find.byType(SnackBar), findsNothing);
       await _attendiTimer(tester);
@@ -103,6 +111,25 @@ void main() {
 
       await _cerca(tester, 'senza', 'Senza punti');
       expect(find.text('"Senza punti" non ha punti sulla mappa.'), findsOneWidget);
+      await _attendiTimer(tester);
+    });
+  });
+
+  group('MappaScreen - Primo avvio', () {
+    testWidgets('senza spot spiega come disegnare il primo, al posto della legenda', (tester) async {
+      await tester.pumpWidget(_app(spot: const []));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nessuno spot sulla mappa'), findsOneWidget);
+      expect(find.textContaining('«Disegna»'), findsOneWidget);
+      await _attendiTimer(tester);
+    });
+
+    testWidgets('con degli spot il riquadro non c\'è', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nessuno spot sulla mappa'), findsNothing);
       await _attendiTimer(tester);
     });
   });

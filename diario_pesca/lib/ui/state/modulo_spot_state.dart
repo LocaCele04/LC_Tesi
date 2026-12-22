@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/catalogo/condizione.dart';
 import '../../models/enums.dart';
+import '../../models/territorio/altitudine_spot.dart';
 import '../../models/territorio/categoria.dart';
 import '../../models/territorio/coordinata.dart';
 import '../../models/territorio/spot.dart';
@@ -9,6 +10,7 @@ import '../../repositories/territorio_repository.dart';
 import 'bozza_non_valida.dart';
 import 'catalogo_state.dart';
 import 'dipendenze.dart';
+import 'scheda_spot_state.dart';
 import 'spot_state.dart';
 
 export 'bozza_non_valida.dart';
@@ -103,6 +105,10 @@ class BozzaSpot {
       !isNuovo &&
       ambiente != null &&
       ambiente!.toLowerCase() != ambienteOriginale?.toLowerCase();
+
+  /// I punti in un testo, come chiave per [altitudineTrattoProvider]: due
+  /// bozze con gli stessi punti nello stesso ordine hanno la stessa chiave.
+  String get chiavePunti => [for (final c in coordinate) '${c.latitudine},${c.longitudine}'].join(';');
 
   /// Lunghezza calcolata dai punti (metri), `null` con meno di due punti.
   double? get lunghezzaCalcolata => TerritorioRepository.calcolaLunghezzaMetri(coordinate);
@@ -282,6 +288,25 @@ Coordinata? leggiCoordinata(String testo) {
   return Coordinata(ordine: 0, latitudine: lat, longitudine: lon);
 }
 
+/// Altitudine dei punti del modulo ([REQ-FUN-23]), calcolata appena il
+/// tratto è disegnato o cambia, prima di salvare (serve internet). La chiave
+/// è [BozzaSpot.chiavePunti]. Salvando lo spot si salva anche lei; se si
+/// esce senza salvare va persa. `null` senza punti.
+final altitudineTrattoProvider = FutureProvider.autoDispose.family<AltitudineSpot?, String>(
+  (ref, chiave) async {
+    if (chiave.isEmpty) return null;
+    final punti = [
+      for (final (i, p) in chiave.split(';').indexed)
+        Coordinata(
+          ordine: i,
+          latitudine: double.parse(p.split(',')[0]),
+          longitudine: double.parse(p.split(',')[1]),
+        ),
+    ];
+    return ref.watch(altitudineServiceProvider).calcola(punti);
+  },
+);
+
 /// Stato del modulo dello spot: `spotIniziale` nullo per uno spot nuovo,
 /// altrimenti lo spot da modificare (con le coordinate). `autoDispose`:
 /// chiudendo la schermata la bozza viene scartata.
@@ -298,16 +323,24 @@ class ModuloSpotNotifier extends Notifier<BozzaSpot> {
   /// Firma della bozza all'apertura, per sapere se ci sono modifiche.
   String _firmaIniziale = '';
 
+  /// Punti all'apertura: se non cambiano, l'altitudine salvata vale ancora.
+  String _puntiIniziali = '';
+
   @override
   BozzaSpot build() {
     final bozza = spotIniziale == null ? const BozzaSpot() : BozzaSpot.da(spotIniziale!);
     _firmaIniziale = bozza.firma;
+    _puntiIniziali = bozza.chiavePunti;
     return bozza;
   }
 
   /// `true` se la bozza è diversa da com'era all'apertura: uscendo senza
   /// salvare le modifiche andrebbero perse.
   bool get modificato => state.firma != _firmaIniziale;
+
+  /// `true` se si modifica uno spot senza averne cambiato i punti: la sua
+  /// altitudine è quella già salvata (o da calcolare come nella scheda).
+  bool get puntiInvariati => !state.isNuovo && state.chiavePunti == _puntiIniziali;
 
   void impostaNome(String testo) => state = state.copyWith(nome: testo);
   void impostaAmbiente(String ambiente) => state = state.copyWith(ambiente: ambiente);
@@ -418,6 +451,16 @@ class ModuloSpotNotifier extends Notifier<BozzaSpot> {
       ref.invalidate(condizioniPerFormProvider);
     }
     await ref.read(elencoSpotProvider.notifier).salva(spot, nomeOriginale: state.nomeOriginale);
+    // L'altitudine calcolata nel modulo si salva con lo spot. Se non è
+    // ancora arrivata (es. senza internet) la calcolerà la scheda.
+    if (!puntiInvariati) {
+      final altitudine = ref.read(altitudineTrattoProvider(state.chiavePunti)).value;
+      if (altitudine != null) {
+        await ref.read(territorioRepositoryProvider).salvaAltitudine(spot.nome, altitudine);
+        ref.invalidate(altitudineSpotProvider(spot.nome));
+        ref.invalidate(altitudineSalvataProvider(spot.nome));
+      }
+    }
     return spot;
   }
 

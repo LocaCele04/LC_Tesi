@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import '../state/pescate_state.dart';
+import '../state/spot_state.dart';
+import '../widgets/colori.dart';
 import '../widgets/etichette.dart';
+import '../widgets/guida_vuota.dart';
 import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'backup_screen.dart';
@@ -102,19 +105,48 @@ class ElencoPescateScreen extends ConsumerWidget {
           child: pescate.isEmpty
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
-                    Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text(
-                        'Nessuna pescata registrata.\nUsa "Nuova pescata" per la prima.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
+                  children: const [_ElencoVuoto()],
                 )
               : _Elenco(pescate: pescate),
         ),
       ),
+    );
+  }
+}
+
+/// Elenco vuoto. Al primo avvio (nessuno spot) spiega da dove si parte e
+/// propone anche di ripristinare un backup, per chi cambia telefono o
+/// reinstalla l'app; con degli spot ma nessuna pescata, solo l'invito a
+/// registrare la prima.
+class _ElencoVuoto extends ConsumerWidget {
+  const _ElencoVuoto();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final navigatore = Navigator.of(context);
+    void nuovaPescata() => navigatore.push(MaterialPageRoute<void>(builder: (_) => const RegistraPescataScreen()));
+    final stile = StileSezione.di(Icons.menu_book_outlined, StileSezione.verdeAcqua);
+    final senzaSpot = ref.watch(elencoSpotProvider).value?.isEmpty ?? true;
+    if (!senzaSpot) {
+      return GuidaVuota(
+        stile: stile,
+        titolo: 'Nessuna pescata registrata.',
+        testo: 'Registra la prima uscita: lo spot, la fascia oraria, le catture. '
+            'Il meteo si scarica da solo quando c\'è internet.',
+        azione: nuovaPescata,
+        etichettaAzione: 'Registra la prima pescata',
+      );
+    }
+    return GuidaVuota(
+      stile: stile,
+      titolo: 'Benvenuto nel tuo diario di pesca',
+      testo: 'Ogni pescata si registra in uno spot, il tratto di torrente o di lago dove hai pescato. '
+          'Puoi creare lo spot mentre registri la prima pescata, oppure prima dalla Mappa con «Disegna».\n\n'
+          'Con le uscite registrate, le Statistiche ti mostrano dove, quando e con che meteo peschi meglio.',
+      azione: nuovaPescata,
+      etichettaAzione: 'Registra la prima pescata',
+      altraAzione: () => navigatore.push(MaterialPageRoute<void>(builder: (_) => const BackupScreen())),
+      etichettaAltraAzione: 'Hai un backup? Ripristinalo',
     );
   }
 }
@@ -230,14 +262,18 @@ class _Giornata extends StatelessWidget {
     final tratti = giornata.pescate.length;
     final catture = giornata.pescate.fold<int>(0, (somma, p) => somma + (totali[p.id] ?? 0));
     final data = formattaData(giornata.data);
+    // Riquadri bianchi sullo sfondo del tema: a separare le giornate
+    // bastano lo spazio tra i riquadri e l'intestazione.
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
             child: Text(
               '${data[0].toUpperCase()}${data.substring(1)} · '
               '${tratti == 1 ? '1 tratto' : '$tratti tratti'} · '
@@ -267,7 +303,7 @@ class _TitoloMese extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
         child: Text(
           mese,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -304,10 +340,20 @@ class _RigaPescata extends StatelessWidget {
   Widget build(BuildContext context) {
     final colori = Theme.of(context).colorScheme;
     return ListTile(
+      // Rientrato di poco rispetto all'intestazione della giornata: si vede
+      // che il tratto sta sotto quel giorno senza spingere il nome al centro.
+      contentPadding: const EdgeInsets.only(left: 28, right: 16),
       // La data è nell'intestazione della giornata.
       title: Text(pescata.spotNome ?? 'Spot eliminato'),
       subtitle: Row(
         children: [
+          // Il pallino ha il colore della fascia, lo stesso delle statistiche
+          Container(
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.only(right: 6),
+            decoration: BoxDecoration(color: coloreFascia(pescata.fasciaOraria), shape: BoxShape.circle),
+          ),
           Text(etichettaFascia(pescata.fasciaOraria)),
           for (final nome in icone)
             if (iconaValore(nome) != null)
@@ -339,21 +385,30 @@ class _RigaPescata extends StatelessWidget {
                 child: Icon(Icons.photo_camera_outlined, size: 16, color: colori.onSurfaceVariant),
               ),
             ),
+          // Il meteo da scaricare tra le icone della riga: una colonna a
+          // sinistra solo per questa icona spingeva il nome verso il centro.
+          if (meteoDaScaricare)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                message: 'Meteo da scaricare',
+                child: Icon(Icons.cloud_off_outlined, size: 16, color: colori.outline),
+              ),
+            ),
         ],
       ),
-      leading: meteoDaScaricare
-          ? Tooltip(
-              message: 'Meteo da scaricare',
-              child: Icon(Icons.cloud_off_outlined, color: colori.outline),
-            )
-          // Meteo scaricato, oppure non disponibile (spot senza coordinate):
-          // nessuna icona, solo lo spazio per allineare le righe.
-          : const SizedBox(width: 24),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text('$totale', style: Theme.of(context).textTheme.titleMedium),
+          // Le catture in verde, gli zeri in grigio: l'occhio va ai giorni buoni
+          Text(
+            '$totale',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: totale > 0 ? colori.primary : colori.onSurfaceVariant,
+                  fontWeight: totale > 0 ? FontWeight.w600 : FontWeight.w400,
+                ),
+          ),
           Text(totale == 1 ? 'cattura' : 'catture', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),

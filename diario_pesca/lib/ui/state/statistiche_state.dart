@@ -186,3 +186,33 @@ final meteoStatisticheProvider = FutureProvider.autoDispose<StatisticheMeteo>((r
         fattori: correzione ? null : FattoriVoto.nessuno,
       );
 });
+
+/// Classifiche delle condizioni indicate nelle pescate, per il filtro
+/// scelto. Il Meteo osservato si mostra in Quando, le altre nella pagina
+/// Condizioni.
+final condizioniStatisticheProvider = FutureProvider.autoDispose<List<ClassificaCondizione>>((ref) async {
+  await ref.watch(elencoPescateProvider.future);
+  final filtro = ref.watch(filtroStatisticheProvider);
+  final correzione = ref.watch(correzioneVotoProvider);
+  return ref.watch(statisticheServiceProvider).getStatisticheCondizioni(
+        filtro,
+        fattori: correzione ? null : FattoriVoto.nessuno,
+      );
+});
+
+/// La condizione mostrata nella pagina Condizioni (id), ricordata tra un
+/// avvio e l'altro. `null` o non più usata: la prima disponibile.
+final condizioneSceltaProvider = NotifierProvider<CondizioneSceltaNotifier, int?>(CondizioneSceltaNotifier.new);
+
+class CondizioneSceltaNotifier extends Notifier<int?> {
+  @override
+  int? build() {
+    final id = ref.read(memoriaUiProvider).leggi(ChiaviMemoria.condizioneStatistiche);
+    return id is int ? id : null;
+  }
+
+  void scegli(int id) {
+    state = id;
+    ref.read(memoriaUiProvider).scrivi(ChiaviMemoria.condizioneStatistiche, id);
+  }
+}

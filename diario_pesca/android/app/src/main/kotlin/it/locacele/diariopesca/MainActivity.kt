@@ -1,4 +1,4 @@
-package com.example.diario_pesca
+package it.locacele.diariopesca
 
 import io.flutter.embedding.android.FlutterActivity
 
