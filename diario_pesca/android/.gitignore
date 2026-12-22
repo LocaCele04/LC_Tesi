@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Rapporti di crash di Gradle/Java
+hs_err_pid*.log
+replay_pid*.log

@@ -107,6 +107,11 @@ La radice del progetto separa il codice sorgente dell'applicazione (`lib/`) dall
 
 ```
 diario_pesca/
+├── android/
+│   ├── app/build.gradle.kts           # Identificativo it.locacele.diariopesca, firma da key.properties
+│   ├── app/src/main/AndroidManifest.xml  # Nome sotto l'icona, permessi, backup automatico spento
+│   ├── app/src/main/res/xml/regole_backup.xml  # Nessun dato nel backup automatico di Android
+│   └── key.properties                 # Dati della chiave di firma: solo sul PC, escluso da Git
 ├── lib/
 │   ├── data/
 │   │   ├── database_helper.dart       # Connessione SQLite, schema (27 tabelle, 20 indici), versione
@@ -284,6 +289,8 @@ diario_pesca/
 ```
 
 ---
+
+Come si crea la chiave di firma, si compila l'APK e si aggiorna l'app: `rilascio_e_firma.md`.
 
 ## 4. Descrizione dei Pacchetti e delle Classi
 

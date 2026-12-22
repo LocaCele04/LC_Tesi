@@ -6,10 +6,18 @@
          Viene chiesta solo quando si preme il pulsante. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- Nome sotto l'icona: corto, perché ci stia intero.
+         Backup automatico di Android spento (anche il passaggio diretto a un
+         telefono nuovo): copierebbe di nascosto i dati personali e la chiave
+         di Gemini, che su un altro telefono non si potrebbe più leggere. Per
+         salvare e spostare i dati c'è il backup dell'app. -->
     <application
-        android:label="Diario di pesca"
+        android:label="Diario Pesca"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/regole_backup">
         <activity
             android:name=".MainActivity"
             android:exported="true"
