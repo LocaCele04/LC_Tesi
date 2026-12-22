@@ -6,11 +6,13 @@ import '../../models/enums.dart';
 import '../../models/statistiche/filtro_statistiche.dart';
 import '../../models/statistiche/risultati_statistiche.dart';
 import '../../repositories/catalogo_repository.dart' show nomeCondizioneMeteo;
+import '../mappa/colori_mappa.dart' show coloriCategorie;
 import '../state/catalogo_state.dart';
 import '../state/dipendenze.dart';
 import '../state/obiettivi_state.dart';
 import '../state/spot_state.dart';
 import '../state/statistiche_state.dart';
+import '../widgets/colori.dart';
 import '../widgets/etichette.dart';
 import '../widgets/filtri.dart';
 import '../widgets/spiegazione_meteo.dart';
@@ -76,7 +78,7 @@ class StatisticheScreen extends ConsumerWidget {
               ),
             ),
           _VoceMenu(
-            icona: Icons.insights_outlined,
+            stile: StileSezione.di(Icons.insights_outlined, StileSezione.verdeAcqua),
             titolo: 'Panoramica',
             descrizione: 'Riepilogo, specie e andamento nel tempo',
             dato: riepilogo == null
@@ -86,31 +88,31 @@ class StatisticheScreen extends ConsumerWidget {
             onTap: () => _apri(context, const PanoramicaScreen()),
           ),
           _VoceMenu(
-            icona: Icons.place_outlined,
+            stile: StileSezione.di(Icons.place_outlined, StileSezione.verde),
             titolo: 'Dove',
             descrizione: 'Classifiche di categorie e spot',
             onTap: () => _apri(context, const DoveScreen()),
           ),
           _VoceMenu(
-            icona: Icons.wb_cloudy_outlined,
+            stile: StileSezione.di(Icons.wb_cloudy_outlined, StileSezione.azzurro),
             titolo: 'Quando',
             descrizione: 'Fascia oraria, meteo, pioggia, pressione, vento e temperatura',
             onTap: () => _apri(context, const QuandoScreen()),
           ),
           _VoceMenu(
-            icona: Icons.water_drop_outlined,
+            stile: StileSezione.di(Icons.water_drop_outlined, StileSezione.acqua),
             titolo: 'Condizioni',
             descrizione: 'Le condizioni che indichi nelle pescate, come il livello dell\'acqua',
             onTap: () => _apri(context, const CondizioniScreen()),
           ),
           _VoceMenu(
-            icona: Icons.auto_awesome_outlined,
+            stile: StileSezione.di(Icons.auto_awesome_outlined, StileSezione.lavanda),
             titolo: 'Assistente',
             descrizione: 'Fai una domanda al tuo diario',
             onTap: () => _apri(context, const AssistenteScreen()),
           ),
           _VoceMenu(
-            icona: Icons.flag_outlined,
+            stile: StileSezione.di(Icons.flag_outlined, StileSezione.ocra),
             titolo: 'Obiettivi',
             descrizione: 'I traguardi dell\'anno',
             // Sempre l'anno in corso, qualunque sia il filtro
@@ -137,17 +139,18 @@ String _descriviFiltro(WidgetRef ref, FiltroStatistiche filtro) => [
       ..._nomiCaratteristiche(ref, filtro),
     ].join(', ');
 
-/// Una scheda del menu: icona, titolo, cosa c'è dentro e, se c'è, un dato.
+/// Una scheda del menu: icona nel suo quadratino colorato, titolo, cosa
+/// c'è dentro e, se c'è, un dato nel colore della scheda.
 class _VoceMenu extends StatelessWidget {
   const _VoceMenu({
-    required this.icona,
+    required this.stile,
     required this.titolo,
     required this.descrizione,
     this.dato,
     required this.onTap,
   });
 
-  final IconData icona;
+  final StileSezione stile;
   final String titolo;
   final String descrizione;
   final String? dato;
@@ -158,6 +161,8 @@ class _VoceMenu extends StatelessWidget {
     final tema = Theme.of(context);
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
+      color: tema.colorScheme.surfaceContainerLowest,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -165,7 +170,7 @@ class _VoceMenu extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(icona, size: 32, color: tema.colorScheme.primary),
+              IconaSezione(stile, lato: 44, raggio: 14),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
@@ -176,7 +181,10 @@ class _VoceMenu extends StatelessWidget {
                     Text(descrizione, style: tema.textTheme.bodySmall),
                     if (dato != null) ...[
                       const SizedBox(height: 6),
-                      Text(dato!, style: tema.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      Text(
+                        dato!,
+                        style: tema.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: stile.colore),
+                      ),
                     ],
                   ],
                 ),
@@ -210,7 +218,7 @@ class _PaginaStatistiche extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           const _Filtro(),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           sezioneAsincrona<DatiStatistiche>(dati, (d) {
             if (d.riepilogo.giornate == 0 && d.riepilogo.catture == 0) {
               return Padding(
@@ -257,9 +265,9 @@ class PanoramicaScreen extends StatelessWidget {
           final filtro = ref.watch(filtroStatisticheProvider);
           return [
             _Riepilogo(dati: d, filtro: filtro, caratteristiche: _nomiCaratteristiche(ref, filtro)),
-            const _Titolo('Specie'),
+            _Titolo('Specie', _stileSpecie),
             _Specie(d.specie),
-            const _Titolo('Andamento nel tempo'),
+            _Titolo('Andamento nel tempo', _stileAndamento),
             _Andamento(d.andamento, oggi: ref.watch(orologioProvider)()),
           ];
         },
@@ -274,22 +282,38 @@ class DoveScreen extends StatelessWidget {
   Widget build(BuildContext context) => _PaginaStatistiche(
         titolo: 'Dove',
         azioni: const [_InfoClassifiche()],
-        contenuto: (context, ref, d) => [
-          const _Titolo('Categorie'),
-          _Classifica(
-            d.perCategoria,
-            // Toccando una categoria il filtro passa a quella.
-            onTap: (c) => ref.read(filtroStatisticheProvider.notifier).scegliCategoria(c),
-          ),
-          const _Titolo('Spot'),
-          _Classifica(
-            d.perSpot,
-            massimo: 10,
-            onTap: (nome) => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
+        contenuto: (context, ref, d) {
+          // I colori delle categorie sono quelli della mappa, calcolati su
+          // tutte le categorie: una categoria ha sempre lo stesso colore.
+          final colori = coloriCategorie([for (final c in ref.watch(categorieProvider).value ?? const []) c.nome]);
+          Color? coloreCategoria(String? nome) {
+            final c = nome == null ? null : colori[nome.trim().toLowerCase()];
+            return c == null ? null : attenuato(c);
+          }
+
+          final categoriaDello = {
+            for (final s in ref.watch(elencoSpotProvider).value ?? const []) s.nome: s.categoriaNome,
+          };
+          return [
+            _Titolo('Categorie', _stileCategorie, primo: true),
+            _Classifica(
+              d.perCategoria,
+              coloreDi: coloreCategoria,
+              // Toccando una categoria il filtro passa a quella.
+              onTap: (c) => ref.read(filtroStatisticheProvider.notifier).scegliCategoria(c),
             ),
-          ),
-        ],
+            _Titolo('Spot', _stileSpot),
+            _Classifica(
+              d.perSpot,
+              massimo: 10,
+              coloreDi: (nome) => coloreCategoria(categoriaDello[nome]),
+              targhettaDi: (nome) => categoriaDello[nome],
+              onTap: (nome) => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => SchedaSpotScreen(nome: nome)),
+              ),
+            ),
+          ];
+        },
       );
 }
 
@@ -302,16 +326,17 @@ class QuandoScreen extends StatelessWidget {
         titolo: 'Quando',
         azioni: const [_InfoClassifiche()],
         contenuto: (context, ref, d) => [
-          const _Titolo('Fascia oraria'),
+          _Titolo('Fascia oraria', _stileFascia, primo: true),
           _Classifica(
             // Le fasce nell'ordine della giornata, non per stima.
             d.perFascia,
             inOrdine: [for (final f in FasciaOraria.values) f.name],
             etichetta: (nome) => etichettaFascia(FasciaOraria.values.byName(nome)),
+            coloreDi: (nome) => coloreFascia(FasciaOraria.values.byName(nome)),
           ),
-          const _Titolo('Meteo'),
+          _Titolo('Meteo', _stileMeteo),
           const _SezioneMeteo(),
-          const _Titolo('Meteo osservato'),
+          _Titolo('Meteo osservato', _stileMeteoOsservato),
           const _ClassificaCondizione(meteo: true),
         ],
       );
@@ -384,10 +409,10 @@ class _ClassificaCondizione extends ConsumerWidget {
                 },
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
           ],
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'Indicata in ${mostrata.usciteConValore} '
               '${mostrata.usciteConValore == 1 ? 'uscita' : 'uscite'} su ${mostrata.usciteTotali} '
@@ -395,23 +420,50 @@ class _ClassificaCondizione extends ConsumerWidget {
               style: testo.bodySmall,
             ),
           ),
-          _Classifica(mostrata.medie, inOrdine: mostrata.valori),
+          _Classifica(
+            mostrata.medie,
+            inOrdine: mostrata.valori,
+            // I valori nell'ordine della scala, dal chiaro allo scuro; il
+            // Meteo osservato dal sole (ocra) alla pioggia (blu grigio).
+            coloreDi: _coloriInOrdine(
+              mostrata.valori,
+              meteo ? meteoBello : neutroChiaro,
+              meteo ? meteoBrutto : neutroScuro,
+            ),
+          ),
         ],
       );
     });
   }
 }
 
+/// Titolo di una sezione delle statistiche, con la sua icona colorata.
 class _Titolo extends StatelessWidget {
-  const _Titolo(this.testo);
+  const _Titolo(this.testo, this.stile, {this.primo = false});
 
   final String testo;
+  final StileSezione stile;
+  final bool primo;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 24, bottom: 8),
-        child: Text(testo, style: Theme.of(context).textTheme.titleMedium),
-      );
+  Widget build(BuildContext context) => TitoloSezione(testo, stile, primo: primo);
+}
+
+final _stileSpecie = StileSezione.di(Icons.set_meal_outlined, StileSezione.verdeAcqua);
+final _stileAndamento = StileSezione.di(Icons.show_chart, StileSezione.azzurro);
+final _stileCategorie = StileSezione.di(Icons.folder_outlined, StileSezione.verde);
+final _stileSpot = StileSezione.di(Icons.place_outlined, StileSezione.verde);
+final _stileFascia = StileSezione.di(Icons.wb_twilight, StileSezione.corallo);
+final _stileMeteo = StileSezione.di(Icons.wb_cloudy_outlined, StileSezione.azzurro);
+final _stileMeteoOsservato = StileSezione.di(Icons.wb_sunny_outlined, StileSezione.ocra);
+
+/// Colore per chiave: le [chiavi] nel loro ordine, da [chiaro] a [scuro].
+Color? Function(String) _coloriInOrdine(List<String> chiavi, Color chiaro, Color scuro) {
+  final scala = scalaColori(chiaro, scuro, chiavi.length);
+  return (chiave) {
+    final i = chiavi.indexOf(chiave);
+    return i < 0 ? null : scala[i];
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -665,8 +717,11 @@ class _Riepilogo extends StatelessWidget {
     final quota = r.quotaSenzaCatture;
     final prima = dati.annoPrima;
     return Card(
+      margin: EdgeInsets.zero,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      elevation: 0,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -678,29 +733,55 @@ class _Riepilogo extends StatelessWidget {
                   style: testo.titleSmall,
                 ),
               ),
-            Row(
-              children: [
-                Expanded(child: _Numero(valore: '${r.giornate}', etichetta: r.giornate == 1 ? 'giornata' : 'giornate')),
-                Expanded(child: _Numero(valore: '${r.catture}', etichetta: r.catture == 1 ? 'cattura' : 'catture')),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _Numero(valore: media == null ? '–' : formattaMedia(media), etichetta: 'catture per giornata'),
-                ),
-                Expanded(
-                  child: _Numero(
-                    valore: '${r.giornateSenzaCatture}',
-                    etichetta: quota == null
-                        ? 'giornate senza catture'
-                        : 'senza catture (${formattaNumero(quota * 100, decimali: 0)}%)',
+            // Quattro riquadri tenui, ognuno con la sua icona e il suo colore
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Numero(
+                      stile: StileSezione.di(Icons.calendar_today_outlined, StileSezione.verdeAcqua),
+                      valore: '${r.giornate}',
+                      etichetta: r.giornate == 1 ? 'giornata' : 'giornate',
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _Numero(
+                      stile: StileSezione.di(Icons.set_meal_outlined, StileSezione.azzurro),
+                      valore: '${r.catture}',
+                      etichetta: r.catture == 1 ? 'cattura' : 'catture',
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Numero(
+                      stile: StileSezione.di(Icons.bar_chart, StileSezione.lavanda),
+                      valore: media == null ? '–' : formattaMedia(media),
+                      etichetta: 'catture per giornata',
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _Numero(
+                      stile: StileSezione.di(Icons.do_not_disturb_alt, StileSezione.ocra),
+                      valore: '${r.giornateSenzaCatture}',
+                      etichetta: quota == null
+                          ? 'giornate senza catture'
+                          : 'senza catture (${formattaNumero(quota * 100, decimali: 0)}%)',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
             Text(
               '${r.pescate} ${r.pescate == 1 ? 'pescata' : 'pescate'}: più spot nello stesso giorno sono una giornata sola.',
               style: testo.bodySmall,
@@ -759,21 +840,30 @@ class _Riepilogo extends StatelessWidget {
   static String _variazione(int d) => d > 0 ? '+$d' : d == 0 ? 'uguali' : '$d';
 }
 
+/// Un numero del riepilogo nel suo riquadro colorato, con l'icona.
 class _Numero extends StatelessWidget {
-  const _Numero({required this.valore, required this.etichetta});
+  const _Numero({required this.stile, required this.valore, required this.etichetta});
 
+  final StileSezione stile;
   final String valore;
   final String etichetta;
 
   @override
   Widget build(BuildContext context) {
     final testo = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(valore, style: testo.headlineSmall),
-        Text(etichetta, style: testo.bodySmall),
-      ],
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: stile.fondo, borderRadius: BorderRadius.circular(14)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(stile.icona, size: 20, color: stile.colore),
+          const SizedBox(height: 6),
+          Text(valore, style: testo.headlineSmall),
+          const SizedBox(height: 2),
+          Text(etichetta, style: testo.bodySmall),
+        ],
+      ),
     );
   }
 }
@@ -802,7 +892,7 @@ class _Specie extends ConsumerWidget {
             borderRadius: BorderRadius.circular(8),
             onTap: () => ref.read(filtroStatisticheProvider.notifier).soloSpecie(s.specieNome),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -812,23 +902,30 @@ class _Specie extends ConsumerWidget {
                       Text('${s.catture}', style: testo.titleMedium),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: massimo == 0 ? 0 : s.catture / massimo,
-                      minHeight: 10,
+                      minHeight: 8,
                       color: colori.primary,
                       backgroundColor: colori.surfaceContainerHighest,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      'presa in ${s.giornate} ${s.giornate == 1 ? 'giornata' : 'giornate'}',
-                      for (final c in s.caratteristiche) '${c.nome}: ${c.catture}',
-                    ].join(' · '),
-                    style: testo.bodySmall,
+                  const SizedBox(height: 6),
+                  // Le giornate e, accanto, una piccola etichetta per
+                  // caratteristica con le sue catture
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'presa in ${s.giornate} ${s.giornate == 1 ? 'giornata' : 'giornate'}',
+                        style: testo.bodySmall,
+                      ),
+                      for (final c in s.caratteristiche) _Targhetta('${c.nome} · ${c.catture}', colori.primary),
+                    ],
                   ),
                 ],
               ),
@@ -866,9 +963,10 @@ class _AndamentoState extends State<_Andamento> {
     final testo = Theme.of(context).textTheme;
     final anni = (widget.mesi.map((m) => m.anno).toSet().toList()..sort()).reversed.take(4).toList().reversed.toList();
     if (anni.isEmpty) return const Text('Nessuna pescata con questi filtri.');
-    // Colori ben distinti tra loro (non sfumature dello stesso tema),
-    // così due anni vicini non si confondono. L'anno più recente è il primo.
-    final tavolozza = [Colors.blue.shade700, Colors.orange.shade800, Colors.green.shade700, Colors.purple.shade400];
+    // Colori ben distinti tra loro ma tenui come il resto dell'app, così due
+    // anni vicini non si confondono. L'anno più recente è il primo, nel
+    // verde acqua del tema.
+    const tavolozza = [Color(0xFF00897B), Color(0xFFE39A7B), Color(0xFF8E7CC3), Color(0xFFD9B04A)];
     Color colore(int anno) => tavolozza[anni.length - 1 - anni.indexOf(anno)];
 
     final linee = <LineChartBarData>[];
@@ -907,8 +1005,13 @@ class _AndamentoState extends State<_Andamento> {
           onSelectionChanged: (s) => setState(() => _media = s.first),
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          height: 220,
+        Container(
+          height: 240,
+          padding: const EdgeInsets.fromLTRB(4, 16, 16, 4),
+          decoration: BoxDecoration(
+            color: colori.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(14),
+          ),
           child: LineChart(
             LineChartData(
               minX: 1,
@@ -937,7 +1040,16 @@ class _AndamentoState extends State<_Andamento> {
                   sideTitles: SideTitles(
                     showTitles: true,
                     reservedSize: 32,
-                    getTitlesWidget: (valore, meta) => Text(formattaNumero(valore), style: testo.bodySmall),
+                    getTitlesWidget: (valore, meta) {
+                      // Il massimo del grafico non è sempre un multiplo del
+                      // passo: la sua etichetta finirebbe sopra quella vicina
+                      // (es. 157 su 150), quindi non si scrive.
+                      final passo = meta.appliedInterval;
+                      if (valore == meta.max && valore != meta.min && passo > 0 && (valore / passo) % 1 != 0) {
+                        return const SizedBox.shrink();
+                      }
+                      return Text(formattaNumero(valore), style: testo.bodySmall);
+                    },
                   ),
                 ),
                 bottomTitles: AxisTitles(
@@ -955,7 +1067,7 @@ class _AndamentoState extends State<_Andamento> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 16,
           children: [
@@ -1060,7 +1172,15 @@ String _notaVoto(FattoriVoto fattori) {
 /// pesata) con una barra, e sotto il dato reale. Per gli spot si mostrano i
 /// primi [massimo], con "Mostra tutti".
 class _Classifica extends StatefulWidget {
-  const _Classifica(this.medie, {this.massimo, this.onTap, this.inOrdine, this.etichetta});
+  const _Classifica(
+    this.medie, {
+    this.massimo,
+    this.onTap,
+    this.inOrdine,
+    this.etichetta,
+    this.coloreDi,
+    this.targhettaDi,
+  });
 
   final MedieRaggruppate medie;
   final int? massimo;
@@ -1069,6 +1189,14 @@ class _Classifica extends StatefulWidget {
   /// Ordine fisso delle chiavi (per le fasce orarie); altrimenti per stima.
   final List<String>? inOrdine;
   final String Function(String chiave)? etichetta;
+
+  /// Colore della barra di una chiave (fascia, categoria, classe della
+  /// scala); `null`, o una chiave senza colore, il verde acqua del tema.
+  final Color? Function(String chiave)? coloreDi;
+
+  /// Piccola etichetta accanto al nome (per gli spot: la categoria), nel
+  /// colore della barra.
+  final String? Function(String chiave)? targhettaDi;
 
   @override
   State<_Classifica> createState() => _ClassificaState();
@@ -1099,27 +1227,42 @@ class _ClassificaState extends State<_Classifica> {
             borderRadius: BorderRadius.circular(8),
             onTap: widget.onTap == null ? null : () => widget.onTap!(g.chiave),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(widget.etichetta?.call(g.chiave) ?? g.chiave, style: testo.bodyLarge)),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(widget.etichetta?.call(g.chiave) ?? g.chiave, style: testo.bodyLarge),
+                            ),
+                            if (widget.targhettaDi?.call(g.chiave) case final targhetta?) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: _Targhetta(targhetta, widget.coloreDi?.call(g.chiave) ?? colori.primary),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text('stima ${formattaMedia(g.mediaPesata(media))}', style: testo.titleSmall),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: stimaMassima == 0 ? 0 : g.mediaPesata(media) / stimaMassima,
                       minHeight: 8,
-                      color: colori.primary,
+                      color: widget.coloreDi?.call(g.chiave) ?? colori.primary,
                       backgroundColor: colori.surfaceContainerHighest,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     [
                       '${g.catture} ${g.catture == 1 ? 'cattura' : 'catture'} in ${g.uscite} '
@@ -1143,6 +1286,26 @@ class _ClassificaState extends State<_Classifica> {
       ],
     );
   }
+}
+
+/// Etichetta piccola nel colore di una barra (es. la categoria di uno spot).
+class _Targhetta extends StatelessWidget {
+  const _Targhetta(this.testo, this.colore);
+
+  final String testo;
+  final Color colore;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(color: fondoDi(colore), borderRadius: BorderRadius.circular(6)),
+        child: Text(
+          testo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: testoDi(colore)),
+        ),
+      );
 }
 
 /// Nomi delle caratteristiche scelte nel filtro, nell'ordine del catalogo
@@ -1219,14 +1382,23 @@ class _SezioneMeteo extends ConsumerWidget {
       };
 
       Widget sotto(String titolo) => Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 4),
+            padding: const EdgeInsets.only(top: 28, bottom: 8),
             child: Text(titolo, style: testo.titleSmall),
           );
-      Widget classifica(MedieRaggruppate medie, Map<String, String> etichette) => _Classifica(
-            medie,
-            inOrdine: etichette.keys.toList(),
-            etichetta: (k) => etichette[k] ?? k,
-          );
+      // Ogni classe ha il colore della sua scala, nell'ordine naturale:
+      // [colori] uno per classe; senza, il verde acqua dal chiaro allo scuro.
+      Widget classifica(MedieRaggruppate medie, Map<String, String> etichette, [List<Color>? colori]) {
+        final chiavi = etichette.keys.toList();
+        final scala = colori ?? scalaColori(neutroChiaro, neutroScuro, chiavi.length);
+        return _Classifica(
+          medie,
+          inOrdine: chiavi,
+          etichetta: (k) => etichette[k] ?? k,
+          coloreDi: (k) => chiavi.contains(k) ? scala[chiavi.indexOf(k)] : null,
+        );
+      }
+
+      final azzurri = scalaColori(pioggiaChiara, pioggiaScura, 5);
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1246,17 +1418,18 @@ class _SezioneMeteo extends ConsumerWidget {
             showSelectedIcon: false,
             onSelectionChanged: (scelta) => ref.read(giorniPioggiaProvider.notifier).scegli(scelta.first),
           ),
-          const SizedBox(height: 8),
-          classifica(m.pioggia, pioggia),
+          const SizedBox(height: 12),
+          classifica(m.pioggia, pioggia, azzurri),
           sotto('Giorni dall\'ultima pioggia'),
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'Dall\'ultimo giorno con almeno $soglia mm, senza contare il giorno della pescata.',
               style: testo.bodySmall,
             ),
           ),
-          classifica(m.giorniDallaPioggia, giorniDallaPioggia),
+          // Ieri è il più bagnato: azzurro scuro; più di 14 giorni chiaro.
+          classifica(m.giorniDallaPioggia, giorniDallaPioggia, azzurri.reversed.toList()),
           sotto('Andamento della pressione nelle 24 ore'),
           classifica(m.andamentoPressione, andamento),
           sotto('Pressione'),
@@ -1265,14 +1438,14 @@ class _SezioneMeteo extends ConsumerWidget {
           classifica(m.vento, vento),
           sotto('Temperatura dell\'aria'),
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               'Media delle ore della fascia oraria, a 2 m dal suolo nella zona dello spot: '
               'è l\'aria, non l\'acqua.',
               style: testo.bodySmall,
             ),
           ),
-          classifica(m.temperatura, temperatura),
+          classifica(m.temperatura, temperatura, scalaTemperatura),
         ],
       );
     });

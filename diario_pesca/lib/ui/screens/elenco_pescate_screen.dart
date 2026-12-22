@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import '../state/pescate_state.dart';
+import '../widgets/colori.dart';
 import '../widgets/etichette.dart';
 import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
@@ -230,14 +231,18 @@ class _Giornata extends StatelessWidget {
     final tratti = giornata.pescate.length;
     final catture = giornata.pescate.fold<int>(0, (somma, p) => somma + (totali[p.id] ?? 0));
     final data = formattaData(giornata.data);
+    // Riquadri bianchi sullo sfondo del tema: a separare le giornate
+    // bastano lo spazio tra i riquadri e l'intestazione.
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
             child: Text(
               '${data[0].toUpperCase()}${data.substring(1)} · '
               '${tratti == 1 ? '1 tratto' : '$tratti tratti'} · '
@@ -267,7 +272,7 @@ class _TitoloMese extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
         child: Text(
           mese,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -308,6 +313,13 @@ class _RigaPescata extends StatelessWidget {
       title: Text(pescata.spotNome ?? 'Spot eliminato'),
       subtitle: Row(
         children: [
+          // Il pallino ha il colore della fascia, lo stesso delle statistiche
+          Container(
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.only(right: 6),
+            decoration: BoxDecoration(color: coloreFascia(pescata.fasciaOraria), shape: BoxShape.circle),
+          ),
           Text(etichettaFascia(pescata.fasciaOraria)),
           for (final nome in icone)
             if (iconaValore(nome) != null)
@@ -353,7 +365,14 @@ class _RigaPescata extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text('$totale', style: Theme.of(context).textTheme.titleMedium),
+          // Le catture in verde, gli zeri in grigio: l'occhio va ai giorni buoni
+          Text(
+            '$totale',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: totale > 0 ? colori.primary : colori.onSurfaceVariant,
+                  fontWeight: totale > 0 ? FontWeight.w600 : FontWeight.w400,
+                ),
+          ),
           Text(totale == 1 ? 'cattura' : 'catture', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
