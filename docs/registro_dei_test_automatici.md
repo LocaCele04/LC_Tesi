@@ -198,7 +198,7 @@ Questa suite verifica lo stato delle pescate (`pescate_state.dart`) e il modulo 
 * **Elenco:** verifica che l'elenco sia dalla più recente e che i totali delle catture e le pescate con il meteo da scaricare si aggiornino da soli dopo un salvataggio e un'eliminazione; che scaricare il meteo faccia una sola richiesta, porti la pescata a *scaricato*, renda disponibile la pioggia dei giorni precedenti, svuoti l'elenco del meteo mancante e produca il messaggio per l'utente, e che un secondo aggiornamento non faccia richieste e dica che è già tutto scaricato.
 * **Modifica:** verifica che il modulo aperto su una pescata salvata parta dai suoi dati (spot, fascia, temperatura, note, valore della condizione, esca, catture con caratteristiche, specie cercate), che le condizioni del modulo includano quelle usate, che una riga aggiunta riceva una chiave nuova e che il salvataggio aggiorni la stessa pescata (stesso id, nessuna pescata in più, dettagli e totali aggiornati); che una pescata rimasta senza spot si possa modificare senza sceglierne uno.
 
-## 16. `test/elenco_pescate_screen_test.dart` (5 test)
+## 16. `test/elenco_pescate_screen_test.dart` (6 test)
 
 Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate, totali e meteo mancante preparati nel test):
 
@@ -206,7 +206,8 @@ Questa suite verifica la schermata `ElencoPescateScreen` senza database (pescate
 * le pescate dello stesso giorno stanno nello stesso blocco, in ordine di fascia oraria (alba, mattina, …), anche se il database le restituisce in altro ordine; il raggruppamento mantiene i giorni dal più recente e un elenco vuoto non produce giornate;
 * in alto c'è l'icona *Catture da ricordare* che apre la galleria;
 * lo sforzo compare come icona (la stessa clessidra) solo per *poco* e *in parte*, con il livello nella spiegazione al tocco prolungato; *tutto* e senza indicazione non hanno icona;
-* senza pescate compare l'invito a registrarne una.
+* senza pescate compare l'invito a registrarne una, con il pulsante *Registra la prima pescata*;
+* al primo avvio (nessuno spot) compare il benvenuto, che spiega da dove partire (lo spot si crea con la prima pescata o con *Disegna* sulla Mappa) e propone di ripristinare un backup.
 
 ## 17. `test/migrazioni_test.dart` (18 test)
 
@@ -297,9 +298,9 @@ Verifica la scheda dello spot senza database (spot, pescate e catture di fantasi
 * **Altitudine:** con un'altitudine già calcolata (niente modello del terreno nei test) la scheda mostra *circa 820 m (da 790 a 850)*; uno spot senza punti non ha la riga dell'altitudine; senza internet compare *Non calcolata: serve internet* e *Riprova* rifà il calcolo, che mostra la sola quota quando minima e massima coincidono.
 * **Collegamenti:** dagli spot filtrati dei Cataloghi (spot di una categoria o di un ambiente) toccando uno spot si apre la sua scheda, non più la modifica.
 
-## 32. `test/mappa_screen_test.dart` (3 test)
+## 32. `test/mappa_screen_test.dart` (5 test)
 
-Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli* e l'altitudine se è già stata calcolata, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa.
+Verifica la ricerca di uno spot sulla mappa, con spot e coordinate di fantasia, senza database e senza scaricare tessere: scegliendo uno spot dall'elenco (cercato per nome) si apre il suo pannello, con *Registra pescata qui* e *Dettagli* e l'altitudine se è già stata calcolata, senza avvisi; uno spot nascosto dai filtri lo dice, e *Togli i filtri* li azzera; uno spot senza punti dice che non ha punti sulla mappa. Senza nessuno spot, al posto della legenda compare il riquadro che spiega come disegnare il primo con *Disegna*; con degli spot il riquadro non c'è.
 
 ## 33. `test/scheda_esca_test.dart` (5 test)
 

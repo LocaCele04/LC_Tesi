@@ -35,9 +35,9 @@ const _spot = [
   Spot(nome: 'Senza punti', ambiente: 'Torrente', categoriaNome: 'Valle'),
 ];
 
-Widget _app() => ProviderScope(
+Widget _app({List<Spot> spot = _spot}) => ProviderScope(
       overrides: [
-        spotSullaMappaProvider.overrideWith((ref) async => _spot),
+        spotSullaMappaProvider.overrideWith((ref) async => spot),
         divietiProvider.overrideWith(_DivietiFinti.new),
         // Nessuna tessera scaricata durante i test
         tessereAttiveProvider.overrideWithValue(false),
@@ -111,6 +111,25 @@ void main() {
 
       await _cerca(tester, 'senza', 'Senza punti');
       expect(find.text('"Senza punti" non ha punti sulla mappa.'), findsOneWidget);
+      await _attendiTimer(tester);
+    });
+  });
+
+  group('MappaScreen - Primo avvio', () {
+    testWidgets('senza spot spiega come disegnare il primo, al posto della legenda', (tester) async {
+      await tester.pumpWidget(_app(spot: const []));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nessuno spot sulla mappa'), findsOneWidget);
+      expect(find.textContaining('«Disegna»'), findsOneWidget);
+      await _attendiTimer(tester);
+    });
+
+    testWidgets('con degli spot il riquadro non c\'è', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nessuno spot sulla mappa'), findsNothing);
       await _attendiTimer(tester);
     });
   });

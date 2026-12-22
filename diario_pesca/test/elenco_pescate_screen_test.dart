@@ -1,7 +1,9 @@
 import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/pescate/pescata.dart';
+import 'package:diario_pesca/models/territorio/spot.dart';
 import 'package:diario_pesca/ui/screens/elenco_pescate_screen.dart';
 import 'package:diario_pesca/ui/state/pescate_state.dart';
+import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,16 @@ class _PescateFinte extends ElencoPescateNotifier {
   Future<List<Pescata>> build() async => pescate;
 }
 
+/// Spot finti: con nessuno spot l'elenco vuoto è quello del primo avvio.
+class _SpotFinti extends ElencoSpotNotifier {
+  _SpotFinti(this.spot);
+
+  final List<Spot> spot;
+
+  @override
+  Future<List<Spot>> build() async => spot;
+}
+
 Widget _app(
   List<Pescata> pescate, {
   Map<int, int> totali = const {},
@@ -23,10 +35,12 @@ Widget _app(
   Map<int, List<String>> icone = const {},
   Set<int> conFoto = const {},
   Set<int> conMemorabili = const {},
+  List<Spot> spot = const [Spot(nome: 'Valbrina', ambiente: 'Torrente', categoriaNome: 'Valle')],
 }) =>
     ProviderScope(
       overrides: [
         elencoPescateProvider.overrideWith(() => _PescateFinte(pescate)),
+        elencoSpotProvider.overrideWith(() => _SpotFinti(spot)),
         totaliCattureProvider.overrideWith((ref) async => totali),
         pescateSenzaMeteoProvider.overrideWith((ref) async => senzaMeteo),
         iconeCondizioniProvider.overrideWith((ref) async => icone),
@@ -161,6 +175,19 @@ void main() {
 
       expect(find.textContaining('Nessuna pescata registrata.'), findsOneWidget);
       expect(find.text('Nuova pescata'), findsOneWidget);
+      expect(find.text('Registra la prima pescata'), findsOneWidget);
+      // Ci sono già degli spot: non è il primo avvio
+      expect(find.text('Benvenuto nel tuo diario di pesca'), findsNothing);
+    });
+
+    testWidgets('al primo avvio, senza spot, spiega da dove partire e propone il backup', (tester) async {
+      await tester.pumpWidget(_app(const [], spot: const []));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Benvenuto nel tuo diario di pesca'), findsOneWidget);
+      expect(find.textContaining('«Disegna»'), findsOneWidget);
+      expect(find.text('Registra la prima pescata'), findsOneWidget);
+      expect(find.text('Hai un backup? Ripristinalo'), findsOneWidget);
     });
   });
 }

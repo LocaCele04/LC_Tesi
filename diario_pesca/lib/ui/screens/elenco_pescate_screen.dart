@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/pescate/pescata.dart';
 import '../../services/meteo_service.dart';
 import '../state/pescate_state.dart';
+import '../state/spot_state.dart';
 import '../widgets/colori.dart';
 import '../widgets/etichette.dart';
+import '../widgets/guida_vuota.dart';
 import '../widgets/icone.dart';
 import '../widgets/vista_asincrona.dart';
 import 'backup_screen.dart';
@@ -103,19 +105,48 @@ class ElencoPescateScreen extends ConsumerWidget {
           child: pescate.isEmpty
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
-                    Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Text(
-                        'Nessuna pescata registrata.\nUsa "Nuova pescata" per la prima.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
+                  children: const [_ElencoVuoto()],
                 )
               : _Elenco(pescate: pescate),
         ),
       ),
+    );
+  }
+}
+
+/// Elenco vuoto. Al primo avvio (nessuno spot) spiega da dove si parte e
+/// propone anche di ripristinare un backup, per chi cambia telefono o
+/// reinstalla l'app; con degli spot ma nessuna pescata, solo l'invito a
+/// registrare la prima.
+class _ElencoVuoto extends ConsumerWidget {
+  const _ElencoVuoto();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final navigatore = Navigator.of(context);
+    void nuovaPescata() => navigatore.push(MaterialPageRoute<void>(builder: (_) => const RegistraPescataScreen()));
+    final stile = StileSezione.di(Icons.menu_book_outlined, StileSezione.verdeAcqua);
+    final senzaSpot = ref.watch(elencoSpotProvider).value?.isEmpty ?? true;
+    if (!senzaSpot) {
+      return GuidaVuota(
+        stile: stile,
+        titolo: 'Nessuna pescata registrata.',
+        testo: 'Registra la prima uscita: lo spot, la fascia oraria, le catture. '
+            'Il meteo si scarica da solo quando c\'è internet.',
+        azione: nuovaPescata,
+        etichettaAzione: 'Registra la prima pescata',
+      );
+    }
+    return GuidaVuota(
+      stile: stile,
+      titolo: 'Benvenuto nel tuo diario di pesca',
+      testo: 'Ogni pescata si registra in uno spot, il tratto di torrente o di lago dove hai pescato. '
+          'Puoi creare lo spot mentre registri la prima pescata, oppure prima dalla Mappa con «Disegna».\n\n'
+          'Con le uscite registrate, le Statistiche ti mostrano dove, quando e con che meteo peschi meglio.',
+      azione: nuovaPescata,
+      etichettaAzione: 'Registra la prima pescata',
+      altraAzione: () => navigatore.push(MaterialPageRoute<void>(builder: (_) => const BackupScreen())),
+      etichettaAltraAzione: 'Hai un backup? Ripristinalo',
     );
   }
 }
