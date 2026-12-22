@@ -10,6 +10,7 @@ import '../../repositories/meteo_repository.dart';
 import '../../repositories/obiettivi_repository.dart';
 import '../../repositories/pescate_repository.dart';
 import '../../repositories/territorio_repository.dart';
+import '../../services/altitudine_service.dart';
 import '../../services/backup_service.dart';
 import '../../services/foto_service.dart';
 import '../../services/import_service.dart';
@@ -97,6 +98,16 @@ final meteoServiceProvider = Provider<MeteoService>((ref) {
 });
 
 /// Posizione del telefono (GPS). Nei test si sostituisce con una finta.
+/// Altitudine degli spot: EU-DEM 25 m, di riserva Copernicus 90 m.
+final altitudineServiceProvider = Provider<AltitudineService>((ref) {
+  final servizio = AltitudineService(
+    territorio: ref.watch(territorioRepositoryProvider),
+    fonti: [FonteOpenTopoData(), FonteOpenMeteo()],
+  );
+  ref.onDispose(servizio.chiudi);
+  return servizio;
+});
+
 final posizioneServiceProvider = Provider<PosizioneService>(
   (ref) => const PosizioneService(),
 );

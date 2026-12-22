@@ -3,7 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Piccole scelte dell'interfaccia da ricordare tra un avvio e l'altro:
 /// la sezione aperta, la mappa di sfondo, la colorazione e l'inquadratura
-/// della mappa.
+/// della mappa, la correzione della stima per il voto nelle statistiche,
+/// i modelli dell'assistente (la chiave no: sta nella memoria protetta).
 ///
 /// Android può chiudere l'app quando resta a lungo in secondo piano; alla
 /// riapertura l'app riparte da zero. Senza questa memoria tornerebbe sempre
@@ -26,6 +27,10 @@ abstract final class ChiaviMemoria {
   static const latitudine = 'mappa.latitudine';
   static const longitudine = 'mappa.longitudine';
   static const zoom = 'mappa.zoom';
+  static const correzioneVoto = 'statistiche.correzioneVoto';
+  static const condizioneStatistiche = 'statistiche.condizione';
+  static const modelloAssistente = 'assistente.modello';
+  static const modelloRiservaAssistente = 'assistente.modelloRiserva';
 }
 
 /// Memoria solo in RAM: si perde alla chiusura dell'app. È quella usata

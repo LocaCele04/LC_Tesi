@@ -10,10 +10,13 @@ import 'package:diario_pesca/models/pescate/pescata.dart';
 import 'package:diario_pesca/models/pescate/pianificazione.dart';
 import 'package:diario_pesca/models/pescate/riepilogo_caratteristica.dart';
 import 'package:diario_pesca/models/pescate/riepilogo_specie.dart';
+import 'package:diario_pesca/models/pescate/voce_galleria.dart';
 import 'package:diario_pesca/repositories/catalogo_repository.dart';
 import 'package:diario_pesca/repositories/pescate_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'supporto/condizioni_di_prova.dart';
 
 void main() {
   setUpAll(() {
@@ -29,6 +32,7 @@ void main() {
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
     db = await dbHelper.database;
+    await aggiungiCondizioniDiProva(dbHelper);
     catalogoRepo = CatalogoRepository(dbHelper: dbHelper);
     pescateRepo = PescateRepository(dbHelper: dbHelper, catalogo: catalogoRepo);
   });
@@ -37,7 +41,8 @@ void main() {
     await dbHelper.close();
   });
 
-  /// Valore di base di una condizione (es. Livello / Morbida), già salvato.
+  /// Valore di una condizione (es. Livello / Morbida, dalle condizioni di
+  /// prova), già salvato.
   Future<ValoreCondizione> valore(String condizione, String nome) async {
     final condizioni = await catalogoRepo.getCondizioni();
     return condizioni
@@ -237,6 +242,48 @@ void main() {
         throwsA(isA<DatabaseException>()),
       );
       expect(await pescateRepo.getPescate(), isEmpty);
+    });
+
+    test('getGalleria: catture da ricordare con data e spot della pescata, dalla più recente', () async {
+      await inserisciSpotDiProva('Ponte Ruga');
+      await inserisciSpotDiProva('Lago Nero', ambiente: 'Lago');
+      await db.insert('Specie', {'nome': 'Trota'});
+      await db.insert('Specie', {'nome': 'Cavedano'});
+      expect(await pescateRepo.getGalleria(), isEmpty);
+
+      Future<Pescata> pescata(DateTime data, String spot) =>
+          pescateRepo.salvaPescata(Pescata(data: data, fasciaOraria: FasciaOraria.mattina, spotNome: spot));
+      final vecchia = await pescata(DateTime(2025, 6, 1), 'Ponte Ruga');
+      final lago = await pescata(DateTime(2026, 4, 20), 'Lago Nero');
+      final torrente = await pescata(DateTime(2026, 4, 20), 'Ponte Ruga');
+
+      Future<CatturaMemorabile> cattura(Pescata p, String specie, {List<Foto> foto = const []}) =>
+          pescateRepo.salvaCatturaMemorabile(CatturaMemorabile(pescataId: p.id, specieNome: specie, foto: foto));
+      final c1 = await cattura(
+        vecchia,
+        'Trota',
+        foto: const [Foto(percorso: '/img/t.jpg', percorsoThumbnail: '/img/tt.jpg')],
+      );
+      final c2 = await cattura(lago, 'Cavedano');
+      final c3 = await cattura(torrente, 'Trota');
+      final c4 = await cattura(lago, 'Trota');
+
+      final galleria = await pescateRepo.getGalleria();
+      // Dalla più recente; nello stesso giorno dall'ultima inserita
+      expect([for (final v in galleria) v.cattura.id], [c4.id, c3.id, c2.id, c1.id]);
+      expect(
+        [for (final v in galleria) (v.cattura.specieNome, v.data, v.spotNome, v.pescataId)],
+        [
+          ('Trota', DateTime(2026, 4, 20), 'Lago Nero', lago.id),
+          ('Trota', DateTime(2026, 4, 20), 'Ponte Ruga', torrente.id),
+          ('Cavedano', DateTime(2026, 4, 20), 'Lago Nero', lago.id),
+          ('Trota', DateTime(2025, 6, 1), 'Ponte Ruga', vecchia.id),
+        ],
+      );
+      // Con le foto (la copertina è la prima); senza foto la cattura c'è comunque
+      expect(galleria.last.cattura.foto.single.percorsoThumbnail, '/img/tt.jpg');
+      expect(galleria.first.cattura.foto, isEmpty);
+      expect(galleria.first, isA<VoceGalleria>());
     });
 
     test('eliminaPescata rimuove i figli collegati, aggiorna battuto e preserva Spot ed Esche', () async {
@@ -505,6 +552,8 @@ void main() {
       // Icona nell'elenco: solo la pescata ha foto sue (l'esca e la
       // cattura non contano).
       expect(await pescateRepo.getPescateConFoto(), {pescata.id});
+      // Stella nell'elenco: la pescata ha una cattura memorabile
+      expect(await pescateRepo.getPescateConMemorabili(), {pescata.id});
       // Pulizia all'avvio: tutti i file usati, foto e anteprime di
       // pescata, esca e cattura.
       expect(await pescateRepo.getPercorsiFoto(), {
@@ -705,6 +754,94 @@ void main() {
       await pescateRepo.salvaPescata(valida.copyWith(riepiloghiSpecie: const []));
       final completa = await pescateRepo.getPescataCompleta(valida.id!);
       expect(completa!.riepiloghiSpecie, isEmpty);
+    });
+  });
+
+  group('PescateRepository - Specie cercate', () {
+    test('si salvano con la pescata, anche nuove o ripetute, e si sostituiscono modificandola', () async {
+      await inserisciSpotDiProva('Ponte Ruga');
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+
+      final salvata = await pescateRepo.salvaPescata(Pescata(
+        data: DateTime(2026, 3, 1),
+        fasciaOraria: FasciaOraria.alba,
+        spotNome: 'Ponte Ruga',
+        // "trota" è la Trota del catalogo; il Salmerino nasce con la pescata
+        specieCercate: const ['trota', ' Salmerino ', 'Trota'],
+      ));
+      expect(salvata.specieCercate, ['Salmerino', 'Trota']);
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.specieCercate, ['Salmerino', 'Trota']);
+      expect((await catalogoRepo.getSpecie()).map((s) => s.nome), containsAll(['Salmerino', 'Trota']));
+
+      await pescateRepo.salvaPescata(salvata.copyWith(specieCercate: const ['Salmerino']));
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.specieCercate, ['Salmerino']);
+
+      // Eliminando la pescata spariscono anche le sue specie cercate
+      await pescateRepo.eliminaPescata(salvata.id!);
+      expect(await db.query('Pescata_SpecieCercata'), isEmpty);
+    });
+
+    test('voto e sforzo si salvano, si cambiano e si tolgono', () async {
+      await inserisciSpotDiProva('Ponte Ruga');
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+      final salvata = await pescateRepo.salvaPescata(Pescata(
+        data: DateTime(2026, 3, 1),
+        fasciaOraria: FasciaOraria.alba,
+        spotNome: 'Ponte Ruga',
+        specieCercate: const ['Trota'],
+        voto: VotoPescata.bene,
+        sforzo: SforzoPescata.poco,
+      ));
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.voto, VotoPescata.bene);
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.sforzo, SforzoPescata.poco);
+      expect((await pescateRepo.getPescate()).single.voto, VotoPescata.bene);
+
+      await pescateRepo.salvaPescata(salvata.copyWith(voto: VotoPescata.male, sforzo: SforzoPescata.tutto));
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.voto, VotoPescata.male);
+      expect((await pescateRepo.getPescataCompleta(salvata.id!))!.sforzo, SforzoPescata.tutto);
+
+      // Senza voto resta vuoto, non "normale"
+      final senza = await pescateRepo.salvaPescata(Pescata(
+        id: salvata.id,
+        data: DateTime(2026, 3, 1),
+        fasciaOraria: FasciaOraria.alba,
+        spotNome: 'Ponte Ruga',
+        specieCercate: const ['Trota'],
+      ));
+      expect((await pescateRepo.getPescataCompleta(senza.id!))!.voto, isNull);
+      expect((await db.query('Pescata')).single['voto'], isNull);
+      expect((await db.query('Pescata')).single['sforzo'], isNull);
+    });
+
+    test('ricavaSpecieCercateMancanti: le specie prese nello spot, solo per chi non ne ha', () async {
+      await inserisciSpotDiProva('Ponte Ruga');
+      await inserisciSpotDiProva('Foce Nord', ambiente: 'Mare');
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Trota'));
+      await catalogoRepo.inserisciSpecie(const Specie(nome: 'Spigola'));
+
+      Future<int> pescata(String spot, int giorno, {List<RiepilogoSpecie> catture = const [], List<String> cercate = const []}) async =>
+          (await pescateRepo.salvaPescata(Pescata(
+            data: DateTime(2026, 3, giorno),
+            fasciaOraria: FasciaOraria.alba,
+            spotNome: spot,
+            riepiloghiSpecie: catture,
+            specieCercate: cercate,
+          )))
+              .id!;
+
+      final conTrote = await pescata('Ponte Ruga', 1, catture: const [RiepilogoSpecie(specieNome: 'Trota', quantita: 2)]);
+      final cappotto = await pescata('Ponte Ruga', 2);
+      final giaIndicata = await pescata('Ponte Ruga', 3, cercate: const ['Spigola']);
+      final alMare = await pescata('Foce Nord', 4);
+
+      expect(await pescateRepo.ricavaSpecieCercateMancanti(), 2);
+      Future<List<String>> cercate(int id) async => (await pescateRepo.getPescataCompleta(id))!.specieCercate;
+      expect(await cercate(conTrote), ['Trota']);
+      expect(await cercate(cappotto), ['Trota']);
+      expect(await cercate(giaIndicata), ['Spigola']);
+      expect(await cercate(alMare), isEmpty);
+      // Una seconda volta non cambia niente
+      expect(await pescateRepo.ricavaSpecieCercateMancanti(), 0);
     });
   });
 }

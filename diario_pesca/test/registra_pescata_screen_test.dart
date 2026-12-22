@@ -62,6 +62,9 @@ void main() {
       await tester.pumpWidget(_app());
       await tester.pumpAndSettle();
 
+      // Con le specie cercate sotto lo spot il testo può essere fuori dalla
+      // parte di lista già costruita: prima ci si scorre.
+      await _scorriFino(tester, find.text('Scegli lo spot per vedere le condizioni del suo ambiente.'));
       expect(find.text('Scegli lo spot per vedere le condizioni del suo ambiente.'), findsOneWidget);
 
       await _scorriFino(tester, find.text('Salva pescata'));
@@ -80,6 +83,32 @@ void main() {
       expect(find.text('Controlla i dati'), findsOneWidget);
       expect(find.text('• Scegli lo spot.'), findsOneWidget);
       expect(find.text('• Scegli la fascia oraria.'), findsOneWidget);
+      expect(find.text('• Indica almeno una specie cercata.'), findsOneWidget);
+    });
+
+    testWidgets('le specie cercate si scelgono con i chip, anche una specie nuova', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Specie cercate'), findsOneWidget);
+      final trota = find.widgetWithText(FilterChip, 'Trota');
+      expect(tester.widget<FilterChip>(trota).selected, isFalse);
+      await tester.tap(trota);
+      await tester.pump();
+      expect(tester.widget<FilterChip>(trota).selected, isTrue);
+
+      await tester.tap(find.text('Altra specie'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Salmerino');
+      await tester.tap(find.text('Aggiungi'));
+      await tester.pumpAndSettle();
+      final salmerino = find.widgetWithText(FilterChip, 'Salmerino (nuova)');
+      expect(tester.widget<FilterChip>(salmerino).selected, isTrue);
+
+      // Tolta, una specie nuova sparisce dai chip
+      await tester.tap(salmerino);
+      await tester.pump();
+      expect(find.text('Salmerino (nuova)'), findsNothing);
     });
 
     testWidgets('fascia oraria, esche e catture si compilano e il totale si aggiorna', (tester) async {
@@ -104,6 +133,34 @@ void main() {
 
       await _scorriFino(tester, find.text('Totale pescata: 3 catture'));
       expect(find.text('Totale pescata: 3 catture'), findsOneWidget);
+    });
+
+    testWidgets('un valore sbagliato si segnala subito sotto il campo, senza aspettare il salvataggio', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      final campo = find.widgetWithText(TextFormField, 'Gradi (°C), facoltativa');
+      await _scorriFino(tester, campo);
+      await tester.enterText(campo, '50');
+      await tester.pump();
+      expect(find.text('La temperatura dell\'acqua deve essere tra 0 e 35 °C.'), findsOneWidget);
+
+      await tester.enterText(campo, '12');
+      await tester.pump();
+      expect(find.text('La temperatura dell\'acqua deve essere tra 0 e 35 °C.'), findsNothing);
+    });
+
+    testWidgets('la cattura da ricordare si aggiunge solo dopo aver indicato le catture', (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
+
+      await _scorriFino(tester, find.text('Aggiungi cattura da ricordare'));
+      final pulsante = find.ancestor(
+        of: find.text('Aggiungi cattura da ricordare'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      );
+      expect(tester.widget<ButtonStyleButton>(pulsante).onPressed, isNull);
+      expect(find.text('Prima indica le catture: la cattura da ricordare è una di quelle.'), findsOneWidget);
     });
 
     testWidgets('togliere un\'esca nuova chiede conferma prima di scartarla', (tester) async {

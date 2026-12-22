@@ -15,6 +15,30 @@ enum FasciaOraria {
   notte,
 }
 
+/// Vincolo CHECK su Pescata.voto: come si è pescato, cioè quanto le catture
+/// fatte si avvicinano a quelle che la giornata permetteva senza errori
+/// (non quante catture si sono fatte). Facoltativo; nell'ordine dal peggiore.
+enum VotoPescata {
+  male,
+  normale,
+  bene,
+}
+
+/// Vincolo CHECK su Pescata.sforzo: quanto si è pescato il tratto (quanta
+/// parte se ne è battuta, o quanto tempo ci si è passato). Facoltativo.
+/// [peso] è quanto vale la pescata come uscita nella stima delle
+/// statistiche: una pescata in cui si sono fatte poche pozze non deve
+/// abbassare la media dello spot come un tratto battuto tutto.
+enum SforzoPescata {
+  poco(1 / 4),
+  parte(1 / 2),
+  tutto(1);
+
+  const SforzoPescata(this.peso);
+
+  final double peso;
+}
+
 /// Vincolo CHECK su Spot.accessibilita
 enum Accessibilita {
   accessibile,

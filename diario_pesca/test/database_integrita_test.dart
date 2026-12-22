@@ -2,6 +2,8 @@ import 'package:diario_pesca/data/database_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -14,13 +16,15 @@ void main() {
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
     db = await dbHelper.database;
+    await aggiungiCondizioniDiProva(dbHelper);
   });
 
   tearDown(() async {
     await dbHelper.close();
   });
 
-  /// Id di un valore di base e della sua condizione (es. Livello / Morbida).
+  /// Id di un valore e della sua condizione (es. Livello / Morbida, dalle
+  /// condizioni di prova).
   Future<({int valoreId, int condizioneId})> valore(
     String condizione,
     String nome,
@@ -36,7 +40,7 @@ void main() {
     );
   }
 
-  /// Helper che popola un set completo e valido di dati su tutte le 26 tabelle.
+  /// Helper che popola un set completo e valido di dati sulle tabelle del diario.
   Future<
       ({
         int pescataId,
@@ -173,6 +177,11 @@ void main() {
       'informazioni': 'Predatore costiero',
     });
 
+    await db.insert('Pescata_SpecieCercata', {
+      'pescata_id': pescataId,
+      'specie_nome': 'Trota',
+    });
+
     final catturaId = await db.insert('CatturaMemorabile', {
       'descrizione': 'Esemplare over 45cm rilasciato',
       'pescata_id': pescataId,
@@ -273,7 +282,7 @@ void main() {
       expect(res.first['foreign_keys'], 1);
     });
 
-    test('Esistono tutte le 26 tabelle', () async {
+    test('Esistono tutte le 28 tabelle', () async {
       const tabelleAttese = {
         'Categoria',
         'CellaMeteo',
@@ -293,6 +302,7 @@ void main() {
         'Pescata',
         'Esca',
         'Pescata_Esca',
+        'Pescata_SpecieCercata',
         'Specie',
         'CatturaMemorabile',
         'Foto',
@@ -301,6 +311,7 @@ void main() {
         'Cattura_Caratteristica',
         'Obiettivo',
         'DettaglioRiepilogo',
+        'RichiestaSalvata',
       };
       final rows = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata';",
@@ -310,11 +321,11 @@ void main() {
       expect(presenti.length, tabelleAttese.length);
     });
 
-    test('Esistono tutti i 19 indici idx_*', () async {
+    test('Esistono tutti i 20 indici idx_*', () async {
       final rows = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_%';",
       );
-      expect(rows.length, 19);
+      expect(rows.length, 20);
     });
   });
 
@@ -322,7 +333,7 @@ void main() {
   // SEZIONE 2: INSERIMENTI VALIDI
   // ===========================================================================
   group('2. Inserimenti Validi', () {
-    test('Inserimento completo su tutte le 26 tabelle senza errori', () async {
+    test('Inserimento completo sulle tabelle del diario senza errori', () async {
       final ids = await popolaDatiBase();
       expect(ids.pescataId, greaterThan(0));
       expect(ids.catturaId, greaterThan(0));
@@ -334,6 +345,18 @@ void main() {
   // SEZIONE 3: VINCOLI CHECK, NOT NULL E UNIQUE
   // ===========================================================================
   group('3. Vincoli CHECK, NOT NULL e UNIQUE', () {
+    test('RichiestaSalvata: domanda e piano non vuoti', () async {
+      await db.insert('RichiestaSalvata', {'domanda': 'Quante trote?', 'piano': '{"sql": "SELECT 1"}', 'creata': '2026-12-21'});
+      expect(
+        () => db.insert('RichiestaSalvata', {'domanda': '  ', 'piano': '{}', 'creata': '2026-12-21'}),
+        throwsA(isA<DatabaseException>()),
+      );
+      expect(
+        () => db.insert('RichiestaSalvata', {'domanda': 'Quante trote?', 'piano': ' ', 'creata': '2026-12-21'}),
+        throwsA(isA<DatabaseException>()),
+      );
+    });
+
     test('Categoria: nome con soli spazi rifiutato', () async {
       expect(
         () => db.insert('Categoria', {'nome': '   '}),
@@ -485,7 +508,7 @@ void main() {
       );
     });
 
-    test('Pescata: temp_acqua fuori range o fasciaOraria non valida rifiutate', () async {
+    test('Pescata: temp_acqua fuori range, fasciaOraria, voto o sforzo non validi rifiutati', () async {
       expect(
         () => db.insert('Pescata', {
           'data': '2026-11-12',
@@ -501,9 +524,22 @@ void main() {
         }),
         throwsA(isA<DatabaseException>()),
       );
+      // Il voto è facoltativo, ma solo male, normale o bene
+      expect(
+        () => db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera', 'voto': 'ottimo'}),
+        throwsA(isA<DatabaseException>()),
+      );
+      await db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera', 'voto': 'bene'});
+      // Lo sforzo è facoltativo, ma solo poco, parte o tutto
+      expect(
+        () => db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera', 'sforzo': 'metà'}),
+        throwsA(isA<DatabaseException>()),
+      );
+      await db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera', 'sforzo': 'poco'});
+      await db.insert('Pescata', {'data': '2026-11-12', 'fasciaOraria': 'sera'});
     });
 
-    test('Condizioni: valori di base, unicità senza maiuscole, FK composta e un valore per condizione', () async {
+    test('Condizioni: valori (di prova) in ordine, unicità senza maiuscole, FK composta e un valore per condizione', () async {
       final condizioni = await db.query('Condizione', orderBy: 'ordine ASC');
       expect(
         condizioni.map((r) => r['nome']),
@@ -744,6 +780,8 @@ void main() {
       expect(cc.first['specie_nome'], 'Trota Fario');
       expect(dr.first['specie_nome'], 'Trota Fario');
       expect(ob.first['specie_nome'], 'Trota Fario');
+      final cercata = await db.query('Pescata_SpecieCercata');
+      expect(cercata.single['specie_nome'], 'Trota Fario');
     });
 
     test('Ambiente: ON DELETE RESTRICT se usato da uno spot, ON UPDATE CASCADE sulla rinomina', () async {
@@ -928,6 +966,7 @@ void main() {
       await db.delete('Pescata', where: 'id = ?', whereArgs: [ids.pescataId]);
       for (final tabella in [
         'Pescata_Esca',
+        'Pescata_SpecieCercata',
         'CatturaMemorabile',
         'Cattura_Caratteristica',
         'Foto',

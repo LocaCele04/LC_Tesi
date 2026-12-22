@@ -1,15 +1,36 @@
 import 'package:diario_pesca/data/database_helper.dart';
 import 'package:diario_pesca/models/enums.dart';
 import 'package:diario_pesca/models/pescate/pescata.dart';
+import 'package:diario_pesca/models/territorio/altitudine_spot.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
 import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
+import 'package:diario_pesca/services/altitudine_service.dart';
 import 'package:diario_pesca/ui/state/dipendenze.dart';
 import 'package:diario_pesca/ui/state/modulo_spot_state.dart';
 import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'supporto/condizioni_di_prova.dart';
+
+/// Modello del terreno finto: 950 m ovunque; conta le richieste.
+class _FonteFinta implements FonteAltitudine {
+  var richieste = 0;
+
+  @override
+  String get nome => 'finta';
+
+  @override
+  Future<List<double?>> quote(List<Punto> punti) async {
+    richieste++;
+    return [for (final _ in punti) 950.0];
+  }
+
+  @override
+  void chiudi() {}
+}
 
 void main() {
   setUpAll(() {
@@ -19,11 +40,19 @@ void main() {
 
   late DatabaseHelper dbHelper;
   late ProviderContainer container;
+  late _FonteFinta fonte;
 
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
+    fonte = _FonteFinta();
     container = ProviderContainer.test(
-      overrides: [databaseHelperProvider.overrideWith((ref) => dbHelper)],
+      overrides: [
+        databaseHelperProvider.overrideWith((ref) => dbHelper),
+        altitudineServiceProvider.overrideWith(
+          (ref) => AltitudineService(territorio: ref.watch(territorioRepositoryProvider), fonti: [fonte]),
+        ),
+      ],
       retry: (tentativo, errore) => null,
     );
     final territorio = container.read(territorioRepositoryProvider);
@@ -88,6 +117,7 @@ void main() {
         'Scrivi il nome dello spot.',
         'Scegli la categoria.',
         'Scegli l\'ambiente.',
+        'Disegna il tratto o inserisci almeno un punto.',
       ]);
 
       m.impostaNome(' valbrina ');
@@ -97,14 +127,21 @@ void main() {
       m.impostaLunghezza('-3');
       expect(bozza().errori(nomi), [
         'Esiste già uno spot chiamato "valbrina".',
+        'Disegna il tratto o inserisci almeno un punto.',
         'Il voto deve essere un numero tra 0 e 10.',
         'La lunghezza deve essere un numero di metri maggiore di 0.',
       ]);
+      // Gli stessi errori si vedono subito sotto i campi
+      expect(bozza().erroreNome(nomi), 'Esiste già uno spot chiamato "valbrina"');
+      expect(bozza().erroreVoto, 'Il voto deve essere un numero tra 0 e 10');
+      expect(bozza().erroreLunghezza, 'La lunghezza deve essere un numero di metri maggiore di 0');
       await expectLater(m.salva(), throwsA(isA<BozzaNonValida>()));
 
       m.impostaNome('Valbrina alta');
       m.impostaVoto('7,5');
       m.impostaLunghezza('800');
+      // Basta un punto (es. una pozza)
+      m.aggiungiPunto('44.2612, 8.1401');
       expect(bozza().errori(nomi), isEmpty);
       expect(bozza().inSpot().voto, 7.5);
       expect(bozza().inSpot().lunghezzaMetri, 800);
@@ -284,6 +321,57 @@ void main() {
       expect(await container.read(elencoSpotProvider.future), isEmpty);
       final pescate = await container.read(pescateRepositoryProvider).getPescate();
       expect(pescate.single.spotNome, isNull);
+    });
+  });
+
+  group('Modulo spot - Altitudine', () {
+    test('si calcola appena ci sono i punti e si salva con lo spot nuovo', () async {
+      final modulo = apri();
+      modulo
+        ..impostaNome('Rio Alto')
+        ..impostaCategoria('Borgo di Cima')
+        ..impostaAmbiente('Torrente')
+        ..impostaPunti(const [
+          Coordinata(ordine: 0, latitudine: 44.30, longitudine: 8.20),
+          Coordinata(ordine: 1, latitudine: 44.301, longitudine: 8.20),
+        ]);
+      final provider = altitudineTrattoProvider(bozza().chiavePunti);
+      container.listen(provider, (_, _) {});
+      expect(await container.read(provider.future), const AltitudineSpot(altitudine: 950, minima: 950, massima: 950));
+      expect(modulo.puntiInvariati, isFalse);
+
+      await modulo.salva();
+      final territorio = container.read(territorioRepositoryProvider);
+      expect((await territorio.getAltitudine('Rio Alto'))!.altitudine, 950);
+      // Già salvata: aprendo la scheda non si chiede più niente
+      await container.read(altitudineServiceProvider).altitudineDi('Rio Alto');
+      expect(fonte.richieste, 1);
+    });
+
+    test('modificando uno spot senza cambiarne i punti si tiene quella salvata', () async {
+      final territorio = container.read(territorioRepositoryProvider);
+      const salvata = AltitudineSpot(altitudine: 400, minima: 380, massima: 420);
+      await territorio.salvaAltitudine('Valbrina', salvata);
+      final spot = (await territorio.getSpotConCoordinate('Valbrina'))!;
+      final modulo = apri(spot);
+      modulo.impostaNote('Acqua bassa');
+      expect(modulo.puntiInvariati, isTrue);
+      await modulo.salva();
+      expect(await territorio.getAltitudine('Valbrina'), salvata);
+      expect(fonte.richieste, 0);
+    });
+
+    test('cambiando i punti di uno spot vale l\'altitudine dei punti nuovi', () async {
+      final territorio = container.read(territorioRepositoryProvider);
+      await territorio.salvaAltitudine('Valbrina', const AltitudineSpot(altitudine: 400, minima: 400, massima: 400));
+      final modulo = apri((await territorio.getSpotConCoordinate('Valbrina'))!);
+      modulo.aggiungiPunto('44.2620, 8.1401');
+      expect(modulo.puntiInvariati, isFalse);
+      final provider = altitudineTrattoProvider(bozza(modulo.spotIniziale).chiavePunti);
+      container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      await modulo.salva();
+      expect((await territorio.getAltitudine('Valbrina'))!.altitudine, 950);
     });
   });
 }

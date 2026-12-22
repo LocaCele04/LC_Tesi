@@ -9,6 +9,8 @@ import 'package:diario_pesca/repositories/territorio_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
+
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -20,6 +22,7 @@ void main() {
 
   setUp(() async {
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
     repo = TerritorioRepository(dbHelper: dbHelper);
   });
 

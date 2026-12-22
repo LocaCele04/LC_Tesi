@@ -6,6 +6,7 @@ void main() {
     test('riparte dalla sezione salvata per nome', () {
       expect(sezioneDaMemoria('mappa'), Sezione.mappa);
       expect(sezioneDaMemoria('pescate'), Sezione.pescate);
+      expect(sezioneDaMemoria('statistiche'), Sezione.statistiche);
     });
 
     test('capisce la posizione salvata dalla versione con la sezione Spot', () {

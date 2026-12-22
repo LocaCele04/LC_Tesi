@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/catalogo/condizione.dart';
 import '../../models/enums.dart';
+import '../../models/territorio/altitudine_spot.dart';
 import '../../models/territorio/categoria.dart';
 import '../../models/territorio/coordinata.dart';
 import '../../models/territorio/spot.dart';
@@ -9,6 +10,7 @@ import '../../repositories/territorio_repository.dart';
 import 'bozza_non_valida.dart';
 import 'catalogo_state.dart';
 import 'dipendenze.dart';
+import 'scheda_spot_state.dart';
 import 'spot_state.dart';
 
 export 'bozza_non_valida.dart';
@@ -104,6 +106,10 @@ class BozzaSpot {
       ambiente != null &&
       ambiente!.toLowerCase() != ambienteOriginale?.toLowerCase();
 
+  /// I punti in un testo, come chiave per [altitudineTrattoProvider]: due
+  /// bozze con gli stessi punti nello stesso ordine hanno la stessa chiave.
+  String get chiavePunti => [for (final c in coordinate) '${c.latitudine},${c.longitudine}'].join(';');
+
   /// Lunghezza calcolata dai punti (metri), `null` con meno di due punti.
   double? get lunghezzaCalcolata => TerritorioRepository.calcolaLunghezzaMetri(coordinate);
 
@@ -145,26 +151,47 @@ class BozzaSpot {
   /// [nomiEsistenti] sono i nomi degli spot già salvati.
   List<String> errori(Iterable<String> nomiEsistenti) {
     final problemi = <String>[];
-    final nomePulito = nome.trim();
-    if (nomePulito.isEmpty) {
-      problemi.add('Scrivi il nome dello spot.');
-    } else {
-      final cambiato = nomePulito.toLowerCase() != nomeOriginale?.toLowerCase();
-      final usato = nomiEsistenti.any((n) => n.toLowerCase() == nomePulito.toLowerCase());
-      if (cambiato && usato) problemi.add('Esiste già uno spot chiamato "$nomePulito".');
-    }
+    if (nome.trim().isEmpty) problemi.add('Scrivi il nome dello spot.');
+    final nomeUsato = erroreNome(nomiEsistenti);
+    if (nomeUsato != null) problemi.add('$nomeUsato.');
     if (categoriaNome == null) problemi.add('Scegli la categoria.');
     if (ambiente == null) problemi.add('Scegli l\'ambiente.');
-
-    if (voto.trim().isNotEmpty) {
-      final v = _numero(voto);
-      if (v == null || v < 0 || v > 10) problemi.add('Il voto deve essere un numero tra 0 e 10.');
-    }
-    if (coordinate.length < 2 && lunghezza.trim().isNotEmpty) {
-      final l = _numero(lunghezza);
-      if (l == null || l <= 0) problemi.add('La lunghezza deve essere un numero di metri maggiore di 0.');
-    }
+    // Uno spot è un tratto sulla mappa: senza punti non si vede e non ha
+    // meteo. Basta un punto (es. una pozza). Vale anche modificando uno
+    // spot che ne è rimasto senza.
+    if (coordinate.isEmpty) problemi.add('Disegna il tratto o inserisci almeno un punto.');
+    final voto = erroreVoto;
+    if (voto != null) problemi.add('$voto.');
+    final lunghezza = erroreLunghezza;
+    if (lunghezza != null) problemi.add('$lunghezza.');
     return problemi;
+  }
+
+  // Errori da mostrare subito sotto il campo, mentre si compila (vedi
+  // docs/scelta_architetturale_controlli_dei_moduli.md). I campi
+  // obbligatori mancanti li segnala invece il salvataggio.
+
+  /// Il nome è già di un altro spot ([nomiEsistenti]).
+  String? erroreNome(Iterable<String> nomiEsistenti) {
+    final nomePulito = nome.trim();
+    if (nomePulito.isEmpty) return null;
+    final cambiato = nomePulito.toLowerCase() != nomeOriginale?.toLowerCase();
+    final usato = nomiEsistenti.any((n) => n.toLowerCase() == nomePulito.toLowerCase());
+    return cambiato && usato ? 'Esiste già uno spot chiamato "$nomePulito"' : null;
+  }
+
+  /// Voto scritto ma non valido.
+  String? get erroreVoto {
+    if (voto.trim().isEmpty) return null;
+    final v = _numero(voto);
+    return v == null || v < 0 || v > 10 ? 'Il voto deve essere un numero tra 0 e 10' : null;
+  }
+
+  /// Lunghezza scritta ma non valida (conta solo senza tratto disegnato).
+  String? get erroreLunghezza {
+    if (coordinate.length >= 2 || lunghezza.trim().isEmpty) return null;
+    final l = _numero(lunghezza);
+    return l == null || l <= 0 ? 'La lunghezza deve essere un numero di metri maggiore di 0' : null;
   }
 
   /// Spot da salvare. Da chiamare solo se [errori] è vuoto.
@@ -261,6 +288,25 @@ Coordinata? leggiCoordinata(String testo) {
   return Coordinata(ordine: 0, latitudine: lat, longitudine: lon);
 }
 
+/// Altitudine dei punti del modulo ([REQ-FUN-23]), calcolata appena il
+/// tratto è disegnato o cambia, prima di salvare (serve internet). La chiave
+/// è [BozzaSpot.chiavePunti]. Salvando lo spot si salva anche lei; se si
+/// esce senza salvare va persa. `null` senza punti.
+final altitudineTrattoProvider = FutureProvider.autoDispose.family<AltitudineSpot?, String>(
+  (ref, chiave) async {
+    if (chiave.isEmpty) return null;
+    final punti = [
+      for (final (i, p) in chiave.split(';').indexed)
+        Coordinata(
+          ordine: i,
+          latitudine: double.parse(p.split(',')[0]),
+          longitudine: double.parse(p.split(',')[1]),
+        ),
+    ];
+    return ref.watch(altitudineServiceProvider).calcola(punti);
+  },
+);
+
 /// Stato del modulo dello spot: `spotIniziale` nullo per uno spot nuovo,
 /// altrimenti lo spot da modificare (con le coordinate). `autoDispose`:
 /// chiudendo la schermata la bozza viene scartata.
@@ -277,16 +323,24 @@ class ModuloSpotNotifier extends Notifier<BozzaSpot> {
   /// Firma della bozza all'apertura, per sapere se ci sono modifiche.
   String _firmaIniziale = '';
 
+  /// Punti all'apertura: se non cambiano, l'altitudine salvata vale ancora.
+  String _puntiIniziali = '';
+
   @override
   BozzaSpot build() {
     final bozza = spotIniziale == null ? const BozzaSpot() : BozzaSpot.da(spotIniziale!);
     _firmaIniziale = bozza.firma;
+    _puntiIniziali = bozza.chiavePunti;
     return bozza;
   }
 
   /// `true` se la bozza è diversa da com'era all'apertura: uscendo senza
   /// salvare le modifiche andrebbero perse.
   bool get modificato => state.firma != _firmaIniziale;
+
+  /// `true` se si modifica uno spot senza averne cambiato i punti: la sua
+  /// altitudine è quella già salvata (o da calcolare come nella scheda).
+  bool get puntiInvariati => !state.isNuovo && state.chiavePunti == _puntiIniziali;
 
   void impostaNome(String testo) => state = state.copyWith(nome: testo);
   void impostaAmbiente(String ambiente) => state = state.copyWith(ambiente: ambiente);
@@ -397,6 +451,16 @@ class ModuloSpotNotifier extends Notifier<BozzaSpot> {
       ref.invalidate(condizioniPerFormProvider);
     }
     await ref.read(elencoSpotProvider.notifier).salva(spot, nomeOriginale: state.nomeOriginale);
+    // L'altitudine calcolata nel modulo si salva con lo spot. Se non è
+    // ancora arrivata (es. senza internet) la calcolerà la scheda.
+    if (!puntiInvariati) {
+      final altitudine = ref.read(altitudineTrattoProvider(state.chiavePunti)).value;
+      if (altitudine != null) {
+        await ref.read(territorioRepositoryProvider).salvaAltitudine(spot.nome, altitudine);
+        ref.invalidate(altitudineSpotProvider(spot.nome));
+        ref.invalidate(altitudineSalvataProvider(spot.nome));
+      }
+    }
     return spot;
   }
 

@@ -7,9 +7,11 @@ import '../../models/territorio/coordinata.dart';
 import '../../models/territorio/spot.dart';
 import '../mappa/disegna_tratto_screen.dart';
 import '../state/modulo_spot_state.dart';
+import '../state/scheda_spot_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
+import '../widgets/etichette.dart';
 import '../widgets/vista_asincrona.dart';
 
 /// Apre il modulo per modificare lo spot [nome], dopo averlo caricato con
@@ -164,8 +166,50 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
     _modulo.aggiungiCategoriaNuova(nome, catalogo);
   }
 
+  /// Ambiente per cui l'utente ha già risposto alla domanda sulle
+  /// condizioni da collegare, e la sua risposta.
+  String? _ambienteRisposto;
+  List<Condizione> _collega = const [];
+
+  /// Cambia quando l'utente annulla il cambio di ambiente, per ridisegnare
+  /// il menu con l'ambiente di prima.
+  int _versioneAmbiente = 0;
+
+  /// Sceglie l'ambiente. Se le pescate dello spot usano condizioni non
+  /// previste per il nuovo ambiente, chiede subito se collegarle (non al
+  /// salvataggio); *Annulla* rimette l'ambiente di prima.
+  Future<void> _scegliAmbiente(String nome) async {
+    final provider = moduloSpotProvider(widget.spot);
+    final modulo = ref.read(provider.notifier);
+    final precedente = ref.read(provider).ambiente;
+    modulo.impostaAmbiente(nome);
+    _ambienteRisposto = null;
+    _collega = const [];
+    if (!ref.read(provider).ambienteCambiato) return;
+    final List<Condizione> daCollegare;
+    try {
+      daCollegare = await modulo.condizioniDaCollegare();
+    } catch (_) {
+      return; // Si richiede al salvataggio.
+    }
+    if (!mounted) return;
+    if (daCollegare.isEmpty) {
+      _ambienteRisposto = nome;
+      return;
+    }
+    final scelta = await _chiediCollegamento(daCollegare, nome);
+    if (!mounted) return;
+    if (scelta == null) {
+      if (precedente != null) modulo.impostaAmbiente(precedente);
+      setState(() => _versioneAmbiente++);
+      return;
+    }
+    _ambienteRisposto = nome;
+    _collega = scelta ? daCollegare : const [];
+  }
+
   /// Chiede se collegare al nuovo ambiente le condizioni già usate nelle
-  /// pescate dello spot. `null` se l'utente annulla il salvataggio.
+  /// pescate dello spot. `null` se l'utente annulla.
   Future<bool?> _chiediCollegamento(List<Condizione> condizioni, String ambiente) {
     final nomi = condizioni.map((c) => c.nome).join(', ');
     return showDialog<bool>(
@@ -204,20 +248,23 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
     }
 
     var collega = const <Condizione>[];
-    try {
-      final daCollegare = await modulo.condizioniDaCollegare();
-      if (daCollegare.isNotEmpty) {
-        if (!mounted) return;
-        final scelta = await _chiediCollegamento(
-          daCollegare,
-          ref.read(moduloSpotProvider(widget.spot)).ambiente!,
-        );
-        if (scelta == null) return;
-        if (scelta) collega = daCollegare;
+    final ambiente = ref.read(moduloSpotProvider(widget.spot)).ambiente;
+    if (_ambienteRisposto != null && _ambienteRisposto == ambiente) {
+      // Risposta già data scegliendo l'ambiente.
+      collega = _collega;
+    } else {
+      try {
+        final daCollegare = await modulo.condizioniDaCollegare();
+        if (daCollegare.isNotEmpty) {
+          if (!mounted) return;
+          final scelta = await _chiediCollegamento(daCollegare, ambiente!);
+          if (scelta == null) return;
+          if (scelta) collega = daCollegare;
+        }
+      } catch (e) {
+        messaggi..clearSnackBars()..showSnackBar(SnackBar(content: Text('Salvataggio non riuscito: $e')));
+        return;
       }
-    } catch (e) {
-      messaggi..clearSnackBars()..showSnackBar(SnackBar(content: Text('Salvataggio non riuscito: $e')));
-      return;
     }
 
     List<String>? problemi;
@@ -277,7 +324,11 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
             const SizedBox(height: 8),
             TextFormField(
               initialValue: bozza.nome,
-              decoration: const InputDecoration(labelText: 'Nome', border: OutlineInputBorder()),
+              decoration: InputDecoration(
+                labelText: 'Nome',
+                border: const OutlineInputBorder(),
+                errorText: bozza.erroreNome((ref.watch(elencoSpotProvider).value ?? const []).map((s) => s.nome)),
+              ),
               textCapitalization: TextCapitalization.sentences,
               onChanged: modulo.impostaNome,
             ),
@@ -309,6 +360,7 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
             ),
             _spazio,
             sezioneAsincrona(ref.watch(ambientiProvider), (ambienti) => DropdownMenu<String>(
+                  key: ValueKey('ambiente-${bozza.ambiente}-$_versioneAmbiente'),
                   expandedInsets: EdgeInsets.zero,
                   label: const Text('Ambiente'),
                   initialSelection: bozza.ambiente,
@@ -316,7 +368,7 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
                     for (final a in ambienti) DropdownMenuEntry(value: a.nome, label: a.nome),
                   ],
                   onSelected: (nome) {
-                    if (nome != null) modulo.impostaAmbiente(nome);
+                    if (nome != null && nome != bozza.ambiente) _scegliAmbiente(nome);
                   },
                 )),
             const _Titolo('Difficoltà'),
@@ -347,9 +399,10 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
             _spazio,
             TextFormField(
               initialValue: bozza.voto,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Voto (da 0 a 10)',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                errorText: bozza.erroreVoto,
               ),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: modulo.impostaVoto,
@@ -418,13 +471,18 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
             else
               TextFormField(
                 initialValue: bozza.lunghezza,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Lunghezza in metri (facoltativa)',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: bozza.erroreLunghezza,
                 ),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: modulo.impostaLunghezza,
               ),
+            if (bozza.coordinate.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _Altitudine(bozza: bozza, puntiInvariati: modulo.puntiInvariati),
+            ],
             const _Titolo('Altre informazioni'),
             _CampoTesto('Punti complicati', bozza.noteOstacoli, modulo.impostaNoteOstacoli, righe: 2),
             _CampoTesto('Note', bozza.note, modulo.impostaNote, righe: 3),
@@ -465,6 +523,43 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
 
 /// Spazio tra un campo e il successivo.
 const _spazio = SizedBox(height: 20);
+
+/// Altitudine del tratto, calcolata appena ci sono i punti; non si scrive
+/// a mano. Modificando uno spot senza cambiarne i punti è quella salvata.
+class _Altitudine extends ConsumerWidget {
+  const _Altitudine({required this.bozza, required this.puntiInvariati});
+
+  final BozzaSpot bozza;
+  final bool puntiInvariati;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = puntiInvariati
+        ? altitudineSpotProvider(bozza.nomeOriginale!)
+        : altitudineTrattoProvider(bozza.chiavePunti);
+    final stile = Theme.of(context).textTheme.titleSmall;
+    return switch (ref.watch(provider)) {
+      AsyncData(:final value) => Text(
+          value == null
+              ? 'Altitudine non disponibile'
+              : 'Altitudine: ${testoAltitudine(value.altitudine, value.minima, value.massima)}',
+          style: stile,
+        ),
+      AsyncError() => Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Altitudine non calcolata: serve internet (si calcolerà aprendo la scheda dello spot)',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            TextButton(onPressed: () => ref.invalidate(provider), child: const Text('Riprova')),
+          ],
+        ),
+      _ => Text('Altitudine: calcolo…', style: stile),
+    };
+  }
+}
 
 class _Titolo extends StatelessWidget {
   const _Titolo(this.testo);

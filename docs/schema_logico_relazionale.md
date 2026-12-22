@@ -1,6 +1,6 @@
 # Schema Logico Relazionale
 
-Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 26 tabelle e 19 indici su SQLite, alla **versione 6** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
+Lo schema descritto in questo documento corrisponde a quello effettivamente creato da `DatabaseHelper.onCreate` (`lib/data/database_helper.dart`): 28 tabelle e 20 indici su SQLite, alla **versione 12** dello schema (la storia delle versioni è in `migrazioni.dart`) (`DatabaseHelper.versioneSchema`). Come si passa da una versione alla successiva è descritto in `scelta_architetturale_migrazioni_del_database.md`.
 
 ---
 
@@ -30,7 +30,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `nome`: TEXT `COLLATE NOCASE` **(NOT NULL, UQ)** — non vuoto; unico senza distinzione tra maiuscole e minuscole
 * `ordine`: INTEGER **(NOT NULL)**, default 0 — posizione nel form della pescata
 * `attiva`: INTEGER **(NOT NULL)**, default 1 — 0/1; una condizione disattivata non è più proposta nelle nuove pescate
-* Popolata alla creazione del database con `Livello`, `Trasparenza`, `Fondo`, `Meteo` (vedi §3.7).
+* Popolata alla creazione del database con il solo `Meteo` (vedi §3.7).
 
 ### **ValoreCondizione**
 * **`id`**: INTEGER **(PK, autoincrement)**
@@ -59,6 +59,7 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `accessibilita`: TEXT **(NOT NULL)**, default `accessibile` — `accessibile | inaccessibile`
 * `linkParcheggio`: TEXT *(NULL)*
 * *`categoria_nome`*: TEXT **(FK, NOT NULL)** $\rightarrow$ `Categoria(nome)` — `ON DELETE RESTRICT`, `ON UPDATE CASCADE`
+* `altitudine`, `altitudine_min`, `altitudine_max`: INTEGER *(NULL)* — tra -500 e 9000 m; mediana, minima e massima lungo il tratto, calcolate dal modello del terreno (REQ-FUN-23) alla prima apertura della scheda. Vuote finché non si calcolano e svuotate dal repository quando cambiano i punti *(dalla versione 12)*
 
 ### **Coordinata**
 * *`spot_nome`*: TEXT **(PK, FK)** $\rightarrow$ `Spot(nome)` — `ON DELETE CASCADE`, `ON UPDATE CASCADE`
@@ -92,6 +93,8 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * `temp_acqua`: REAL *(NULL)* — tra 0 e 35 °C
 * `note`: TEXT *(NULL)*
 * *`spot_nome`*: TEXT *(FK, NULL)* $\rightarrow$ `Spot(nome)` — `ON DELETE SET NULL`, `ON UPDATE CASCADE`. Nullable solo per consentire il `SET NULL` quando uno spot viene eliminato: alla creazione lo spot è obbligatorio (vedi §3.4)
+* `voto`: TEXT *(NULL)* — `male | normale | bene`: come si è pescato, cioè quanto le catture fatte si avvicinano a quelle che la giornata permetteva senza errori. Facoltativo; le pescate registrate prima della versione 8 restano senza voto (non diventano *normale*). Serve a correggere la stima delle statistiche *(dalla versione 8)*
+* `sforzo`: TEXT *(NULL)* — `poco | parte | tutto`: quanto si è pescato il tratto (quanta parte se ne è battuta, o quanto tempo ci si è passato). Facoltativo; le pescate registrate prima della versione 9 restano senza. Nelle statistiche una pescata *poco* conta come un quarto di uscita, *parte* come metà *(dalla versione 9)*
 
 ### **Pescata_Condizione** *(valore scelto per una condizione in una pescata)*
 * *`pescata_id`*: INTEGER **(PK, FK)** $\rightarrow$ `Pescata(id)` — `ON DELETE CASCADE`
@@ -142,6 +145,12 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 ### **Pescata_Esca** *(Relazione N:M "usa")*
 * *`pescata_id`*: INTEGER **(PK, FK)** $\rightarrow$ `Pescata(id)` — `ON DELETE CASCADE`
 * *`esca_id`*: INTEGER **(PK, FK)** $\rightarrow$ `Esca(id)` — `ON DELETE CASCADE`
+
+### **Pescata_SpecieCercata** *(Relazione N:M "cerca")* *(dalla versione 7)*
+* *`pescata_id`*: INTEGER **(PK, FK)** $\rightarrow$ `Pescata(id)` — `ON DELETE CASCADE`
+* *`specie_nome`*: TEXT **(PK, FK)** $\rightarrow$ `Specie(nome)` — `ON DELETE RESTRICT`, `ON UPDATE CASCADE`
+
+Le specie che si cercavano nella pescata. Servono alle statistiche: una pescata conta per una specie se la si cercava o la si è presa, così un cappotto pesa solo sulle specie cercate e un'uscita al mare non tocca le statistiche della trota. Il modulo ne chiede almeno una (lo controlla la bozza, non il database: le pescate registrate prima della versione 7 in spot dove non si è mai preso niente possono non averne). La migrazione alla versione 7 le ha ricavate per lo storico: le specie prese almeno una volta nello spot della pescata.
 
 ### **Specie**
 * **`nome`**: TEXT **(PK)** — non vuoto
@@ -204,6 +213,14 @@ Lo schema descritto in questo documento corrisponde a quello effettivamente crea
 * **FK** (`riepilogo_specie_id`, `specie_nome`) $\rightarrow$ `RiepilogoSpecie(id, specie_nome)` — `ON DELETE CASCADE`, `ON UPDATE CASCADE`
 * **FK** (`caratteristica_id`, `specie_nome`) $\rightarrow$ `Caratteristica(id, specie_nome)` — `ON DELETE CASCADE`, `ON UPDATE CASCADE`
 
+### **RichiestaSalvata** *(domanda all'assistente salvata)* *(dalla versione 11)*
+* **`id`**: INTEGER **(PK, autoincrement)**
+* `domanda`: TEXT **(NOT NULL)** — non vuota
+* `piano`: TEXT **(NOT NULL)** — non vuoto: la query e il modo di mostrarne il risultato, in JSON, come li ha scritti l'AI
+* `creata`: TEXT **(NOT NULL)** — data e ora del salvataggio
+
+Non è collegata alle altre tabelle: la query si rilancia sul diario così com'è al momento. Non è mai descritta all'AI.
+
 ---
 
 ## 3. Vincoli d'Integrità
@@ -235,7 +252,7 @@ Stringhe non vuote per i nomi, intervalli numerici (voto, temperature, coordinat
 ### 3.7 Condizioni e ambienti: una guida per il form, non un vincolo — *scelta progettuale*
 `Ambiente_Condizione` dice quali condizioni proporre registrando una pescata in uno spot di un certo ambiente (es. il Livello per il Torrente, lo Stato del mare per il Mare). Il database **non** impone però che le condizioni di una pescata siano previste dall'ambiente del suo spot: se lo facesse, cambiare l'ambiente di uno spot o scollegare una condizione renderebbe invalide le pescate già registrate. Le righe di `Pescata_Condizione` restano quindi valide qualunque cosa accada ai collegamenti, e il form mostra sempre le condizioni previste più quelle che la pescata ha già compilato.
 
-Alla creazione del database: `Livello` (Secca, Magra, Normale, Morbida, Piena), `Trasparenza` (Sporca, Velata, Chiara) e `Fondo` (Scuro, Normale, Pulito) sono collegate a Torrente e Fiume; `Meteo` (Sereno, Velato, Variabile, Coperto, Pioggia, con le icone `sole`, `velato`, `variabile`, `coperto`, `pioggia`) a tutti e quattro gli ambienti di base.
+Alla creazione del database c'è il solo `Meteo` (Sereno, Velato, Variabile, Coperto, Pioggia, con le icone `sole`, `velato`, `variabile`, `coperto`, `pioggia`), collegato a tutti e quattro gli ambienti di base; le altre condizioni le crea l'utente. Fino alla versione 9 c'erano anche `Livello` (Secca, Magra, Normale, Morbida, Piena), `Trasparenza` (Sporca, Velata, Chiara) e `Fondo` (Scuro, Normale, Pulito), collegate a Torrente e Fiume: la migrazione alla versione 10 le toglie solo se nessuna pescata le usa.
 
 ### 3.8 Archivio meteo e stato calcolato — *scelta progettuale*
 I dati meteo non sono copiati in ogni pescata ma archiviati per **cella della griglia del modello meteo** (circa 2 km, alla quota del punto) e per giorno (`MeteoGiornaliero`) o ora (`MeteoOrario`): pescate vicine nello spazio e nel tempo condividono le stesse righe, e un giorno già in archivio non viene riscaricato. Per ogni pescata servono i 30 giorni precedenti più il giorno della pescata (giornalieri) e il giorno prima più il giorno della pescata (orari); le finestre statistiche (es. pioggia degli ultimi 14 giorni) si calcolano con query su questi dati.
@@ -255,7 +272,7 @@ Un divieto è un tratto in cui non si pesca: ha un nome e un tracciato come uno 
 **Dal modello concettuale alle tabelle.** Nel diagramma ER esiste una sola entità *Coordinata*, collegata a *Spot* (relazione "tratto") e a *Divieto* (relazione "delimita") con il vincolo che ogni coordinata appartiene esattamente a uno dei due. Nello schema logico la stessa entità è tradotta in due tabelle, `Coordinata` e `CoordinataDivieto`, e non in una sola come per le foto (§3.1). La chiave di un punto è formata dal suo proprietario e dalla posizione, (`spot_nome`, `ordine`) oppure (`divieto_id`, `ordine`), e una chiave primaria non può contenere colonne che a volte sono `NULL`. Una tabella unica richiederebbe quindi un identificatore artificiale, due vincoli di unicità e un `CHECK` per l'esclusività. Con due tabelle invece ognuna ha una chiave primaria semplice, una sola chiave esterna con la propria cancellazione a cascata, e l'esclusività è garantita dalla struttura stessa: un punto sta in una tabella o nell'altra.
 
 ### 3.10 Elementi dei cataloghi nascosti, non eliminati — *garantito dai repository*
-Esche, specie e caratteristiche hanno una colonna `attiva`, come condizioni e valori (`attiva`/`attivo`). Un elemento già usato in qualche pescata non si elimina, perché per alcune tabelle le chiavi esterne cancellerebbero a cascata dati delle pescate (i legami con le esche, i conteggi delle caratteristiche): si **nasconde**. Un elemento nascosto non è proposto nei moduli ma resta in tutte le pescate che lo usano, e nel modulo di una pescata che lo ha già selezionato continua a comparire. Il controllo coinvolge più tabelle (per un'esca `Pescata_Esca` e `CatturaMemorabile`, per una caratteristica `DettaglioRiepilogo` e `Cattura_Caratteristica`) e non è esprimibile con un `CHECK`: lo fa il `CatalogoRepository`, che prima di eliminare conta le pescate che usano l'elemento e, se ce ne sono, lancia `ElementoInUsoException`. Gli stessi conteggi servono alla schermata dei cataloghi per proporre *Elimina* o *Nascondi*.
+Esche, specie e caratteristiche hanno una colonna `attiva`, come condizioni e valori (`attiva`/`attivo`). Un elemento già usato in qualche pescata non si elimina, perché per alcune tabelle le chiavi esterne cancellerebbero a cascata dati delle pescate (i legami con le esche, i conteggi delle caratteristiche): si **nasconde**. Un elemento nascosto non è proposto nei moduli ma resta in tutte le pescate che lo usano, e nel modulo di una pescata che lo ha già selezionato continua a comparire. Il controllo coinvolge più tabelle (per un'esca `Pescata_Esca` e `CatturaMemorabile`, per una specie `RiepilogoSpecie`, `CatturaMemorabile` e `Pescata_SpecieCercata`, per una caratteristica `DettaglioRiepilogo` e `Cattura_Caratteristica`) e non è esprimibile con un `CHECK`: lo fa il `CatalogoRepository`, che prima di eliminare conta le pescate che usano l'elemento e, se ce ne sono, lancia `ElementoInUsoException`. Gli stessi conteggi servono alla schermata dei cataloghi per proporre *Elimina* o *Nascondi*.
 
 ---
 
@@ -270,10 +287,10 @@ Esche, specie e caratteristiche hanno una colonna `attiva`, come condizioni e va
 | Rinominare una **Categoria** / **Ambiente** / **Spot** / **Specie** | Il nuovo nome si propaga a tutte le tabelle figlie (`ON UPDATE CASCADE`). |
 | Eliminare uno **Spot** | Elimina coordinate (tratto) e pianificazioni (`CASCADE`); le pescate restano nello storico con `spot_nome = NULL` (`SET NULL`). |
 | Eliminare un **Divieto** | Elimina i suoi punti (`CASCADE`). Nessun'altra tabella fa riferimento ai divieti. |
-| Eliminare una **Pescata** | Elimina il collegamento al meteo (`PescataMeteo`; l'archivio meteo resta), valori delle condizioni, legami con le esche, riepiloghi, dettagli, catture memorabili e foto (`CASCADE`); il repository cancella anche i file immagine dal disco e ricalcola `Spot.battuto`. |
+| Eliminare una **Pescata** | Elimina il collegamento al meteo (`PescataMeteo`; l'archivio meteo resta), valori delle condizioni, legami con le esche, specie cercate, riepiloghi, dettagli, catture memorabili e foto (`CASCADE`); il repository cancella anche i file immagine dal disco e ricalcola `Spot.battuto`. |
 | Eliminare una **CellaMeteo** | Elimina il suo archivio giornaliero e orario e i collegamenti delle pescate, che tornano da scaricare (`CASCADE`). L'app non elimina mai le celle: la regola garantisce solo la coerenza. |
 | Eliminare un'**Esca** | Il `CatalogoRepository` la elimina solo se nessuna pescata la usa (né in `Pescata_Esca` né in una cattura memorabile), altrimenti lancia `ElementoInUsoException`: va nascosta (`attiva = 0`). Per il database l'eliminazione toglierebbe i legami con le pescate (`CASCADE`) e il riferimento nelle catture memorabili (`SET NULL`); le foto dell'esca si eliminano comunque (`CASCADE`). |
-| Eliminare una **Specie** | Bloccata se usata in riepiloghi o catture memorabili (`RESTRICT`, controllato prima dal repository): va nascosta. Altrimenti elimina caratteristiche e obiettivi (`CASCADE`). |
+| Eliminare una **Specie** | Bloccata se usata in riepiloghi, catture memorabili o specie cercate (`RESTRICT`, controllato prima dal repository): va nascosta. Altrimenti elimina caratteristiche e obiettivi (`CASCADE`). |
 | Eliminare una **Caratteristica** | Il repository la elimina solo se nessuna pescata la usa (dettagli dei riepiloghi o catture memorabili): il `CASCADE` cancellerebbe quei conteggi. Gli obiettivi che la riguardano si eliminano con lei (`CASCADE`). |
 
 ---
@@ -301,3 +318,4 @@ Esche, specie e caratteristiche hanno una colonna `attiva`, come condizioni e va
 | `idx_ambcond_condizione` | Ambiente_Condizione (condizione_id) |
 | `idx_pescond_valore` | Pescata_Condizione (valore_id, condizione_id) |
 | `idx_pescatameteo_cella` | PescataMeteo (cella_id) |
+| `idx_specie_cercata` | Pescata_SpecieCercata (specie_nome) |

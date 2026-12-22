@@ -1,8 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/pescate/pescata.dart';
+import '../../models/territorio/altitudine_spot.dart';
 import 'dipendenze.dart';
 import 'pescate_state.dart';
+import 'spot_state.dart';
+
+/// Altitudine dello spot ([REQ-FUN-23]): quella salvata o, la prima volta,
+/// calcolata dal modello del terreno (serve internet). `null` se lo spot non
+/// ha punti. Segue lo spot: dopo una modifica dei punti si ricalcola.
+final altitudineSpotProvider = FutureProvider.autoDispose.family<AltitudineSpot?, String>(
+  (ref, nome) async {
+    await ref.watch(dettaglioSpotProvider(nome).future);
+    return ref.watch(altitudineServiceProvider).altitudineDi(nome);
+  },
+);
+
+/// Altitudine già calcolata dello spot, senza calcolarla: per il pannello
+/// della mappa, che non deve chiedere niente in rete. `null` finché non si
+/// apre la scheda dello spot la prima volta.
+final altitudineSalvataProvider = FutureProvider.autoDispose.family<AltitudineSpot?, String>(
+  (ref, nome) => ref.watch(territorioRepositoryProvider).getAltitudine(nome),
+);
 
 /// Pescate fatte in uno spot, dalla più recente, per la scheda dello spot.
 /// Le prende dall'elenco delle pescate già caricato, quindi si aggiorna da

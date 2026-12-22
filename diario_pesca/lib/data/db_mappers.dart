@@ -276,6 +276,7 @@ class DbMappers {
     List<CatturaMemorabile> cattureMemorabili = const [],
     List<RiepilogoSpecie> riepiloghiSpecie = const [],
     List<ValoreCondizione> valoriCondizioni = const [],
+    List<String> specieCercate = const [],
   }) {
     return Pescata(
       id: map['id'] as int?,
@@ -285,11 +286,20 @@ class DbMappers {
       tempAcqua: (map['temp_acqua'] as num?)?.toDouble(),
       note: map['note'] as String?,
       spotNome: map['spot_nome'] as String?,
+      voto: switch (map['voto']) {
+        final String v => VotoPescata.values.byName(v),
+        _ => null,
+      },
+      sforzo: switch (map['sforzo']) {
+        final String s => SforzoPescata.values.byName(s),
+        _ => null,
+      },
       esche: esche,
       foto: foto,
       cattureMemorabili: cattureMemorabili,
       riepiloghiSpecie: riepiloghiSpecie,
       valoriCondizioni: valoriCondizioni,
+      specieCercate: specieCercate,
     );
   }
 
@@ -300,6 +310,8 @@ class DbMappers {
         'temp_acqua': p.tempAcqua,
         'note': p.note,
         'spot_nome': p.spotNome,
+        'voto': p.voto?.name,
+        'sforzo': p.sforzo?.name,
       };
 
   // --- STATISTICHE ---

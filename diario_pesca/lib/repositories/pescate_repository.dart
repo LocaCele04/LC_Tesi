@@ -14,13 +14,14 @@ import '../models/pescate/pescata.dart';
 import '../models/pescate/pianificazione.dart';
 import '../models/pescate/riepilogo_caratteristica.dart';
 import '../models/pescate/riepilogo_specie.dart';
+import '../models/pescate/voce_galleria.dart';
 import 'catalogo_repository.dart';
 
 /// Pescate con tutto ciò che contengono (riepiloghi specie con dettagli,
 /// catture memorabili, foto, legami con le esche) e pianificazioni.
 ///
 /// È l'unico componente che scrive le tabelle `Pescata`, `Pescata_Condizione`,
-/// `Pescata_Esca`, `RiepilogoSpecie`, `DettaglioRiepilogo`, `CatturaMemorabile`,
+/// `Pescata_Esca`, `Pescata_SpecieCercata`, `RiepilogoSpecie`, `DettaglioRiepilogo`, `CatturaMemorabile`,
 /// `Cattura_Caratteristica`, `Pianificazione` e le foto di pescate e catture.
 /// Esche e caratteristiche nuove vengono create tramite il
 /// [CatalogoRepository] dentro la stessa transazione.
@@ -148,6 +149,38 @@ class PescateRepository {
     };
   }
 
+  /// Tutte le catture da ricordare per la galleria, complete di foto, con la
+  /// data e lo spot della loro pescata: dalla più recente (a parità di
+  /// giorno, dall'ultima inserita). I filtri (anno, specie) li applica la
+  /// galleria: le catture da ricordare sono poche.
+  Future<List<VoceGalleria>> getGalleria() async {
+    final db = await _dbHelper.database;
+    final catture = {for (final c in await _queryCattureConDettagli(db)) c.id!: c};
+    final righe = await db.rawQuery('''
+      SELECT cm.id, p.data, p.spot_nome
+      FROM CatturaMemorabile cm
+      INNER JOIN Pescata p ON p.id = cm.pescata_id
+      ORDER BY p.data DESC, cm.id DESC
+    ''');
+    return [
+      for (final r in righe)
+        if (catture[r['id'] as int] case final cattura?)
+          VoceGalleria(
+            cattura: cattura,
+            data: DateTime.parse(r['data'] as String),
+            spotNome: r['spot_nome'] as String?,
+          ),
+    ];
+  }
+
+  /// Id delle pescate con almeno una cattura memorabile (per la stella
+  /// nell'elenco).
+  Future<Set<int>> getPescateConMemorabili() async {
+    final db = await _dbHelper.database;
+    final righe = await db.rawQuery('SELECT DISTINCT pescata_id FROM CatturaMemorabile');
+    return {for (final r in righe) r['pescata_id'] as int};
+  }
+
   /// Id delle pescate in cui è stata usata l'esca [escaId] (per la scheda
   /// dell'esca).
   Future<Set<int>> getIdPescateConEsca(int escaId) async {
@@ -268,14 +301,68 @@ class PescateRepository {
     final valoriCondizioni =
         righeCondizioni.map(DbMappers.valoreCondizioneFromMap).toList();
 
+    // 6. Specie cercate
+    final specieCercate = await _specieCercate(db, id);
+
     return DbMappers.pescataFromMap(
       righePescata.first,
+      specieCercate: specieCercate,
       esche: esche,
       foto: foto,
       cattureMemorabili: catture,
       riepiloghiSpecie: riepiloghi,
       valoriCondizioni: valoriCondizioni,
     );
+  }
+
+  Future<List<String>> _specieCercate(DatabaseExecutor db, int pescataId) async {
+    final righe = await db.query(
+      'Pescata_SpecieCercata',
+      columns: ['specie_nome'],
+      where: 'pescata_id = ?',
+      whereArgs: [pescataId],
+      orderBy: 'specie_nome ASC',
+    );
+    return [for (final r in righe) r['specie_nome'] as String];
+  }
+
+  /// Specie cercate da proporre per una pescata nuova nello spot [spotNome]
+  /// in data [data]:
+  ///
+  /// 1. quelle dell'ultima pescata nello stesso spot;
+  /// 2. per uno spot dove non si è ancora pescato, quelle dell'ultima
+  ///    pescata in uno spot della stessa categoria;
+  /// 3. altrimenti nessuna: le sceglie l'utente.
+  ///
+  /// "Ultima" vuol dire la più recente fino a [data] compresa, così
+  /// registrando una pescata vecchia la proposta non viene da uscite
+  /// successive. Contano solo le pescate che hanno specie cercate (quelle
+  /// vecchie, rimaste senza, si saltano). [escludiPescataId] è la pescata
+  /// che si sta modificando, che non deve proporre a se stessa.
+  Future<List<String>> getSpecieCercateProposte({
+    required String spotNome,
+    required DateTime data,
+    int? escludiPescataId,
+  }) async {
+    final db = await _dbHelper.database;
+    Future<List<String>> ultima(String condizione, Object? valore) async {
+      final righe = await db.rawQuery('''
+        SELECT p.id FROM Pescata p
+        LEFT JOIN Spot s ON s.nome = p.spot_nome
+        WHERE $condizione
+          AND p.data <= ?
+          AND p.id IS NOT ?
+          AND EXISTS (SELECT 1 FROM Pescata_SpecieCercata c WHERE c.pescata_id = p.id)
+        ORDER BY p.data DESC, p.id DESC
+        LIMIT 1
+      ''', [valore, DbMappers.formatData(data), escludiPescataId]);
+      if (righe.isEmpty) return const [];
+      return _specieCercate(db, righe.single['id'] as int);
+    }
+
+    final nelloSpot = await ultima('p.spot_nome = ?', spotNome);
+    if (nelloSpot.isNotEmpty) return nelloSpot;
+    return ultima('s.categoria_nome = (SELECT categoria_nome FROM Spot WHERE nome = ?)', spotNome);
   }
 
   // ===========================================================================
@@ -370,6 +457,11 @@ class PescateRepository {
         );
         await txn.delete(
           'Pescata_Condizione',
+          where: 'pescata_id = ?',
+          whereArgs: [pescataId],
+        );
+        await txn.delete(
+          'Pescata_SpecieCercata',
           where: 'pescata_id = ?',
           whereArgs: [pescataId],
         );
@@ -472,12 +564,46 @@ class PescateRepository {
         );
       }
 
-      // 4. Catture memorabili con caratteristiche e foto
+      // 3-bis. Specie cercate: anche queste possono essere scritte al
+      // momento, e nascono qui. Una specie ripetuta (anche con maiuscole
+      // diverse) si salva una volta sola.
+      final specieCercateSalvate = <String>[];
+      for (final nome in pescata.specieCercate) {
+        final specie = await _catalogo.assicuraSpecieSalvata(txn, nome);
+        if (specieCercateSalvate.contains(specie)) continue;
+        await txn.insert('Pescata_SpecieCercata', {'pescata_id': pescataId, 'specie_nome': specie});
+        specieCercateSalvate.add(specie);
+      }
+      specieCercateSalvate.sort();
+
+      // 4. Catture memorabili con caratteristiche e foto. Specie ed esca
+      // possono essere nate al punto 1 e 3 (scritte nel modulo): si usano i
+      // nomi e gli id appena salvati.
       final cattureSalvate = <CatturaMemorabile>[];
       for (final c in pescata.cattureMemorabili) {
+        final specie = await _catalogo.assicuraSpecieSalvata(txn, c.specieNome);
+        final cercata = c.esca;
+        Esca? esca = cercata;
+        if (cercata != null) {
+          for (final e in escheSalvate) {
+            final stessa = cercata.id != null && e.id != null
+                ? cercata.id == e.id
+                : cercata.nome.trim().toLowerCase() == e.nome.trim().toLowerCase();
+            if (stessa) esca = e;
+          }
+        }
         final salvata = await _inserisciCatturaInTransazione(
           txn,
-          c.copyWith(pescataId: pescataId),
+          CatturaMemorabile(
+            pescataId: pescataId,
+            specieNome: specie,
+            esca: esca,
+            descrizione: c.descrizione,
+            foto: c.foto,
+            caratteristiche: [
+              for (final k in c.caratteristiche) k.isNuovo ? k.copyWith(specieNome: specie) : k,
+            ],
+          ),
           percorsiFotoDaRimuovere,
         );
         cattureSalvate.add(salvata);
@@ -495,11 +621,46 @@ class PescateRepository {
         foto: fotoSalvate,
         riepiloghiSpecie: riepiloghiSalvati,
         cattureMemorabili: cattureSalvate,
+        specieCercate: specieCercateSalvate,
       );
     });
 
     await _archivioFoto.eliminaFile(percorsiFotoDaRimuovere);
     return risultato;
+  }
+
+  /// Dà le specie cercate alle pescate che non ne hanno, ricavandole dallo
+  /// storico: le specie prese almeno una volta nel loro spot, più quelle
+  /// prese nella pescata stessa. Serve dopo l'import dello storico, che non
+  /// ha questo dato; è lo stesso calcolo della migrazione alla versione 7
+  /// dello schema. Le pescate che hanno già specie cercate non cambiano.
+  /// Restituisce quante pescate ne hanno ricevute.
+  Future<int> ricavaSpecieCercateMancanti() async {
+    final db = await _dbHelper.database;
+    return db.transaction((txn) async {
+      final prima = Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(DISTINCT pescata_id) FROM Pescata_SpecieCercata'),
+          ) ??
+          0;
+      await txn.execute('''
+        INSERT OR IGNORE INTO Pescata_SpecieCercata (pescata_id, specie_nome)
+        SELECT id, specie_nome FROM (
+          SELECT p.id, r.specie_nome
+          FROM Pescata p
+          INNER JOIN Pescata altra ON altra.spot_nome = p.spot_nome
+          INNER JOIN RiepilogoSpecie r ON r.pescata_id = altra.id
+          WHERE r.quantita > 0
+          UNION
+          SELECT pescata_id AS id, specie_nome FROM RiepilogoSpecie WHERE quantita > 0
+        )
+        WHERE id NOT IN (SELECT pescata_id FROM Pescata_SpecieCercata)
+      ''');
+      final dopo = Sqflite.firstIntValue(
+            await txn.rawQuery('SELECT COUNT(DISTINCT pescata_id) FROM Pescata_SpecieCercata'),
+          ) ??
+          0;
+      return dopo - prima;
+    });
   }
 
   Future<void> eliminaPescata(int id) async {
@@ -820,4 +981,4 @@ class PescateRepository {
     }
     return catture;
   }
-}
+}

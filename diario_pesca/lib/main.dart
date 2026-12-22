@@ -54,7 +54,7 @@ class DiarioPescaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Diario di Pesca',
+      title: 'Diario di pesca',
       debugShowCheckedModeBanner: false,
       // Interfaccia in italiano, anche per i componenti di Flutter
       // (calendario, pulsanti dei dialoghi, menu).

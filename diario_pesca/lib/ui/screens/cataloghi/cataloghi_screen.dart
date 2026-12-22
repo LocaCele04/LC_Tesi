@@ -16,7 +16,7 @@ class CataloghiScreen extends StatelessWidget {
   static final _voci = <(IconData, String, String, Widget Function())>[
     (Icons.phishing, 'Esche', 'Le esche usate nelle pescate', EscheScreen.new),
     (Icons.set_meal_outlined, 'Specie e caratteristiche', 'Le specie catturate e le loro caratteristiche', SpecieScreen.new),
-    (Icons.tune, 'Condizioni', 'Livello, trasparenza, meteo… con valori e icone', CondizioniScreen.new),
+    (Icons.tune, 'Condizioni', 'Meteo e quelle che aggiungi, con valori e icone', CondizioniScreen.new),
     (Icons.folder_outlined, 'Categorie', 'I gruppi in cui sono divisi gli spot', CategorieScreen.new),
     (Icons.water_outlined, 'Ambienti', 'Torrente, lago… e le condizioni da proporre', AmbientiScreen.new),
   ];

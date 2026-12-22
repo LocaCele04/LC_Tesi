@@ -22,6 +22,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'supporto/condizioni_di_prova.dart';
 import 'supporto/open_meteo_finto.dart';
 
 void main() {
@@ -38,6 +39,7 @@ void main() {
   setUp(() async {
     richieste.clear();
     dbHelper = DatabaseHelper.inMemory();
+    await aggiungiCondizioniDiProva(dbHelper);
     container = ProviderContainer.test(
       overrides: [
         databaseHelperProvider.overrideWith((ref) => dbHelper),
@@ -94,6 +96,7 @@ void main() {
               fasciaOraria: FasciaOraria.alba,
               spotNome: 'Valbrina',
               riepiloghiSpecie: catture,
+              specieCercate: const ['Trota'],
             ),
           );
 
@@ -159,6 +162,7 @@ void main() {
               spotNome: 'Valbrina',
               tempAcqua: 8.5,
               note: 'Prima uscita',
+              specieCercate: const ['Trota'],
               valoriCondizioni: [morbida],
               esche: [esca],
               riepiloghiSpecie: [
@@ -185,6 +189,7 @@ void main() {
       expect(bozza.esche.single.nome, 'Gomma verde');
       expect(bozza.catture.single.totale, 4);
       expect(bozza.catture.single.dettagli, {over30: 2});
+      expect(bozza.specieCercate, ['Trota']);
 
       // Le condizioni del modulo includono quelle usate dalla pescata
       final condizioni = await container.read(

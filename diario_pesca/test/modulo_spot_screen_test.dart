@@ -1,7 +1,12 @@
+import 'package:diario_pesca/models/territorio/altitudine_spot.dart';
 import 'package:diario_pesca/models/territorio/ambiente.dart';
 import 'package:diario_pesca/models/territorio/categoria.dart';
+import 'package:diario_pesca/models/territorio/coordinata.dart';
 import 'package:diario_pesca/models/territorio/spot.dart';
+import 'package:diario_pesca/repositories/territorio_repository.dart';
+import 'package:diario_pesca/services/altitudine_service.dart';
 import 'package:diario_pesca/ui/screens/modulo_spot_screen.dart';
+import 'package:diario_pesca/ui/state/dipendenze.dart';
 import 'package:diario_pesca/ui/state/spot_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,8 +24,18 @@ class _CategorieFinte extends CategorieNotifier {
   Future<List<Categoria>> build() async => const [Categoria(nome: 'Valle')];
 }
 
+/// Niente modello del terreno vero: calcola sempre 1105 m.
+class _AltitudineFinta extends AltitudineService {
+  _AltitudineFinta() : super(territorio: TerritorioRepository(), fonti: const []);
+
+  @override
+  Future<AltitudineSpot?> calcola(List<Coordinata> punti) async =>
+      const AltitudineSpot(altitudine: 1105, minima: 1105, massima: 1105);
+}
+
 Widget _app({bool daUnaPagina = false}) => ProviderScope(
       overrides: [
+        altitudineServiceProvider.overrideWith((ref) => _AltitudineFinta()),
         elencoSpotProvider.overrideWith(_SpotFinti.new),
         categorieProvider.overrideWith(_CategorieFinte.new),
         ambientiProvider.overrideWith((ref) async => const [Ambiente(nome: 'Torrente')]),
@@ -83,6 +98,7 @@ void main() {
       expect(find.text('• Scrivi il nome dello spot.'), findsOneWidget);
       expect(find.text('• Scegli la categoria.'), findsOneWidget);
       expect(find.text('• Scegli l\'ambiente.'), findsOneWidget);
+      expect(find.text('• Disegna il tratto o inserisci almeno un punto.'), findsOneWidget);
     });
 
     testWidgets('un punto incollato si aggiunge; un testo non valido mostra l\'errore', (tester) async {
@@ -107,6 +123,9 @@ void main() {
       expect(find.text('Punto non riconosciuto: incolla due coordinate.'), findsNothing);
       expect(find.text('44.26120, 8.14010'), findsOneWidget);
       expect(find.text('Punto per il meteo'), findsOneWidget);
+      // L'altitudine si calcola subito, prima di salvare
+      await _scorriFino(tester, find.text('Altitudine: circa 1105 m'));
+      expect(find.text('Altitudine: circa 1105 m'), findsOneWidget);
     });
 
     testWidgets('uscendo con modifiche non salvate chiede conferma', (tester) async {

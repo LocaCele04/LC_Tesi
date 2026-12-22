@@ -41,6 +41,12 @@ const Map<int, Migrazione> migrazioni = {
   4: _versione4,
   5: _versione5,
   6: _versione6,
+  7: _versione7,
+  8: _versione8,
+  9: _versione9,
+  10: _versione10,
+  11: _versione11,
+  12: _versione12,
 };
 
 /// Versione 2: i divieti, tratti in cui non si può pescare, con i loro punti.
@@ -221,6 +227,115 @@ Future<void> _versione6(DatabaseExecutor db) async {
   }
 }
 
+/// Versione 7: le **specie cercate** in ogni pescata.
+///
+/// Le statistiche di una specie contano le pescate in cui la si cercava o
+/// la si è presa: così un'uscita al mare non pesa sulle statistiche della
+/// trota, e un cappotto in un torrente sì.
+///
+/// Le pescate già registrate non hanno questo dato. Si ricava una volta
+/// sola: le specie cercate di una pescata diventano quelle prese almeno una
+/// volta in tutto lo storico nel suo spot, più quelle prese nella pescata
+/// stessa (per le pescate rimaste senza spot). Una pescata in uno spot dove
+/// non si è mai preso niente resta senza specie cercate: l'utente le indica
+/// riaprendola. Lo stesso calcolo, per le pescate importate, è in
+/// `PescateRepository.ricavaSpecieCercateMancanti`.
+Future<void> _versione7(DatabaseExecutor db) async {
+  await db.execute('''
+    CREATE TABLE Pescata_SpecieCercata (
+      pescata_id INTEGER NOT NULL,
+      specie_nome TEXT NOT NULL,
+      PRIMARY KEY (pescata_id, specie_nome),
+      FOREIGN KEY (pescata_id) REFERENCES Pescata (id) ON DELETE CASCADE,
+      FOREIGN KEY (specie_nome) REFERENCES Specie (nome) ON DELETE RESTRICT ON UPDATE CASCADE
+    )
+  ''');
+  await db.execute('CREATE INDEX idx_specie_cercata ON Pescata_SpecieCercata (specie_nome)');
+  await db.execute('''
+    INSERT OR IGNORE INTO Pescata_SpecieCercata (pescata_id, specie_nome)
+    SELECT p.id, r.specie_nome
+    FROM Pescata p
+    INNER JOIN Pescata altra ON altra.spot_nome = p.spot_nome
+    INNER JOIN RiepilogoSpecie r ON r.pescata_id = altra.id
+    WHERE r.quantita > 0
+    UNION
+    SELECT pescata_id, specie_nome FROM RiepilogoSpecie WHERE quantita > 0
+  ''');
+}
+
+/// Versione 8: il voto su come si è pescato (*male*, *normale*, *bene*),
+/// facoltativo. Le pescate già registrate restano senza voto: non si mettono
+/// a *normale*, perché una pescata senza voto non dà informazioni sulla
+/// forma del pescatore (vedi `FattoriVoto`).
+Future<void> _versione8(DatabaseExecutor db) async {
+  await db.execute("ALTER TABLE Pescata ADD COLUMN voto TEXT CHECK (voto IN ('male', 'normale', 'bene'))");
+}
+
+/// Versione 9: quanto si è pescato il tratto (*poco*, *parte*, *tutto*),
+/// facoltativo. Le pescate già registrate restano senza: nella stima contano
+/// come un'uscita intera, come prima.
+Future<void> _versione9(DatabaseExecutor db) async {
+  await db.execute("ALTER TABLE Pescata ADD COLUMN sforzo TEXT CHECK (sforzo IN ('poco', 'parte', 'tutto'))");
+}
+
+/// Versione 10: un database nuovo parte con il solo **Meteo** tra le
+/// condizioni; Livello, Trasparenza e Fondo non sono più di base.
+///
+/// * Livello, Trasparenza e Fondo si tolgono (con i valori e i collegamenti
+///   agli ambienti) **solo se nessuna pescata li usa**: chi li ha usati li
+///   ritrova come prima, come per *Plumbeo* e *Ventoso* nella versione 6.
+/// * Le condizioni rimaste vengono riordinate da 0.
+/// * Il Meteo prende, dove il numero è libero, l'id 1 e i valori gli id da 1
+///   come in un database nuovo; le pescate seguono i nuovi id, con le chiavi
+///   esterne controllate alla fine della transazione.
+Future<void> _versione10(DatabaseExecutor db) async {
+  await db.execute('PRAGMA defer_foreign_keys = ON');
+  Future<bool> libero(String tabella, int id) async =>
+      (await db.query(tabella, columns: ['id'], where: 'id = ?', whereArgs: [id])).isEmpty;
+
+  for (final nome in ['Livello', 'Trasparenza', 'Fondo']) {
+    final righe = await db.query('Condizione', columns: ['id'], where: 'nome = ?', whereArgs: [nome]);
+    if (righe.isEmpty) continue;
+    final id = righe.first['id'] as int;
+    final usi = await db.query('Pescata_Condizione', columns: ['pescata_id'], where: 'condizione_id = ?', whereArgs: [id]);
+    if (usi.isNotEmpty) continue;
+    await db.delete('ValoreCondizione', where: 'condizione_id = ?', whereArgs: [id]);
+    await db.delete('Ambiente_Condizione', where: 'condizione_id = ?', whereArgs: [id]);
+    await db.delete('Condizione', where: 'id = ?', whereArgs: [id]);
+  }
+
+  final condizioni = await db.query('Condizione', columns: ['id'], orderBy: 'ordine ASC, id ASC');
+  for (var i = 0; i < condizioni.length; i++) {
+    await db.update('Condizione', {'ordine': i}, where: 'id = ?', whereArgs: [condizioni[i]['id']]);
+  }
+
+  final meteo = await db.query('Condizione', columns: ['id'], where: "nome = 'Meteo'");
+  if (meteo.isEmpty) return;
+  var meteoId = meteo.first['id'] as int;
+  if (meteoId != 1 && await libero('Condizione', 1)) {
+    await db.update('Condizione', {'id': 1}, where: 'id = ?', whereArgs: [meteoId]);
+    for (final tabella in ['ValoreCondizione', 'Ambiente_Condizione', 'Pescata_Condizione']) {
+      await db.update(tabella, {'condizione_id': 1}, where: 'condizione_id = ?', whereArgs: [meteoId]);
+    }
+    meteoId = 1;
+  }
+
+  final valori = await db.query(
+    'ValoreCondizione',
+    columns: ['id'],
+    where: 'condizione_id = ?',
+    whereArgs: [meteoId],
+    orderBy: 'ordine ASC, id ASC',
+  );
+  for (var i = 0; i < valori.length; i++) {
+    final vecchio = valori[i]['id'] as int;
+    final nuovo = i + 1;
+    if (nuovo == vecchio || !await libero('ValoreCondizione', nuovo)) continue;
+    await db.update('ValoreCondizione', {'id': nuovo}, where: 'id = ?', whereArgs: [vecchio]);
+    await db.update('Pescata_Condizione', {'valore_id': nuovo}, where: 'valore_id = ?', whereArgs: [vecchio]);
+  }
+}
+
 /// Ricostruisce la tabella [tabella] con la nuova definizione [creaTabella]
 /// (lo stesso `CREATE TABLE <tabella> (...)` scritto in `onCreate`),
 /// copiando le [colonne] indicate, che devono esistere in entrambe le
@@ -253,5 +368,27 @@ Future<void> ricostruisciTabella(
   await db.execute('ALTER TABLE $temporanea RENAME TO $tabella');
   for (final indice in indici) {
     await db.execute(indice);
+  }
+}
+
+/// Versione 11: le richieste salvate dell'assistente.
+Future<void> _versione11(DatabaseExecutor db) async {
+  await db.execute('''
+      CREATE TABLE RichiestaSalvata (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        domanda TEXT NOT NULL,
+        piano TEXT NOT NULL,
+        creata TEXT NOT NULL,
+        CHECK (length(trim(domanda)) > 0),
+        CHECK (length(trim(piano)) > 0)
+      )
+    ''');
+}
+
+/// Versione 12: l'altitudine dello spot (mediana, minima e massima lungo il
+/// tratto), calcolata dal modello del terreno; vuota finché non si calcola.
+Future<void> _versione12(DatabaseExecutor db) async {
+  for (final colonna in ['altitudine', 'altitudine_min', 'altitudine_max']) {
+    await db.execute('ALTER TABLE Spot ADD COLUMN $colonna INTEGER CHECK ($colonna BETWEEN -500 AND 9000)');
   }
 }

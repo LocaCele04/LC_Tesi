@@ -109,10 +109,14 @@ void main() {
       // ha dato le icone solo ai valori di base del Meteo.
       final icone = await db.rawQuery('SELECT DISTINCT icona FROM ValoreCondizione WHERE icona IS NOT NULL');
       expect(icone.map((r) => r['icona']), isNot(contains('vecchia')));
-      // La pescata tiene il suo valore e la chiave esterna funziona ancora.
-      expect((await db.query('Pescata_Condizione')).single['valore_id'], sereno['id']);
+      // La pescata tiene il suo valore (per nome: dalla versione 10 i valori del
+      // Meteo hanno gli id di un database nuovo) e la chiave esterna funziona ancora.
+      final usato = (await db.rawQuery(
+        'SELECT v.id, v.nome FROM Pescata_Condizione pc JOIN ValoreCondizione v ON v.id = pc.valore_id',
+      )).single;
+      expect(usato['nome'], 'Sereno');
       await expectLater(
-        db.delete('ValoreCondizione', where: 'id = ?', whereArgs: [sereno['id']]),
+        db.delete('ValoreCondizione', where: 'id = ?', whereArgs: [usato['id']]),
         throwsA(isA<DatabaseException>()),
       );
       // Tolti i dati di prova, il database è identico a uno nuovo.
@@ -233,9 +237,135 @@ void main() {
         "SELECT v.id FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id "
         "WHERE c.nome = 'Meteo' AND v.nome = 'Pioggia'",
       )).single['id'];
-      // Plumbeo è stato tolto: Pioggia prende il suo numero, come in un database nuovo.
-      expect(nuovoId, (pioggia['id'] as int) - 1);
+      // Plumbeo è stato tolto e, con la versione 10, anche Livello, Trasparenza e
+      // Fondo (mai usati): Pioggia prende il numero che ha in un database nuovo.
+      expect(nuovoId, 5);
       expect((await db.query('Pescata_Condizione')).single['valore_id'], nuovoId);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      await db.close();
+    });
+
+    test('la versione 7 ricava le specie cercate dalle specie prese nello spot', () async {
+      // Database v6 con uno storico di fantasia:
+      //   Valbrina:     pescata 1 con 2 trote, pescata 2 senza catture
+      //   Riva Bassa:   pescata 3 senza catture (lì non si è mai preso niente)
+      //   senza spot:   pescata 4 con 1 cavedano
+      await creaDaFotografia(percorso, 6);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Riva Bassa', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      await vecchio.insert('Specie', {'nome': 'Trota'});
+      await vecchio.insert('Specie', {'nome': 'Cavedano'});
+      for (final (id, data, spot) in [
+        (1, '2026-02-10', 'Valbrina'),
+        (2, '2026-02-11', 'Valbrina'),
+        (3, '2026-02-12', 'Riva Bassa'),
+        (4, '2026-02-13', null),
+      ]) {
+        await vecchio.insert('Pescata', {'id': id, 'data': data, 'fasciaOraria': 'alba', 'spot_nome': spot});
+      }
+      await vecchio.insert('RiepilogoSpecie', {'pescata_id': 1, 'specie_nome': 'Trota', 'quantita': 2});
+      await vecchio.insert('RiepilogoSpecie', {'pescata_id': 4, 'specie_nome': 'Cavedano', 'quantita': 1});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      final cercate = await db.query('Pescata_SpecieCercata', orderBy: 'pescata_id, specie_nome');
+      expect([for (final r in cercate) '${r['pescata_id']}:${r['specie_nome']}'], [
+        '1:Trota',
+        '2:Trota', // il cappotto a Valbrina conta per la trota
+        '4:Cavedano',
+      ]);
+      expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
+      await db.close();
+    });
+
+    test('la versione 8 aggiunge il voto e lascia senza voto le pescate già registrate', () async {
+      await creaDaFotografia(percorso, 7);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba'});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      expect((await db.query('Pescata')).single['voto'], isNull);
+      await db.update('Pescata', {'voto': 'bene'}, where: 'id = 1');
+      expect(() => db.update('Pescata', {'voto': 'ottimo'}, where: 'id = 1'), throwsA(isA<DatabaseException>()));
+      await db.close();
+    });
+
+    test('la versione 9 aggiunge lo sforzo e lascia senza sforzo le pescate già registrate', () async {
+      await creaDaFotografia(percorso, 8);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba', 'voto': 'bene'});
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      final riga = (await db.query('Pescata')).single;
+      expect((riga['voto'], riga['sforzo']), ('bene', null));
+      await db.update('Pescata', {'sforzo': 'parte'}, where: 'id = 1');
+      expect(() => db.update('Pescata', {'sforzo': 'metà'}, where: 'id = 1'), throwsA(isA<DatabaseException>()));
+      await db.close();
+    });
+
+    test('un database nuovo ha come unica condizione il Meteo, in tutti gli ambienti e con le icone', () async {
+      final db = await DatabaseHelper.apri(inMemoryDatabasePath, singleInstance: false);
+      expect((await db.query('Condizione')).map((r) => r['nome']), ['Meteo']);
+      final valori = await db.query('ValoreCondizione', orderBy: 'ordine');
+      expect(valori.map((r) => (r['nome'], r['icona'])), [
+        ('Sereno', 'sole'),
+        ('Velato', 'velato'),
+        ('Variabile', 'variabile'),
+        ('Coperto', 'coperto'),
+        ('Pioggia', 'pioggia'),
+      ]);
+      expect(
+        (await db.query('Ambiente_Condizione', orderBy: 'ambiente_nome')).map((r) => r['ambiente_nome']),
+        ['Fiume', 'Lago', 'Mare', 'Torrente'],
+      );
+      await db.close();
+    });
+
+    test('la versione 10 toglie Livello, Trasparenza e Fondo solo se mai usati', () async {
+      // Database v9 con una pescata di fantasia che usa Livello = Morbida e Meteo = Velato
+      await creaDaFotografia(percorso, 9);
+      final vecchio = await databaseFactory.openDatabase(percorso, options: OpenDatabaseOptions(singleInstance: false));
+      await vecchio.insert('Categoria', {'nome': 'Valle'});
+      await vecchio.insert('Spot', {'nome': 'Valbrina', 'ambiente': 'Torrente', 'categoria_nome': 'Valle'});
+      await vecchio.insert('Pescata', {'id': 1, 'data': '2026-02-10', 'fasciaOraria': 'alba', 'spot_nome': 'Valbrina'});
+      Future<void> usa(String condizione, String valore) async {
+        final v = (await vecchio.rawQuery(
+          'SELECT v.id, v.condizione_id FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id '
+          'WHERE c.nome = ? AND v.nome = ?',
+          [condizione, valore],
+        )).single;
+        await vecchio.insert('Pescata_Condizione', {
+          'pescata_id': 1,
+          'condizione_id': v['condizione_id'],
+          'valore_id': v['id'],
+        });
+      }
+
+      await usa('Livello', 'Morbida');
+      await usa('Meteo', 'Velato');
+      await vecchio.close();
+
+      final db = await DatabaseHelper.apri(percorso, singleInstance: false);
+      // Il Livello usato resta, con tutti i suoi valori; Trasparenza e Fondo, mai usati, no
+      expect(
+        (await db.query('Condizione', orderBy: 'ordine')).map((r) => (r['nome'], r['ordine'])),
+        [('Livello', 0), ('Meteo', 1)],
+      );
+      final livello = await db.rawQuery(
+        "SELECT v.nome FROM ValoreCondizione v JOIN Condizione c ON c.id = v.condizione_id "
+        "WHERE c.nome = 'Livello' ORDER BY v.ordine",
+      );
+      expect(livello.map((r) => r['nome']), ['Secca', 'Magra', 'Normale', 'Morbida', 'Piena']);
+      // La pescata ha ancora i suoi valori
+      final usati = await db.rawQuery(
+        'SELECT v.nome FROM Pescata_Condizione pc JOIN ValoreCondizione v ON v.id = pc.valore_id '
+        'AND v.condizione_id = pc.condizione_id ORDER BY v.nome',
+      );
+      expect(usati.map((r) => r['nome']), ['Morbida', 'Velato']);
       expect(await db.rawQuery('PRAGMA foreign_key_check'), isEmpty);
       await db.close();
     });

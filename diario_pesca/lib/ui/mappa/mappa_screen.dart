@@ -16,7 +16,9 @@ import '../screens/scheda_spot_screen.dart';
 import '../state/dipendenze.dart';
 import '../state/mappa_state.dart';
 import '../state/memoria_ui.dart';
+import '../state/scheda_spot_state.dart';
 import '../state/spot_state.dart';
+import '../widgets/colori.dart';
 import '../widgets/etichette.dart';
 import '../widgets/scelta_spot.dart';
 import 'colori_mappa.dart';
@@ -423,18 +425,62 @@ class _MappaScreenState extends ConsumerState<MappaScreen> {
             attribuzione(vista.sfondo),
           ],
         ),
-        Positioned(
-          left: 12,
-          top: 12,
-          child: _Legenda(
-            titolo: vista.colorazione.etichetta,
-            voci: legenda(vista.colorazione, spot, categorie: categorie, ambienti: ambienti),
-            divieti: divietiVisibili.isNotEmpty,
-            aperta: _legendaAperta,
-            alterna: () => setState(() => _legendaAperta = !_legendaAperta),
+        // Nessuno spot e nessun divieto (primo avvio): al posto della
+        // legenda, che sarebbe vuota, come si disegna il primo tratto.
+        if (tutti.isEmpty && divieti.isEmpty)
+          const Positioned(left: 12, right: 12, top: 12, child: _MappaVuota())
+        else
+          Positioned(
+            left: 12,
+            top: 12,
+            child: _Legenda(
+              titolo: vista.colorazione.etichetta,
+              voci: legenda(vista.colorazione, spot, categorie: categorie, ambienti: ambienti),
+              divieti: divietiVisibili.isNotEmpty,
+              aperta: _legendaAperta,
+              alterna: () => setState(() => _legendaAperta = !_legendaAperta),
+            ),
           ),
-        ),
       ],
+    );
+  }
+}
+
+/// Riquadro della mappa senza spot: come si crea il primo.
+class _MappaVuota extends StatelessWidget {
+  const _MappaVuota();
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Material(
+      color: tema.colorScheme.surfaceContainerLowest.withValues(alpha: 0.95),
+      elevation: 2,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconaSezione(StileSezione.di(Icons.draw_outlined, StileSezione.verde), lato: 36, raggio: 10),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Nessuno spot sulla mappa', style: tema.textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tocca «Disegna» in basso e traccia il tratto dove peschi, con più punti lungo il torrente '
+                    'o la sponda del lago, oppure un punto solo per un posto preciso. Poi dai un nome allo spot.',
+                    style: tema.textTheme.bodySmall?.copyWith(height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -605,21 +651,25 @@ class _Filtri extends ConsumerWidget {
   }
 }
 
-/// Scheda di uno spot toccato sulla mappa.
-class _SchedaSpot extends StatelessWidget {
+/// Scheda di uno spot toccato sulla mappa. L'altitudine compare solo se è
+/// già stata calcolata (aprendo i dettagli dello spot).
+class _SchedaSpot extends ConsumerWidget {
   const _SchedaSpot({required this.spot});
 
   final Spot spot;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final testo = Theme.of(context).textTheme;
     final navigatore = Navigator.of(context);
+    final altitudine = ref.watch(altitudineSalvataProvider(spot.nome)).value;
     final righe = <String>[
       '${spot.categoriaNome} · ${spot.ambiente}',
       spot.battuto ? 'Ci hai pescato' : 'Mai pescato',
       if (spot.voto != null) 'Voto ${formattaNumero(spot.voto!)}',
       if (spot.lunghezzaMetri != null) 'Lunghezza ${spot.lunghezzaMetri!.round()} m',
+      if (altitudine != null)
+        'Altitudine ${testoAltitudine(altitudine.altitudine, altitudine.minima, altitudine.massima)}',
       if (spot.accessibilita == Accessibilita.inaccessibile) 'Al momento non accessibile',
     ];
     return SafeArea(

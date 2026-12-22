@@ -52,7 +52,7 @@ class DatabaseHelper {
   /// [onCreate], aggiungendo in `migrazioni.dart` il passaggio che porta un
   /// database della versione precedente a quella nuova (vedi
   /// `docs/scelta_architetturale_migrazioni_del_database.md`).
-  static const int versioneSchema = 6;
+  static const int versioneSchema = 12;
 
   /// Apre (o crea) il database in [percorso] e lo porta alla [versione]:
   /// un database nuovo viene creato da [onCreate], uno di una versione
@@ -135,11 +135,11 @@ class DatabaseHelper {
   static const List<String> ambientiDiBase = ['Torrente', 'Fiume', 'Lago', 'Mare'];
 
   /// Condizioni presenti alla prima apertura, con i valori nell'ordine della
-  /// loro scala. L'utente può modificarle, disattivarle o aggiungerne altre.
+  /// loro scala: solo il **Meteo**, l'unica che vale in ogni ambiente e che
+  /// non si può eliminare né rinominare. Le altre (livello, trasparenza…)
+  /// sono personali come specie e caratteristiche: le aggiunge l'utente,
+  /// secondo come pesca (dalla versione 10 dello schema).
   static const Map<String, List<String>> condizioniDiBase = {
-    'Livello': ['Secca', 'Magra', 'Normale', 'Morbida', 'Piena'],
-    'Trasparenza': ['Sporca', 'Velata', 'Chiara'],
-    'Fondo': ['Scuro', 'Normale', 'Pulito'],
     'Meteo': [
       'Sereno',
       'Velato',
@@ -163,9 +163,6 @@ class DatabaseHelper {
 
   /// Ambienti a cui sono collegate le condizioni di base.
   static const Map<String, List<String>> ambientiCondizioniDiBase = {
-    'Livello': ['Torrente', 'Fiume'],
-    'Trasparenza': ['Torrente', 'Fiume'],
-    'Fondo': ['Torrente', 'Fiume'],
     'Meteo': ambientiDiBase,
   };
 
@@ -255,6 +252,9 @@ class DatabaseHelper {
         accessibilita TEXT NOT NULL DEFAULT 'accessibile',
         linkParcheggio TEXT,
         categoria_nome TEXT NOT NULL,
+        altitudine INTEGER CHECK (altitudine BETWEEN -500 AND 9000),
+        altitudine_min INTEGER CHECK (altitudine_min BETWEEN -500 AND 9000),
+        altitudine_max INTEGER CHECK (altitudine_max BETWEEN -500 AND 9000),
         FOREIGN KEY (categoria_nome) REFERENCES Categoria (nome) ON DELETE RESTRICT ON UPDATE CASCADE,
         FOREIGN KEY (ambiente) REFERENCES Ambiente (nome) ON DELETE RESTRICT ON UPDATE CASCADE,
         CHECK (length(trim(nome)) > 0),
@@ -330,6 +330,8 @@ class DatabaseHelper {
         temp_acqua REAL,
         note TEXT,
         spot_nome TEXT,
+        voto TEXT CHECK (voto IN ('male', 'normale', 'bene')),
+        sforzo TEXT CHECK (sforzo IN ('poco', 'parte', 'tutto')),
         FOREIGN KEY (spot_nome) REFERENCES Spot (nome) ON DELETE SET NULL ON UPDATE CASCADE,
         CHECK (data GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND date(data, '+0 days') IS data),
         CHECK (fasciaOraria IN ('alba','mattina', 'pomeriggio', 'tramonto', 'sera', 'notte')),
@@ -448,6 +450,19 @@ class DatabaseHelper {
       );
     ''');
 
+    // 7-bis. Pescata_SpecieCercata (Relazione N:M): le specie che si
+    // cercavano in una pescata. Servono alle statistiche: una pescata conta
+    // per una specie se la si cercava o la si è presa, così un cappotto
+    // conta solo per le specie cercate.
+    await db.execute('''
+      CREATE TABLE Pescata_SpecieCercata (
+        pescata_id INTEGER NOT NULL,
+        specie_nome TEXT NOT NULL,
+        PRIMARY KEY (pescata_id, specie_nome),
+        FOREIGN KEY (pescata_id) REFERENCES Pescata (id) ON DELETE CASCADE,
+        FOREIGN KEY (specie_nome) REFERENCES Specie (nome) ON DELETE RESTRICT ON UPDATE CASCADE
+      );
+    ''');
     // 8. Specie
     await db.execute('''
       CREATE TABLE Specie (
@@ -571,6 +586,20 @@ class DatabaseHelper {
       );
     ''');
 
+    // 16. RichiestaSalvata: domande all'assistente salvate con la loro
+    // query e il modo di mostrarne il risultato (`piano`, in JSON), per
+    // rilanciarle senza AI (dalla versione 11 dello schema).
+    await db.execute('''
+      CREATE TABLE RichiestaSalvata (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        domanda TEXT NOT NULL,
+        piano TEXT NOT NULL,
+        creata TEXT NOT NULL,
+        CHECK (length(trim(domanda)) > 0),
+        CHECK (length(trim(piano)) > 0)
+      );
+    ''');
+
     // Indici sulle colonne usate nei filtri e nelle eliminazioni a cascata
     await db.execute('CREATE INDEX idx_spot_categoria ON Spot (categoria_nome);');
     await db.execute('CREATE INDEX idx_spot_ambiente ON Spot (ambiente);');
@@ -591,6 +620,7 @@ class DatabaseHelper {
     await db.execute('CREATE INDEX idx_ambcond_condizione ON Ambiente_Condizione (condizione_id);');
     await db.execute('CREATE INDEX idx_pescond_valore ON Pescata_Condizione (valore_id, condizione_id);');
     await db.execute('CREATE INDEX idx_pescatameteo_cella ON PescataMeteo (cella_id);');
+    await db.execute('CREATE INDEX idx_specie_cercata ON Pescata_SpecieCercata (specie_nome);');
   }
 
   /// Inserisce le condizioni di base con i loro valori e i collegamenti agli
@@ -625,6 +655,21 @@ class DatabaseHelper {
     if (db != null) {
       await db.close();
       _database = null;
+    }
+  }
+
+  /// Esegue [lettura] su una connessione in **sola lettura** allo stesso
+  /// file, aperta e chiusa per l'occasione: la usa l'assistente per le
+  /// query scritte dall'AI, così nemmeno una query sfuggita al controllo
+  /// può modificare il diario. Un database in memoria (nei test) non ha un
+  /// file: lì si usa la connessione normale.
+  Future<T> conLettura<T>(Future<T> Function(Database db) lettura) async {
+    if (_inMemory) return lettura(await database);
+    final db = await openDatabase(await percorsoFile(), readOnly: true, singleInstance: false);
+    try {
+      return await lettura(db);
+    } finally {
+      await db.close();
     }
   }
 
