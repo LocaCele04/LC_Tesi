@@ -7,9 +7,11 @@ import '../../models/territorio/coordinata.dart';
 import '../../models/territorio/spot.dart';
 import '../mappa/disegna_tratto_screen.dart';
 import '../state/modulo_spot_state.dart';
+import '../state/scheda_spot_state.dart';
 import '../state/spot_state.dart';
 import '../widgets/dialoghi.dart';
 import '../widgets/dialogo_nome.dart';
+import '../widgets/etichette.dart';
 import '../widgets/vista_asincrona.dart';
 
 /// Apre il modulo per modificare lo spot [nome], dopo averlo caricato con
@@ -477,6 +479,10 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 onChanged: modulo.impostaLunghezza,
               ),
+            if (bozza.coordinate.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _Altitudine(bozza: bozza, puntiInvariati: modulo.puntiInvariati),
+            ],
             const _Titolo('Altre informazioni'),
             _CampoTesto('Punti complicati', bozza.noteOstacoli, modulo.impostaNoteOstacoli, righe: 2),
             _CampoTesto('Note', bozza.note, modulo.impostaNote, righe: 3),
@@ -517,6 +523,43 @@ class _ModuloSpotScreenState extends ConsumerState<ModuloSpotScreen> {
 
 /// Spazio tra un campo e il successivo.
 const _spazio = SizedBox(height: 20);
+
+/// Altitudine del tratto, calcolata appena ci sono i punti; non si scrive
+/// a mano. Modificando uno spot senza cambiarne i punti è quella salvata.
+class _Altitudine extends ConsumerWidget {
+  const _Altitudine({required this.bozza, required this.puntiInvariati});
+
+  final BozzaSpot bozza;
+  final bool puntiInvariati;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = puntiInvariati
+        ? altitudineSpotProvider(bozza.nomeOriginale!)
+        : altitudineTrattoProvider(bozza.chiavePunti);
+    final stile = Theme.of(context).textTheme.titleSmall;
+    return switch (ref.watch(provider)) {
+      AsyncData(:final value) => Text(
+          value == null
+              ? 'Altitudine non disponibile'
+              : 'Altitudine: ${testoAltitudine(value.altitudine, value.minima, value.massima)}',
+          style: stile,
+        ),
+      AsyncError() => Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Altitudine non calcolata: serve internet (si calcolerà aprendo la scheda dello spot)',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            TextButton(onPressed: () => ref.invalidate(provider), child: const Text('Riprova')),
+          ],
+        ),
+      _ => Text('Altitudine: calcolo…', style: stile),
+    };
+  }
+}
 
 class _Titolo extends StatelessWidget {
   const _Titolo(this.testo);
